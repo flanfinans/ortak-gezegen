@@ -1,15 +1,22 @@
 /**
  * Ev sahibi köprüsü (her iki panel de bunu kullanır): ortak gezegen modülünü yalıtılmış bir çerçevede açar ve onunla
  * yalnızca postMessage üzerinden konuşur. Modülün dosyaları (ana.js, ana.css) yayın adresinden indirilir ve
- * sandbox="allow-scripts" (allow-same-origin YOK) çerçeveye srcdoc olarak konur: modül ayrı, boş bir kökende çalışır;
+ * sandbox="allow-scripts" (allow-same-origin YOK) çerçeveye verilir: modül ayrı, boş bir kökende çalışır;
  * panelin çerezlerine, sayfasına, API'sine ve tarayıcı belleğine erişemez. Çerçevenin güvenlik politikası (CSP) ağa
  * çıkmayı da kapatır: modül hiçbir adrese istek atamaz, veriyi yalnızca ev sahibinden alır.
  *
  * Modülün istekleri yalnızca İZİN LİSTESİNDEKİ işlemlerdir (ISLEMLER). Ev sahibi her isteği boyut ve biçim yönünden
  * süzer, sonra kendi sunucusuna iletir (sunucu da ayrıca doğrular). Modüle giden tek veri: ortak alanın durumu.
  *
+ * Çerçeve iki yoldan açılabilir (sırayla denenir):
+ *  1. "sayfa": panelin kendi adresindeki yükleyici sayfa (cerceve.ts; ör. /ortak-gezegen-cerceve). Kodu postMessage ile
+ *     alır. Mac'te Dock'a eklenen Safari web uygulamaları kapsam dışı gezintiyi açmadığı için srcdoc orada yüklenmeyebilir;
+ *     bu sayfa kapsam içindedir. Sunucu sayfayı "sandbox allow-scripts" CSP başlığıyla verir.
+ *  2. "srcdoc": dosyalar çerçeveye satır içi gömülür (ev sahibi yükleyici sayfa sunmuyorsa ya da sayfa açılmazsa).
+ *
  * Sürüm seçimi ve geri dönüş: kanal.json'daki güncel sürüm → bu tarayıcıda en son çalışmış sürüm → önceki sürümler.
- * Bekleme iki aşamalıdır: çerçevenin betiği 15 sn içinde çalışmaya başlamalı ("yuklendi"); başladıktan sonra sahnenin
+ * Bekleme iki aşamalıdır: çerçevenin betiği çalışmaya başlamalı ("yuklendi"; sayfa yolunda 8 sn, olmazsa aynı sürüm srcdoc
+ * ile denenir; srcdoc'ta 15 sn); başladıktan sonra sahnenin
  * kurulması için 90 sn beklenir (yavaş cihazlar: telefon, Safari). Bu sürelerde "hazir" gelmezse ya da ondan önce hata
  * bildirilirse çerçeve kaldırılır ve sıradaki sürüme geçilir. Hata metni ekranda gösterilir.
  * Panelin sunucusu sürümü sabitleyebilir (ör. ORTAK_GEZEGEN_SURUM=1.0.12); o zaman yalnızca o sürüm açılır.
@@ -17,12 +24,18 @@
  * Çerçeveden bağımsızdır (React gerekmez). Kullanım: KOPRU.md.
  */
 import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
+import { CERCEVE_CSP as CSP } from './cerceve';
 
 export type EvAyar = {
   /** Modülün yayın adresi, sonu "/" ile (ör. https://flanfinans.github.io/ortak-gezegen/) */
   adres: string;
   /** Sabitlenmiş sürüm (yoksa null: kanal.json'daki güncel sürüm) */
   sabitSurum: string | null;
+  /**
+   * Panelin kendi adresindeki yükleyici sayfa (cerceve.ts'deki CERCEVE_HTML, CERCEVE_BASLIKLARI başlıklarıyla sunulur);
+   * yoksa null: yalnızca srcdoc kullanılır
+   */
+  cerceveSayfasi?: string | null;
   /** Çerçevenin ekleneceği kap (tam ekran katman) */
   kap: HTMLElement;
   ev: Omit<EvBilgi, 'yerel'>;
@@ -41,11 +54,12 @@ const SURUM_KALIBI = /^[0-9A-Za-z._-]{1,40}$/;
 const SON_CALISAN = 'ortak-gezegen:son-calisan';
 const VERI_AZAMI = 64 * 1024;
 const YEREL_AZAMI = { anahtar: 40, deger: 20_000, adet: 24 };
-const BASLAMA_SURESI = 15_000;  // betik çalışmaya başlamalı ("yuklendi")
+const BASLAMA_SURESI = { sayfa: 8_000, srcdoc: 15_000 };  // betik çalışmaya başlamalı ("yuklendi")
+type Yol = keyof typeof BASLAMA_SURESI;
+const YOL_ADI: Record<Yol, string> = { sayfa: 'panel sayfası', srcdoc: 'srcdoc' };
 const HAZIR_SURESI = 90_000;    // betik başladıktan sonra sahnenin kurulması (yavaş cihazlar)
 /** Hatası sürümü düşürmeyen, zararsız tarayıcı uyarıları */
 const ZARARSIZ = /ResizeObserver loop/i;
-const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
 
 async function metin(url: string) {
   const r = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -97,6 +111,9 @@ export function ortakGezegenAc(a: EvAyar) {
   let cerceve: HTMLIFrameElement | null = null;
   let surum = '';
   let hazir = false, basladi = false, bitti = false;
+  let yol: Yol = 'srcdoc', yuklemeSayisi = 0;
+  let kod: { js: string; css: string } | null = null;
+  const denenen: string[] = [];
   let sonDurum: DurumDTO | null = null;
   let zaman: ReturnType<typeof setTimeout> | null = null;
   let sira: string[] = [];
@@ -111,7 +128,7 @@ export function ortakGezegenAc(a: EvAyar) {
     kaldir();
     if (bitti) return;
     const s = sira.shift();
-    if (!s) { a.durum?.('hata', `Ortak gezegen yüklenemedi (${neden}).`); return; }
+    if (!s) { a.durum?.('hata', `Ortak gezegen yüklenemedi (${neden}).${denenen.length ? ` Denenen: ${denenen.join(', ')}.` : ''}`); return; }
     if (surum) console.warn(`[ortak-gezegen] ${surum} açılamadı (${neden}); ${s} deneniyor`);
     void yukle(s);
   };
@@ -123,18 +140,40 @@ export function ortakGezegenAc(a: EvAyar) {
     try { [js, css] = await Promise.all([metin(taban + 'ana.js'), metin(taban + 'ana.css').catch(() => '')]); }
     catch (e) { if (surum === s && !bitti) sonraki(`indirilemedi: ${(e as Error).message}`); return; }
     if (surum !== s || bitti) return;
+    kod = { js, css };
+    ac(a.cerceveSayfasi ? 'sayfa' : 'srcdoc');
+  };
+  /** Çerçeveyi verilen yoldan açar (aynı sürüm) */
+  const ac = (y: Yol) => {
+    if (!kod || bitti) return;
+    if (zaman) clearTimeout(zaman); zaman = null;
+    cerceve?.remove(); cerceve = null; basladi = false;
+    yol = y; yuklemeSayisi = 0;
+    const { js, css } = kod;
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts'); // allow-same-origin YOK: modül panelin kökenine erişemez
     f.setAttribute('allow', '');
     f.referrerPolicy = 'no-referrer';
     f.title = 'Ortak gezegen';
     f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#03050f';
-    f.srcdoc = sayfa(js, css);
-    f.addEventListener('load', () => { if (cerceve !== f) return; gonder({ tip: 'baslat', ev: { ...a.ev, yerel } }); if (sonDurum) gonder({ tip: 'durum', veri: sonDurum }); });
+    f.addEventListener('load', () => {
+      if (cerceve !== f) return;
+      yuklemeSayisi++;
+      // srcdoc: modül sayfayla birlikte yüklendi, başlat gönderilir. Sayfa yolunda kod "yuklendi" gelince verilir.
+      if (y === 'srcdoc') basla();
+    });
+    if (y === 'sayfa') f.src = a.cerceveSayfasi!;
+    else f.srcdoc = sayfa(js, css);
     cerceve = f;
     a.kap.appendChild(f);
-    bekle(BASLAMA_SURESI, 'modülün betiği bu tarayıcıda çalışmadı');
+    if (zaman) clearTimeout(zaman);
+    zaman = setTimeout(() => {
+      if (hazir || basladi || cerceve !== f) return;
+      denenen.push(`${YOL_ADI[y]} (${yuklemeSayisi ? 'açıldı, betik çalışmadı' : 'açılmadı'})`);
+      if (y === 'sayfa') ac('srcdoc'); else sonraki('modülün betiği bu tarayıcıda çalışmadı');
+    }, BASLAMA_SURESI[y]);
   };
+  const basla = () => { gonder({ tip: 'baslat', ev: { ...a.ev, yerel } }); if (sonDurum) gonder({ tip: 'durum', veri: sonDurum }); };
 
   const dinle = async (e: MessageEvent) => {
     if (!cerceve || e.source !== cerceve.contentWindow) return; // yalnızca kendi çerçevemiz
@@ -148,6 +187,8 @@ export function ortakGezegenAc(a: EvAyar) {
       return;
     }
     if (m.tip === 'yuklendi') {
+      // Sayfa yolu: yükleyici hazır, modülün kodu ve başlat gönderilir (çerçeve yeniden yüklenirse yeniden)
+      if (yol === 'sayfa' && kod) { gonder({ tip: 'kod', js: kod.js, css: kod.css }); basla(); }
       if (hazir || basladi) return;
       basladi = true;
       a.durum?.('yukleniyor', `sürüm ${surum} kuruluyor`);

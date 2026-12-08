@@ -1,14 +1,23 @@
 # Köprü protokolü (modül ↔ ev sahibi panel) · sürüm 1
 
 Ortak gezegen modülü, ev sahibi panelin açtığı **yalıtılmış bir çerçevede** çalışır ve dış dünyayla yalnızca
-`postMessage` ile konuşur. Ev sahibi tarafı hazır yazılmıştır: [`ev-sahibi/kopru-ev.ts`](ev-sahibi/kopru-ev.ts).
+`postMessage` ile konuşur. Ev sahibi tarafı hazır yazılmıştır: [`ev-sahibi/kopru-ev.ts`](ev-sahibi/kopru-ev.ts) ve
+[`ev-sahibi/cerceve.ts`](ev-sahibi/cerceve.ts) (yükleyici sayfa).
 Her panel bu dosyayı kendi koduna kopyalar ve yalnızca `islem` işlevini kendi sunucusuna/ortak alana bağlar.
 
 ## Yalıtım (neden güvenli)
 
 - Çerçeve `sandbox="allow-scripts"` ile açılır, **`allow-same-origin` yok**: modül ayrı, boş bir kökende çalışır. Panelin
   çerezlerine, sayfasına (DOM), API'sine, `localStorage`'ına erişemez; panelin adresine istek atsa bile oturum çerezi gitmez.
-- Modülün dosyaları (`ana.js`, `ana.css`) ev sahibi tarafından indirilir ve çerçeveye `srcdoc` olarak konur. Çerçevenin
+- Modülün dosyaları (`ana.js`, `ana.css`) ev sahibi tarafından indirilir ve çerçeveye verilir. İki yol sırayla denenir:
+  1. **Yükleyici sayfa** (önerilen): panel kendi adresinden `cerceve.ts`'deki `CERCEVE_HTML`'i `CERCEVE_BASLIKLARI` ile sunar
+     (ör. `/ortak-gezegen-cerceve`; başlıklar `sandbox allow-scripts`, `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`;
+     panelin genel `X-Frame-Options: DENY` başlığı bu yola uygulanmamalı) ve `ortakGezegenAc`'a `cerceveSayfasi` olarak verir.
+     Sayfa kodu `{ tip: 'kod', js, css }` mesajıyla alır. **Neden:** Mac'te Dock'a eklenen Safari web uygulamaları kapsam
+     dışı gezintiyi açmaz; `srcdoc` (about:srcdoc) orada yüklenmez, betik hiç çalışmaz. Panelin kendi adresi kapsam içindedir.
+  2. **srcdoc**: dosyalar çerçeveye satır içi gömülür (yükleyici sayfa yoksa ya da 8 sn içinde betiği başlamazsa).
+
+  Çerçevenin
   güvenlik politikası `connect-src 'none'` (ve dış kaynak yok): modül **hiçbir adrese istek atamaz**.
 - Modüle giden tek veri ortak alanın durumudur (yapılar, telsiz, gece, dart lideri, sahne ayarları). Modülün istekleri
   yalnızca aşağıdaki **izinli işlemlerdir**; ev sahibi her isteği süzer (izin listesi, en fazla 64 KB düz nesne) ve alanları
@@ -24,6 +33,7 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 |---|---|---|
 | ev → modül | `baslat` | `ev: { kalite: 'dusuk'\|'orta'\|'yuksek', ben: 'Volkan', yerel?: {…}, azHareket? }` |
 | ev → modül | `durum` | `veri: DurumDTO` (her değişiklikte; aşağıda) |
+| ev → yükleyici | `kod` | `js, css` — yalnızca yükleyici sayfa yolunda, `yuklendi` gelince |
 | ev → modül | `cevap` | `id, ok, veri` ya da `id, ok: false, hata` |
 | çerçeve → ev | `yuklendi` | — çerçevenin betiği çalışmaya başladı (modülden önce çalışan küçük öncü betik gönderir; ev sahibi sahnenin kurulması için 90 sn bekler) |
 | modül → ev | `hazir` | `surum` — modül çalışıyor (ev sahibi bu sürümü "son çalışan" diye hatırlar) |

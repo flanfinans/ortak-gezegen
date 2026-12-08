@@ -28,7 +28,7 @@ npm run derle           # dist/
 
 Klasörler: `src/sahne` (3B: gezegen, adalar, yapı halkası) · `src/arayuz` (telsiz, yapı düğmeleri, dart, sahne ayarları) ·
 `src/ortak` (paylaşılan tipler, sahne ayarlarının şeması ve yedek değerleri) · `src/kopru.ts` (modül tarafı köprü) ·
-`ev-sahibi/` (panellerin kopyaladığı ev sahibi köprüsü).
+`ev-sahibi/` (panellerin kopyaladığı ev sahibi köprüsü ve çerçeve yükleyici sayfası).
 
 ## Yayın ve geri alma
 
