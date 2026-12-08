@@ -9,7 +9,9 @@
  * süzer, sonra kendi sunucusuna iletir (sunucu da ayrıca doğrular). Modüle giden tek veri: ortak alanın durumu.
  *
  * Sürüm seçimi ve geri dönüş: kanal.json'daki güncel sürüm → bu tarayıcıda en son çalışmış sürüm → önceki sürümler.
- * Bir sürüm 20 sn içinde "hazir" demezse ya da ondan önce hata bildirirse çerçeve kaldırılır ve sıradakine geçilir.
+ * Bekleme iki aşamalıdır: çerçevenin betiği 15 sn içinde çalışmaya başlamalı ("yuklendi"); başladıktan sonra sahnenin
+ * kurulması için 90 sn beklenir (yavaş cihazlar: telefon, Safari). Bu sürelerde "hazir" gelmezse ya da ondan önce hata
+ * bildirilirse çerçeve kaldırılır ve sıradaki sürüme geçilir. Hata metni ekranda gösterilir.
  * Panelin sunucusu sürümü sabitleyebilir (ör. ORTAK_GEZEGEN_SURUM=1.0.12); o zaman yalnızca o sürüm açılır.
  *
  * Çerçeveden bağımsızdır (React gerekmez). Kullanım: KOPRU.md.
@@ -39,7 +41,10 @@ const SURUM_KALIBI = /^[0-9A-Za-z._-]{1,40}$/;
 const SON_CALISAN = 'ortak-gezegen:son-calisan';
 const VERI_AZAMI = 64 * 1024;
 const YEREL_AZAMI = { anahtar: 40, deger: 20_000, adet: 24 };
-const HAZIR_SURESI = 20_000;
+const BASLAMA_SURESI = 15_000;  // betik çalışmaya başlamalı ("yuklendi")
+const HAZIR_SURESI = 90_000;    // betik başladıktan sonra sahnenin kurulması (yavaş cihazlar)
+/** Hatası sürümü düşürmeyen, zararsız tarayıcı uyarıları */
+const ZARARSIZ = /ResizeObserver loop/i;
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
 
 async function metin(url: string) {
@@ -52,7 +57,16 @@ const sayfa = (js: string, css: string) => `<!doctype html><html lang="tr"><head
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="referrer" content="no-referrer">
 <style>${css.replace(/<\/style/gi, '<\\/style')}</style></head><body><div id="kok"></div>
+<script>${ONCU}</script>
 <script>${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+/**
+ * Modülden önce çalışan küçük betik: çerçevenin betik çalıştırabildiğini bildirir ("yuklendi") ve modülün kendisi daha
+ * ayağa kalkmadan oluşan hataları (ör. tarayıcının tanımadığı bir sözdizimi) ev sahibine iletir; böylece sessizce
+ * zaman aşımına düşmek yerine gerçek neden görünür.
+ */
+const ONCU = `(function(){var g=function(m){try{m.kanal=${JSON.stringify(KOPRU_KANAL)};m.protokol=${KOPRU_PROTOKOL};parent.postMessage(m,'*')}catch(e){}};
+addEventListener('error',function(e){g({tip:'hata',mesaj:String((e&&e.message)||'betik hatası')})});
+g({tip:'yuklendi'})})();`;
 
 const sonCalisanOku = () => { try { return localStorage.getItem(SON_CALISAN); } catch { return null; } };
 const sonCalisanYaz = (s: string) => { try { localStorage.setItem(SON_CALISAN, s); } catch { /* özel mod */ } };
@@ -82,7 +96,7 @@ function veriGecerli(v: unknown): v is Record<string, unknown> {
 export function ortakGezegenAc(a: EvAyar) {
   let cerceve: HTMLIFrameElement | null = null;
   let surum = '';
-  let hazir = false, bitti = false;
+  let hazir = false, basladi = false, bitti = false;
   let sonDurum: DurumDTO | null = null;
   let zaman: ReturnType<typeof setTimeout> | null = null;
   let sira: string[] = [];
@@ -91,7 +105,8 @@ export function ortakGezegenAc(a: EvAyar) {
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
-  const kaldir = () => { if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; };
+  const kaldir = () => { if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; basladi = false; };
+  const bekle = (ms: number, neden: string) => { if (zaman) clearTimeout(zaman); zaman = setTimeout(() => { if (!hazir) sonraki(neden); }, ms); };
   const sonraki = (neden: string) => {
     kaldir();
     if (bitti) return;
@@ -101,8 +116,8 @@ export function ortakGezegenAc(a: EvAyar) {
     void yukle(s);
   };
   const yukle = async (s: string) => {
-    surum = s; hazir = false;
-    a.durum?.('yukleniyor', `Sürüm ${s} yükleniyor…`);
+    surum = s; hazir = false; basladi = false;
+    a.durum?.('yukleniyor', `sürüm ${s} indiriliyor`);
     const taban = `${a.adres}s/${encodeURIComponent(s)}/`;
     let js: string, css: string;
     try { [js, css] = await Promise.all([metin(taban + 'ana.js'), metin(taban + 'ana.css').catch(() => '')]); }
@@ -118,7 +133,7 @@ export function ortakGezegenAc(a: EvAyar) {
     f.addEventListener('load', () => { if (cerceve !== f) return; gonder({ tip: 'baslat', ev: { ...a.ev, yerel } }); if (sonDurum) gonder({ tip: 'durum', veri: sonDurum }); });
     cerceve = f;
     a.kap.appendChild(f);
-    zaman = setTimeout(() => { if (!hazir) sonraki('zaman aşımı'); }, HAZIR_SURESI);
+    bekle(BASLAMA_SURESI, 'modülün betiği bu tarayıcıda çalışmadı');
   };
 
   const dinle = async (e: MessageEvent) => {
@@ -132,7 +147,21 @@ export function ortakGezegenAc(a: EvAyar) {
       a.durum?.('hazir', `Sürüm ${surum}`);
       return;
     }
-    if (m.tip === 'hata') { if (!hazir) sonraki(String(m.mesaj ?? 'hata').slice(0, 200)); else console.warn('[ortak-gezegen]', String(m.mesaj ?? '').slice(0, 300)); return; }
+    if (m.tip === 'yuklendi') {
+      if (hazir || basladi) return;
+      basladi = true;
+      a.durum?.('yukleniyor', `sürüm ${surum} kuruluyor`);
+      bekle(HAZIR_SURESI, 'sahne 90 sn içinde kurulamadı');
+      return;
+    }
+    if (m.tip === 'hata') {
+      const ham = String(m.mesaj ?? 'hata').slice(0, 200);
+      // Ayrı kökenli çerçevede tarayıcı sözdizimi hatasının ayrıntısını gizler ("Script error.")
+      const mesaj = /^script error\.?$/i.test(ham.trim()) ? 'modülün betiği bu tarayıcıda çalışmadı; tarayıcı sürümü eski olabilir' : ham;
+      if (hazir || ZARARSIZ.test(mesaj)) console.warn('[ortak-gezegen]', mesaj);
+      else sonraki(mesaj);
+      return;
+    }
     if (m.tip === 'kapat') { a.kapat(); return; }
     if (m.tip !== 'istek' || typeof m.id !== 'string' || m.id.length > 60) return;
     const id = m.id, islem = m.islem as Islem;

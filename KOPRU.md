@@ -25,6 +25,7 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 | ev → modül | `baslat` | `ev: { kalite: 'dusuk'\|'orta'\|'yuksek', ben: 'Volkan', yerel?: {…}, azHareket? }` |
 | ev → modül | `durum` | `veri: DurumDTO` (her değişiklikte; aşağıda) |
 | ev → modül | `cevap` | `id, ok, veri` ya da `id, ok: false, hata` |
+| çerçeve → ev | `yuklendi` | — çerçevenin betiği çalışmaya başladı (modülden önce çalışan küçük öncü betik gönderir; ev sahibi sahnenin kurulması için 90 sn bekler) |
 | modül → ev | `hazir` | `surum` — modül çalışıyor (ev sahibi bu sürümü "son çalışan" diye hatırlar) |
 | modül → ev | `hata` | `mesaj` — `hazir`dan önce gelirse ev sahibi sıradaki sürüme geçer |
 | modül → ev | `istek` | `id, islem, veri` |
@@ -69,7 +70,10 @@ Başarısız işlemde `cevap.hata` kullanıcıya gösterilecek kısa bir Türkç
 
 1. Panelin sunucusu sürüm sabitlediyse yalnızca o açılır.
 2. Değilse `kanal.json`'daki `guncel` → bu tarayıcıda en son çalışan → `gecmis` sırasıyla denenir.
-3. Bir sürüm 20 sn içinde `hazir` demezse ya da ondan önce `hata` gönderirse çerçeve kaldırılır, sıradakine geçilir.
+3. Bekleme iki aşamalıdır: çerçeve 15 sn içinde `yuklendi` demeli; sonra sahnenin kurulması için 90 sn beklenir (telefon,
+   Safari gibi yavaş ortamlar). Bu sürelerde `hazir` gelmezse ya da ondan önce `hata` gelirse çerçeve kaldırılır, sıradakine
+   geçilir. Öncü betik, modül ayağa kalkmadan oluşan hataları da (ör. tarayıcının tanımadığı sözdizimi) `hata` olarak bildirir;
+   ekranda gerçek neden görünür.
 
 ## Ev sahibi kullanımı (özet)
 

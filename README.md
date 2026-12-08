@@ -34,7 +34,8 @@ Klasörler: `src/sahne` (3B: gezegen, adalar, yapı halkası) · `src/arayuz` (t
 
 - `main`'e her push → GitHub Actions: tip denetimi, derleme, yeni sürüm `1.0.<n>` yayın dalına (`gh-pages`) ve
   `kanal.json`'da güncel. İki panel bir sonraki açılışta bu sürümü yükler. Onay adımı yoktur.
-- Yeni sürüm panelde açılmazsa (20 sn içinde hazır olmazsa ya da hata verirse) panel kendiliğinden son çalışan sürüme döner.
+- Yeni sürüm panelde açılmazsa (betiği 15 sn içinde başlamazsa, sahnesi 90 sn içinde kurulmazsa ya da hata verirse) panel
+  kendiliğinden son çalışan sürüme döner.
 - Elle geri alma: **Actions → Geri al → Run workflow** (sürüm boş: bir önceki). Panel sunucusu bir sürümü sabitlemek isterse
   `ORTAK_GEZEGEN_SURUM=1.0.12` ortam değişkenini kullanır.
 
