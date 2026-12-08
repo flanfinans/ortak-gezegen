@@ -1,0 +1,23 @@
+# Elle: Actions → "Geri al" → Run workflow. Sürüm boş bırakılırsa bir önceki sürüme döner.
+name: Geri al
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: 'Dönülecek sürüm (ör. 1.0.12); boş: bir önceki'
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: yayin
+  cancel-in-progress: false
+jobs:
+  geri-al:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Güncel sürümü geri al
+        env:
+          SURUM: ${{ inputs.surum }}
+        run: node scripts/yayinla.mjs geri-al "$SURUM"

@@ -1,0 +1,30 @@
+# main'e her push'ta: tip denetimi → derleme → yeni sürüm (1.0.<çalıştırma no>) yayın dalına; iki panel de birkaç saniye
+# içinde bu sürümü açar. Açılmazsa paneller kendiliğinden son çalışan sürüme döner.
+name: Yayınla
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: yayin
+  cancel-in-progress: false
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tip denetimi
+        run: npm run denetle
+      - name: Derle
+        env:
+          ORTAK_SURUM: 1.0.${{ github.run_number }}
+        run: node scripts/derle.mjs
+      - name: Yayın dalına koy
+        run: node scripts/yayinla.mjs yayinla "1.0.${{ github.run_number }}"
