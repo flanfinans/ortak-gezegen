@@ -1,34 +1,45 @@
-
-
 /**
  * Dart skor programı (Ortak Köşe · Dart Adası; elle giriş). Dart tahtasına tıklanınca açılır.
- * Yapı: OYUN (el) → MAÇ → ana skor tablosu. Bir maçın her oyununu alan oyuncunun düğmesine basılır (1–0, 2–1 …);
- * 5 oyuna ilk ulaşan maçı kazanır, maç kendiliğinden biter ve birkaç saniye sonra kendiliğinden kaydedilir.
- * Ana ekran: en üstte büyük ana skor tablosu (kazanılan MAÇ sayısı), altında her maç ayrı kart (ızgara; tıklanınca
- * oyun oyun döküm), en altta netleştirilmiş borç özeti. Bir oyunun değeri (TL) her maçta elle girilir;
- * tutar = (oyun farkı) × bir oyunun değeri; kaybeden kazanana öder. Veri ortak alanda (Volkan ve Ferhat aynı tabloyu görür).
- * Maçlar silinemez; yalnızca "Ödendi" tiki değişir (ödeme tarihi kaydedilir).
+ *
+ * Yapı: OYUN → MAÇ → SERİ → ana skor tablosu.
+ *  - Maç: her oyunu alan oyuncunun düğmesine basılır; 5 oyuna ilk ulaşan maçı kazanır, maç birkaç saniye sonra
+ *    kendiliğinden kaydedilir ve sonuç süren serinin skoruna işlenir (Ferhat 1 – 0 öne geçer).
+ *  - Seri: 5 maça ilk ulaşan seriyi kazanır ("Birinci oyun", "İkinci oyun"…). Seri bitince büyük sonuç kartı çıkar,
+ *    ana tablo artar, yeni seri 0 – 0 başlar.
+ *  - Ana skor tablosu (en üstte, büyük): kazanılan SERİ sayısı; altında süren serinin skoru ve oynanan maçın oyun skoru.
+ *  - Para yalnızca seri bitince: (maç farkı) × maç değeri; kaybeden kazanana öder. Maç değeri (varsayılan 2.000 TL)
+ *    seri başlarken seçilir, seri boyunca sabittir. Maç kartında para yok: yalnızca oyun skoru, tarih ve süre.
+ *  - Biten seriler kart olarak durur (skor, tutar, kim kime, "Ödendi"; tıklanınca maçları). En altta net borç
+ *    yalnızca biten ve ödenmemiş serilerden.
+ *  - Maç silme ve geri alma: silinen maç seri skorundan da düşer.
+ * Veri ortak alanda (Volkan ve Ferhat aynı tabloyu görür); maçın hangi seriye gideceğine ortak alan karar verir.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  DART_HEDEF, DART_OYUNCU_AD_AZAMI, DART_UCRET_AZAMI, dartBorclar, dartGenelTablo, dartSayac, dartSure, dartTutar, tl,
-  type DartDurumDTO, type DartMacDTO, type DartSatir,
+  DART_HEDEF, DART_MAC_DEGERI, DART_OYUNCU_AD_AZAMI, DART_SERI_HEDEF, DART_UCRET_AZAMI, dartBorclar, dartGenelTablo,
+  dartSayac, dartSeriAdi, dartSerileriHesapla, dartSiradakiNo, dartSure, dartSurenSeri, tl,
+  type DartDurumDTO, type DartMacDTO, type DartSatir, type DartSeri,
 } from '../ortak/dart';
 import { kopru, yerelBellek } from '../kopru';
 
 const YEREL = 'fp-ortak-dart-mac';
+/** Bu tarayıcıda sonuç kartı gösterilmiş (ya da açılışta zaten bitmiş) seriler */
+const GORULEN = 'fp-ortak-dart-gorulen-seri';
 const TZ = 'Europe/Istanbul';
 const tarih = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
 const saat = (iso: string | number) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 
-/** Süren maç (tarayıcıda saklanır): gecmis = oyun oyun döküm (1 = o1, 2 = o2); ucret = bir oyunun değeri (elle, TL) */
+/** Süren maç (tarayıcıda saklanır): gecmis = oyun oyun döküm (1 = o1, 2 = o2); ucret = yeni seri açılırsa maç değeri (TL) */
 type Mac = { o1: string; o2: string; s1: number; s2: number; gecmis: (1 | 2)[]; baslangic: number | null; bitisSaati: string; bitti: number | null; ucret: string };
-const BOS_MAC: Mac = { o1: '', o2: '', s1: 0, s2: 0, gecmis: [], baslangic: null, bitisSaati: '', bitti: null, ucret: '' };
+const BOS_MAC: Mac = { o1: '', o2: '', s1: 0, s2: 0, gecmis: [], baslangic: null, bitisSaati: '', bitti: null, ucret: String(DART_MAC_DEGERI) };
 /** Maç 5'e ulaşınca sonuç bu kadar sonra kendiliğinden kaydedilir (yanlış basıldıysa "Geri al" için süre) */
 const OTOMATIK_KAYIT_MS = 5000;
-/** "1500" → 1500; boş/geçersizse null */
+/** "2000" → 2000; boş/geçersizse null */
 const ucretSayi = (u: string) => { const n = /^\d{1,7}$/.test(u.trim()) ? Number(u.trim()) : NaN; return n >= 1 && n <= DART_UCRET_AZAMI ? n : null; };
+const yerelMac = (): Mac | null => { try { return JSON.parse(yerelBellek.oku(YEREL) ?? 'null') as Mac | null; } catch { return null; } };
+/** "Volkan 3 – 1 Ferhat" (önde olan solda değil, serinin/maçın kendi sırasıyla) */
+const skorMetni = (a: string, s1: number, s2: number, b: string) => `${a} ${s1} – ${s2} ${b}`;
 
 /** "HH:MM" bitiş saatini başlangıçtan sonraki ilk o saate çevirir (gece yarısını geçebilir) */
 function planlananBitis(m: Mac): number | null {
@@ -49,6 +60,7 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
   const [ekran, setEkran] = useState<'ana' | 'yeni'>('ana');
   const [dokumId, setDokumId] = useState<string | null>(null);
   const [onay, setOnay] = useState<Onay>(null);
+  const [sonuc, setSonuc] = useState<DartSeri | null>(null);
   const surum = useRef('');
 
   const yenile = useCallback(async () => {
@@ -66,26 +78,44 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
     return () => clearInterval(id);
   }, [yenile]);
   // Yarım kalmış maç varsa doğrudan maç ekranı
-  useEffect(() => { try { const m = JSON.parse(yerelBellek.oku(YEREL) ?? 'null') as Mac | null; if (m?.baslangic) setEkran('yeni'); } catch { /* yok */ } }, []);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key !== 'Escape' || onay || ekran !== 'ana') return; if (dokumId) setDokumId(null); else onKapat(); };
-    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
-  }, [onKapat, onay, ekran, dokumId]);
-  const dokumMac = dokumId ? durum?.maclar.find((x) => x.id === dokumId) ?? null : null;
+  useEffect(() => { if (yerelMac()?.baslangic) setEkran('yeni'); }, []);
 
-  // Sahnenin düğmeleri (2B/3B, tam ekran) üstüne binmesin diye pencere doğrudan <body>ye (tam ekrandaysa tam ekran öğesine) çizilir
+  const seriler = useMemo(() => (durum?.seriler ? dartSerileriHesapla(durum.seriler, durum.maclar) : []), [durum]);
+
+  // Seri bitince büyük sonuç kartı (her seri için bir kez; açılışta zaten bitmiş olanlar için gösterilmez)
+  useEffect(() => {
+    if (!durum?.seriler) return;
+    const bitenler = seriler.filter((s) => s.durum === 'bitti');
+    let gorulen: string[] | null = null;
+    try { gorulen = JSON.parse(yerelBellek.oku(GORULEN) ?? 'null') as string[] | null; } catch { gorulen = null; }
+    if (!Array.isArray(gorulen)) { yerelBellek.yaz(GORULEN, JSON.stringify(bitenler.map((s) => s.id).slice(-200))); return; }
+    const yeni = bitenler.filter((s) => !gorulen!.includes(s.id));
+    if (!yeni.length) return;
+    setSonuc(yeni[yeni.length - 1]);
+    yerelBellek.yaz(GORULEN, JSON.stringify([...gorulen, ...yeni.map((s) => s.id)].slice(-200)));
+  }, [seriler, durum?.seriler]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key !== 'Escape' || onay || sonuc || ekran !== 'ana') return; if (dokumId) setDokumId(null); else onKapat(); };
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  }, [onKapat, onay, sonuc, ekran, dokumId]);
+  const dokumMac = dokumId ? durum?.maclar.find((x) => x.id === dokumId) ?? null : null;
+  const yenidenOku = () => { surum.current = ''; void yenile(); };
+
+  // Sahnenin düğmeleri üstüne binmesin diye pencere doğrudan <body>ye çizilir
   return createPortal(
     <div className="dk-perde" role="dialog" aria-modal="true" aria-label="Dart skor programı">
       <div className="dk-kutu">
         {ekran === 'ana' && dokumMac
-          ? <Dokum m={dokumMac} onGeri={() => setDokumId(null)} />
+          ? <Dokum m={dokumMac} seri={seriler.find((s) => s.id === dokumMac.seriId) ?? null} onGeri={() => setDokumId(null)} />
           : ekran === 'ana'
-          ? <AnaEkran durum={durum} hata={hata} onYeni={() => setEkran('yeni')} onKapat={onKapat} onAc={setDokumId} yenile={() => { surum.current = ''; void yenile(); }} setDurum={setDurum} setOnay={setOnay} onDegisti={onKaydedildi} />
-          : <YeniMac oyuncular={durum?.oyuncular ?? []} setOnay={setOnay}
+          ? <AnaEkran durum={durum} seriler={seriler} hata={hata} onYeni={() => setEkran('yeni')} onKapat={onKapat} onAc={setDokumId} yenile={yenidenOku} setDurum={setDurum} setOnay={setOnay} onDegisti={onKaydedildi} />
+          : <YeniMac oyuncular={durum?.oyuncular ?? []} seriler={seriler} seriKurulu={!!durum?.seriler} setOnay={setOnay}
               onCik={() => { setEkran('ana'); }}
-              onKaydedildi={() => { setEkran('ana'); surum.current = ''; void yenile(); onKaydedildi?.(); }}
-              oyuncuEklendi={() => { surum.current = ''; void yenile(); }} />}
+              onKaydedildi={() => { setEkran('ana'); yenidenOku(); onKaydedildi?.(); }}
+              oyuncuEklendi={yenidenOku} />}
       </div>
+      {sonuc && <SonucKarti s={sonuc} onTamam={() => setSonuc(null)} />}
       {onay && (
         <div className="dk-onay" role="alertdialog" aria-modal="true">
           <div>
@@ -102,23 +132,48 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
   );
 }
 
-function AnaEkran({ durum, hata, onYeni, onKapat, onAc, yenile, setDurum, setOnay, onDegisti }: {
-  durum: DartDurumDTO | null; hata: string; onYeni: () => void; onKapat: () => void; onAc: (id: string) => void; yenile: () => void;
+/** Seri bitince ekranda büyük sonuç kartı: kazanan, seri skoru, ödenecek tutar */
+function SonucKarti({ s, onTamam }: { s: DartSeri; onTamam: () => void }) {
+  const ks = s.kazanan === s.oyuncu1 ? s.skor1 : s.skor2, ys = s.kazanan === s.oyuncu1 ? s.skor2 : s.skor1;
+  return (
+    <div className="dk-onay dk-sonuc-perde" role="alertdialog" aria-modal="true" aria-label="Seri sonucu">
+      <div className="dk-sonuc-kart">
+        <span className="dk-sonuc-ust">{s.ad} bitti</span>
+        <b className="dk-sonuc-kazanan">🏆 {s.kazanan}</b>
+        <span className="dk-sonuc-skor">{s.kazanan} <b>{ks} – {ys}</b> {s.kaybeden}</span>
+        <span className="dk-sonuc-tutar">{s.kaybeden} → {s.kazanan}: <b>{tl(s.tutar)}</b></span>
+        <small>({ks - ys} maç fark × {tl(s.macDegeri)}) · Yeni seri 0 – 0 başlıyor.</small>
+        <button type="button" className="dk-dugme dk-ana dk-buyuk" onClick={onTamam} autoFocus>Tamam</button>
+      </div>
+    </div>
+  );
+}
+
+function AnaEkran({ durum, seriler, hata, onYeni, onKapat, onAc, yenile, setDurum, setOnay, onDegisti }: {
+  durum: DartDurumDTO | null; seriler: DartSeri[]; hata: string; onYeni: () => void; onKapat: () => void; onAc: (id: string) => void; yenile: () => void;
   setDurum: (f: (d: DartDurumDTO | null) => DartDurumDTO | null) => void; setOnay: (o: Onay) => void; onDegisti?: () => void;
 }) {
   const tum = useMemo(() => durum?.maclar ?? [], [durum]);
-  // Silinen maçlar skor tablosuna, borçlara ve lidere girmez; altta "Silinenler"de durur, geri alınabilir
-  const maclar = useMemo(() => tum.filter((m) => !m.silindi), [tum]);
   const silinenler = useMemo(() => tum.filter((m) => m.silindi), [tum]);
   const [silinenAcik, setSilinenAcik] = useState(false);
-  const tablo = useMemo(() => dartGenelTablo(maclar), [maclar]);
-  const borclar = useMemo(() => dartBorclar(maclar), [maclar]);
+  const [acikSeri, setAcikSeri] = useState<string | null>(null);
+  const suren = dartSurenSeri(seriler);
+  const bitenler = useMemo(() => seriler.filter((s) => s.durum !== 'suruyor').reverse(), [seriler]);
+  const oyuncular = useMemo(() => [...new Set(seriler.flatMap((s) => [s.oyuncu1, s.oyuncu2]))], [seriler]);
+  const tablo = useMemo(() => dartGenelTablo(seriler, oyuncular), [seriler, oyuncular]);
+  const borclar = useMemo(() => dartBorclar(seriler), [seriler]);
+  const seriAdi = (id: string | null) => seriler.find((s) => s.id === id)?.ad ?? '';
+  // Seri tablosu kurulmamışsa (eski ortak alan) maçlar seri olmadan listelenir
+  const serisizMaclar = useMemo(() => (durum && !durum.seriler ? tum.filter((m) => !m.silindi) : []), [durum, tum]);
   const [bekleyen, setBekleyen] = useState<string | null>(null);
   const [islemHata, setIslemHata] = useState('');
-  const odendi = async (m: DartMacDTO, v: boolean) => {
-    setBekleyen(m.id); setIslemHata('');
-    setDurum((d) => d && { ...d, maclar: d.maclar.map((x) => (x.id === m.id ? { ...x, odendi: v, odemeTarihi: v ? new Date().toISOString() : null } : x)) });
-    await kopru.istek('dart-odendi', { id: m.id, odendi: v }).catch((e: Error) => setIslemHata(e.message || 'Kaydedilemedi.'));
+  const [canli, setCanli] = useState<Mac | null>(() => yerelMac());
+  useEffect(() => { const id = setInterval(() => setCanli(yerelMac()), 1000); return () => clearInterval(id); }, []);
+
+  const odendi = async (s: DartSeri, v: boolean) => {
+    setBekleyen(s.id); setIslemHata('');
+    setDurum((d) => d && { ...d, seriler: d.seriler?.map((x) => (x.id === s.id ? { ...x, odendi: v, odemeTarihi: v ? new Date().toISOString() : null } : x)) ?? d.seriler });
+    await kopru.istek('dart-seri-odendi', { id: s.id, odendi: v }).catch((e: Error) => setIslemHata(e.message || 'Kaydedilemedi.'));
     setBekleyen(null); yenile();
   };
   const sil = async (m: DartMacDTO, v: boolean) => {
@@ -128,56 +183,109 @@ function AnaEkran({ durum, hata, onYeni, onKapat, onAc, yenile, setDurum, setOna
     setBekleyen(null); yenile(); onDegisti?.(); // lider tabelası da hemen düzelsin
   };
   const silSor = (m: DartMacDTO) => setOnay({
-    metin: `Bu maçı silmek istediğine emin misin? (${m.no}. Maç · ${m.oyuncu1} ${m.skor1}–${m.skor2} ${m.oyuncu2} · ${tl(m.tutar)}) Silinen maç skor tablosundan ve borçlardan çıkar; "Silinenler"den geri alınabilir.`,
+    metin: `Bu maçı silmek istediğine emin misin? (${seriAdi(m.seriId)} · ${skorMetni(m.oyuncu1, m.skor1, m.skor2, m.oyuncu2)}) Silinen maç seri skorundan çıkar; "Silinenler"den geri alınabilir.`,
     evet: 'Sil', tamam: () => void sil(m, true),
   });
+  const canliVar = !!canli?.baslangic && !!canli.o1 && !!canli.o2;
+
   return (
     <>
       <header className="dk-baslik">
         <h2>🎯 Dart Skor Tablosu</h2>
         <div className="dk-satir">
-          <button type="button" className="dk-dugme dk-ana" onClick={onYeni}>Yeni maç başlat</button>
+          <button type="button" className="dk-dugme dk-ana" onClick={onYeni}>{canliVar ? 'Maça dön' : 'Yeni maç başlat'}</button>
           <button type="button" className="dk-dugme" onClick={onKapat}>Kapat</button>
         </div>
       </header>
       {hata && <p className="dk-uyari" role="alert">{hata}</p>}
+      {durum?.seriHata && <p className="dk-uyari" role="alert">{durum.seriHata}</p>}
+      {durum && durum.seriler === undefined && <p className="dk-uyari" role="alert">Bu panelin sunucusu dart serilerini henüz göndermiyor; seri skoru ve para görünmez, maç kaydedilemez (panel güncellenmeli: KOPRU.md, dart-seri-odendi).</p>}
       {islemHata && <p className="dk-uyari" role="alert">{islemHata}</p>}
 
-      <Skorbord tablo={tablo} yukleniyor={!durum && !hata} />
+      <section className="dk-skorbord" aria-label="Ana skor tablosu (kazanılan seri sayısı)">
+        <h3>Skor tablosu <small>(kazanılan seri)</small></h3>
+        <Skorbord tablo={tablo} yukleniyor={!durum && !hata} />
+        <div className="dk-sb-alt">
+          {suren
+            ? <span><b>{suren.ad}</b> (süren seri, ilk {DART_SERI_HEDEF} maç): <b className="dk-sb-seri">{skorMetni(suren.oyuncu1, suren.skor1, suren.skor2, suren.oyuncu2)}</b> · maç değeri {tl(suren.macDegeri)}</span>
+            : durum?.seriler ? <span><b>{dartSeriAdi(dartSiradakiNo(seriler))}</b>: 0 – 0 · yeni seri ilk maçla başlar</span> : null}
+          {canliVar && <span>Oynanan maç: <b className="dk-sb-mac">{skorMetni(canli!.o1, canli!.s1, canli!.s2, canli!.o2)}</b> <small>(ilk {DART_HEDEF} oyun)</small></span>}
+        </div>
+      </section>
 
-      <section className="dk-bolum">
-        <h3>Maçlar <small>(karta tıkla: oyun oyun döküm)</small></h3>
-        {maclar.length === 0 ? <p className="dk-bos">{durum ? 'Henüz maç oynanmadı. "Yeni maç başlat" ile ilkini gir.' : hata ? '—' : 'Yükleniyor…'}</p> : (
-          <ul className="dk-kartlar">
-            {maclar.map((m) => {
-              const k1 = m.skor1 > m.skor2;
+      {suren && (
+        <section className="dk-bolum">
+          <h3>{suren.ad} · maçlar <small>(karta tıkla: oyun oyun döküm)</small></h3>
+          {suren.maclar.length === 0 ? <p className="dk-bos">Bu seride henüz maç yok.</p> : (
+            <ul className="dk-kartlar">
+              {[...suren.maclar].reverse().map((m) => <MacKarti key={m.id} m={m} no={suren.maclar.indexOf(m) + 1} bekleyen={bekleyen} onAc={onAc} onSil={silSor} />)}
+            </ul>
+          )}
+        </section>
+      )}
+      {!suren && durum?.seriler && bitenler.length === 0 && <p className="dk-bos">Henüz maç oynanmadı. "Yeni maç başlat" ile ilkini gir.</p>}
+
+      {serisizMaclar.length > 0 && (
+        <section className="dk-bolum">
+          <h3>Maçlar</h3>
+          <ul className="dk-kartlar">{serisizMaclar.map((m, i) => <MacKarti key={m.id} m={m} no={serisizMaclar.length - i} bekleyen={bekleyen} onAc={onAc} onSil={silSor} />)}</ul>
+        </section>
+      )}
+
+      {bitenler.length > 0 && (
+        <section className="dk-bolum">
+          <h3>Biten seriler <small>(karta tıkla: maçları)</small></h3>
+          <ul className="dk-seriler">
+            {bitenler.map((s) => {
+              const acik = acikSeri === s.id, bitti = s.durum === 'bitti';
+              const ks = s.kazanan === s.oyuncu1 ? s.skor1 : s.skor2, ys = s.kazanan === s.oyuncu1 ? s.skor2 : s.skor1;
               return (
-                <li key={m.id} className={'dk-kart' + (m.odendi ? ' is-odendi' : '')}>
-                  <button type="button" className="dk-kart-ac" onClick={() => onAc(m.id)} aria-label={`${m.no}. Maç: oyun oyun dökümü aç`}>
-                    <span className="dk-kart-ust"><b className="dk-no">{m.no}. Maç</b><span>{tarih(m.baslangic)}</span></span>
-                    <span className="dk-kart-kazanan">🏆 {m.kazanan}</span>
-                    <span className="dk-kart-skor">
-                      <span className={k1 ? 'dk-kazanan-ad' : ''}>{m.oyuncu1}</span>
-                      <b>{m.skor1}–{m.skor2}</b>
-                      <span className={!k1 ? 'dk-kazanan-ad' : ''}>{m.oyuncu2}</span>
-                    </span>
-                    <span className="dk-kart-bilgi">{saat(m.baslangic)}–{saat(m.bitis)} · {dartSure(m.sureSn)}</span>
-                    <span className="dk-kart-bilgi">1 oyun = {tl(m.oyunUcreti)} · fark {Math.abs(m.skor1 - m.skor2)}</span>
-                    <span className="dk-odeme">{m.kaybeden} → {m.kazanan}: <b>{tl(m.tutar)}</b></span>
+                <li key={s.id} className={'dk-seri-kart' + (s.odendi ? ' is-odendi' : '') + (bitti ? '' : ' is-yarim')}>
+                  <button type="button" className="dk-kart-ac" aria-expanded={acik} onClick={() => setAcikSeri(acik ? null : s.id)}>
+                    <span className="dk-kart-ust"><b className="dk-no">{s.ad}</b><span>{s.bitisZamani ? tarih(s.bitisZamani) : ''}</span></span>
+                    {bitti ? (
+                      <>
+                        <span className="dk-kart-kazanan">🏆 {s.kazanan}</span>
+                        <span className="dk-kart-skor"><span className="dk-kazanan-ad">{s.kazanan}</span><b>{ks}–{ys}</b><span>{s.kaybeden}</span></span>
+                        <span className="dk-odeme">{s.kaybeden} → {s.kazanan}: <b>{tl(s.tutar)}</b></span>
+                        <span className="dk-kart-bilgi">{ks - ys} maç fark × {tl(s.macDegeri)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="dk-kart-skor"><span>{s.oyuncu1}</span><b>{s.skor1}–{s.skor2}</b><span>{s.oyuncu2}</span></span>
+                        <span className="dk-kart-bilgi">Yarıda kaldı (silinen maç nedeniyle 5'e ulaşmıyor); para hesaplanmaz.</span>
+                      </>
+                    )}
+                    <span className="dk-kart-bilgi">{acik ? '▾' : '▸'} {s.maclar.length} maç</span>
                   </button>
-                  <div className="dk-kart-alt">
-                    <label className="dk-tik">
-                      <input type="checkbox" checked={m.odendi} disabled={bekleyen === m.id} onChange={(e) => void odendi(m, e.target.checked)} />
-                      Ödendi{m.odendi && m.odemeTarihi ? <small> · {tarih(m.odemeTarihi)} {saat(m.odemeTarihi)}</small> : null}
-                    </label>
-                    <button type="button" className="dk-dugme dk-kucuk dk-sil" disabled={bekleyen === m.id} onClick={() => silSor(m)}>Sil</button>
-                  </div>
+                  {acik && (
+                    <ol className="dk-seri-maclar">
+                      {s.maclar.map((m, i) => (
+                        <li key={m.id}>
+                          <button type="button" onClick={() => onAc(m.id)}>
+                            <span>{i + 1}. maç</span>
+                            <b>{skorMetni(m.oyuncu1, m.skor1, m.skor2, m.oyuncu2)}</b>
+                            <small>{tarih(m.baslangic)} · {dartSure(m.sureSn)}</small>
+                          </button>
+                          <button type="button" className="dk-dugme dk-kucuk dk-sil" disabled={bekleyen === m.id} onClick={() => silSor(m)}>Sil</button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  {bitti && (
+                    <div className="dk-kart-alt">
+                      <label className="dk-tik">
+                        <input type="checkbox" checked={s.odendi} disabled={bekleyen === s.id} onChange={(e) => void odendi(s, e.target.checked)} />
+                        Ödendi{s.odendi && s.odemeTarihi ? <small> · {tarih(s.odemeTarihi)} {saat(s.odemeTarihi)}{s.odeyen ? ` · ${s.odeyen}` : ''}</small> : null}
+                      </label>
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       {silinenler.length > 0 && (
         <section className="dk-bolum dk-silinenler">
@@ -188,7 +296,7 @@ function AnaEkran({ durum, hata, onYeni, onKapat, onAc, yenile, setDurum, setOna
             <ul>
               {silinenler.map((m) => (
                 <li key={m.id}>
-                  <span>{tarih(m.baslangic)} · {m.oyuncu1} <b>{m.skor1}–{m.skor2}</b> {m.oyuncu2} · {tl(m.tutar)}
+                  <span>{seriAdi(m.seriId) ? `${seriAdi(m.seriId)} · ` : ''}{tarih(m.baslangic)} · {m.oyuncu1} <b>{m.skor1}–{m.skor2}</b> {m.oyuncu2}
                     <small> · {m.silen ?? '—'} sildi{m.silmeZamani ? ` (${tarih(m.silmeZamani)} ${saat(m.silmeZamani)})` : ''}</small></span>
                   <button type="button" className="dk-dugme dk-kucuk" disabled={bekleyen === m.id} onClick={() => void sil(m, false)}>Geri al</button>
                 </li>
@@ -199,8 +307,8 @@ function AnaEkran({ durum, hata, onYeni, onKapat, onAc, yenile, setDurum, setOna
       )}
 
       <section className="dk-bolum dk-borc">
-        <h3>Toplam borç (ödenmemiş maçlar, netleştirilmiş)</h3>
-        {borclar.length === 0 ? <p className="dk-bos">{maclar.length ? 'Ödenmemiş borç yok.' : '—'}</p> : (
+        <h3>Net borç (biten ve ödenmemiş seriler)</h3>
+        {borclar.length === 0 ? <p className="dk-bos">{seriler.some((s) => s.durum === 'bitti') ? 'Ödenmemiş borç yok.' : 'Henüz biten seri yok.'}</p> : (
           <ul>{borclar.map((b) => <li key={b.borclu + b.alacakli}><b>{b.borclu}</b> → <b>{b.alacakli}</b>: <span className="dk-tutar">{tl(b.tutar)}</span></li>)}</ul>
         )}
       </section>
@@ -208,7 +316,30 @@ function AnaEkran({ durum, hata, onYeni, onKapat, onAc, yenile, setDurum, setOna
   );
 }
 
-/** Ana skor tablosu: kazanılan MAÇ sayısı (iki oyuncuysa "Volkan 1 – 0 Ferhat"; daha çoksa her oyuncu ayrı kutu) */
+/** Maç kartı: yalnızca oyun skoru, tarih ve süre (para seride) */
+function MacKarti({ m, no, bekleyen, onAc, onSil }: { m: DartMacDTO; no: number; bekleyen: string | null; onAc: (id: string) => void; onSil: (m: DartMacDTO) => void }) {
+  const k1 = m.skor1 > m.skor2;
+  return (
+    <li className="dk-kart">
+      <button type="button" className="dk-kart-ac" onClick={() => onAc(m.id)} aria-label={`${no}. maç: oyun oyun dökümü aç`}>
+        <span className="dk-kart-ust"><b className="dk-no">{no}. maç</b><span>{tarih(m.baslangic)}</span></span>
+        <span className="dk-kart-kazanan">🏆 {m.kazanan}</span>
+        <span className="dk-kart-skor">
+          <span className={k1 ? 'dk-kazanan-ad' : ''}>{m.oyuncu1}</span>
+          <b>{m.skor1}–{m.skor2}</b>
+          <span className={!k1 ? 'dk-kazanan-ad' : ''}>{m.oyuncu2}</span>
+        </span>
+        <span className="dk-kart-bilgi">{saat(m.baslangic)}–{saat(m.bitis)} · {dartSure(m.sureSn)}</span>
+      </button>
+      <div className="dk-kart-alt">
+        <span />
+        <button type="button" className="dk-dugme dk-kucuk dk-sil" disabled={bekleyen === m.id} onClick={() => onSil(m)}>Sil</button>
+      </div>
+    </li>
+  );
+}
+
+/** Ana skor tablosu: kazanılan SERİ sayısı (iki oyuncuysa "Ferhat 2 – 0 Volkan"; daha çoksa her oyuncu ayrı kutu) */
 function Skorbord({ tablo, yukleniyor }: { tablo: DartSatir[]; yukleniyor: boolean }) {
   const enCok = tablo.reduce((a, s) => Math.max(a, s.kazandi), 0);
   const taraf = (s: DartSatir) => {
@@ -217,38 +348,32 @@ function Skorbord({ tablo, yukleniyor }: { tablo: DartSatir[]; yukleniyor: boole
       <div key={s.ad} className={'dk-sb-taraf' + (enCok > 0 && s.kazandi === enCok ? ' is-lider' : '')}>
         <span className="dk-sb-ad">{enCok > 0 && s.kazandi === enCok ? '👑 ' : ''}{s.ad}</span>
         <b className="dk-sb-sayi">{s.kazandi}</b>
-        <small>{s.kaybetti} maç kaybetti · <span className={net >= 0 ? 'dk-arti' : 'dk-eksi'}>net {net > 0 ? '+' : ''}{tl(net)}</span></small>
+        <small>{s.kaybetti} seri kaybetti · <span className={net >= 0 ? 'dk-arti' : 'dk-eksi'}>net {net > 0 ? '+' : ''}{tl(net)}</span></small>
       </div>
     );
   };
-  return (
-    <section className="dk-skorbord" aria-label="Ana skor tablosu (kazanılan maç sayısı)">
-      <h3>Skor tablosu <small>(kazanılan maç)</small></h3>
-      {tablo.length === 0
-        ? <p className="dk-sb-bos">{yukleniyor ? 'Yükleniyor…' : <>Henüz maç yok <b>0 – 0</b></>}</p>
-        : tablo.length === 2
-        ? <div className="dk-sb-ikili">{taraf(tablo[0])}<b className="dk-sb-tire">–</b>{taraf(tablo[1])}</div>
-        : <div className="dk-sb-izgara">{tablo.map(taraf)}</div>}
-    </section>
-  );
+  if (tablo.length === 0) return <p className="dk-sb-bos">{yukleniyor ? 'Yükleniyor…' : <>Henüz seri yok <b>0 – 0</b></>}</p>;
+  return tablo.length === 2
+    ? <div className="dk-sb-ikili">{taraf(tablo[0])}<b className="dk-sb-tire">–</b>{taraf(tablo[1])}</div>
+    : <div className="dk-sb-izgara">{tablo.map(taraf)}</div>;
 }
 
-/** Bir maçın oyun oyun dökümü: hangi oyunu kim aldı, skor nasıl ilerledi */
-function Dokum({ m, onGeri }: { m: DartMacDTO; onGeri: () => void }) {
+/** Bir maçın oyun oyun dökümü */
+function Dokum({ m, seri, onGeri }: { m: DartMacDTO; seri: DartSeri | null; onGeri: () => void }) {
   let a = 0, b = 0;
   const satirlar = m.oyunlar.map((k, i) => { if (k === 1) a++; else b++; return { no: i + 1, ad: k === 1 ? m.oyuncu1 : m.oyuncu2, a, b }; });
+  const no = seri ? seri.maclar.indexOf(m) + 1 : 0;
   return (
     <>
       <header className="dk-baslik">
-        <h2>🎯 {m.no}. Maç · oyun oyun</h2>
-        <button type="button" className="dk-dugme" onClick={onGeri}>← Maçlara dön</button>
+        <h2>🎯 {seri ? `${seri.ad} · ${no > 0 ? `${no}. maç` : 'silinen maç'}` : 'Maç'} · oyun oyun</h2>
+        <button type="button" className="dk-dugme" onClick={onGeri}>← Geri</button>
       </header>
       <div className="dk-dokum-ozet">
         <span className="dk-kart-skor dk-buyuk-skor">
           <span className={m.skor1 > m.skor2 ? 'dk-kazanan-ad' : ''}>{m.oyuncu1}</span><b>{m.skor1}–{m.skor2}</b><span className={m.skor2 > m.skor1 ? 'dk-kazanan-ad' : ''}>{m.oyuncu2}</span>
         </span>
         <span>🏆 <b>{m.kazanan}</b> kazandı · {tarih(m.baslangic)} {saat(m.baslangic)}–{saat(m.bitis)} · {dartSure(m.sureSn)}</span>
-        <span>1 oyun = {tl(m.oyunUcreti)} · <b className="dk-tutar">{m.kaybeden} → {m.kazanan}: {tl(m.tutar)}</b> · {m.odendi ? `Ödendi${m.odemeTarihi ? ` (${tarih(m.odemeTarihi)})` : ''}` : 'Ödenmedi'}</span>
       </div>
       {satirlar.length === 0 ? <p className="dk-bos">Bu maçın oyun dökümü yok.</p> : (
         <ol className="dk-dokum">
@@ -265,10 +390,10 @@ function Dokum({ m, onGeri }: { m: DartMacDTO; onGeri: () => void }) {
   );
 }
 
-function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
-  oyuncular: string[]; setOnay: (o: Onay) => void; onCik: () => void; onKaydedildi: () => void; oyuncuEklendi: () => void;
+function YeniMac({ oyuncular, seriler, seriKurulu, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
+  oyuncular: string[]; seriler: DartSeri[]; seriKurulu: boolean; setOnay: (o: Onay) => void; onCik: () => void; onKaydedildi: () => void; oyuncuEklendi: () => void;
 }) {
-  const [m, setM] = useState<Mac>(() => { try { return { ...BOS_MAC, ...(JSON.parse(yerelBellek.oku(YEREL) ?? 'null') ?? {}) }; } catch { return BOS_MAC; } });
+  const [m, setM] = useState<Mac>(() => ({ ...BOS_MAC, ...(yerelMac() ?? {}) }));
   const [simdi, setSimdi] = useState(() => Date.now());
   const [yeniAd, setYeniAd] = useState('');
   const [mesaj, setMesaj] = useState('');
@@ -277,6 +402,13 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
   const [alarm, setAlarm] = useState(false);
   const alarmSustu = useRef(false);
   const ses = useRef<AudioContext | null>(null);
+  const suren = dartSurenSeri(seriler);
+  // Süren seri varsa oyuncular serinin oyuncularıdır (maç başlamadıysa kendiliğinden seçilir)
+  useEffect(() => {
+    if (!suren || m.baslangic) return;
+    const ayni = (m.o1 === suren.oyuncu1 && m.o2 === suren.oyuncu2) || (m.o1 === suren.oyuncu2 && m.o2 === suren.oyuncu1);
+    if (!ayni) setM((x) => ({ ...x, o1: suren.oyuncu1, o2: suren.oyuncu2 }));
+  }, [suren, m.baslangic, m.o1, m.o2]);
   // Yarım kalan maç tarayıcıda saklanır (sayfa yenilense de kaybolmaz)
   useEffect(() => { yerelBellek.yaz(YEREL, JSON.stringify(m)); }, [m]);
   useEffect(() => { const id = setInterval(() => setSimdi(Date.now()), 250); return () => clearInterval(id); }, []);
@@ -286,8 +418,13 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
   const gecen = m.baslangic ? bitis - m.baslangic : 0;
   const kalan = plan && !m.bitti ? plan - simdi : null;
   const lider = m.s1 === m.s2 ? null : m.s1 > m.s2 ? { k: m.o1, y: m.o2 } : { k: m.o2, y: m.o1 };
-  const ucret = ucretSayi(m.ucret);
-  const tutar = ucret ? dartTutar(m.s1, m.s2, ucret) : null;
+  const macDegeri = suren ? suren.macDegeri : ucretSayi(m.ucret);
+  const seriAdi = suren ? suren.ad : dartSeriAdi(dartSiradakiNo(seriler));
+  // Bu maç kazanılırsa seri skoru (süren serinin kendi oyuncu sırasıyla)
+  const seriSonrasi = suren && m.bitti && lider
+    ? { a: suren.skor1 + (lider.k === suren.oyuncu1 ? 1 : 0), b: suren.skor2 + (lider.k === suren.oyuncu2 ? 1 : 0) }
+    : !suren && m.bitti && lider ? { a: lider.k === m.o1 ? 1 : 0, b: lider.k === m.o2 ? 1 : 0 } : null;
+  const so1 = suren ? suren.oyuncu1 : m.o1, so2 = suren ? suren.oyuncu2 : m.o2;
 
   // Bitiş saati gelince alarm (sessize alınana ya da 60 sn geçene kadar her saniye bip)
   useEffect(() => {
@@ -315,12 +452,12 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
   const sustur = () => { alarmSustu.current = true; setAlarm(false); };
 
   const sec = (ad: string) => {
-    if (m.baslangic) return;
+    if (m.baslangic || suren) return;
     setM((x) => (x.o1 === ad ? { ...x, o1: x.o2, o2: '' } : x.o2 === ad ? { ...x, o2: '' } : !x.o1 ? { ...x, o1: ad } : !x.o2 ? { ...x, o2: ad } : { ...x, o2: ad }));
   };
   const basla = () => {
     if (!m.o1 || !m.o2) { setMesaj('Önce oynayacak iki kişiyi seç.'); return; }
-    if (!ucret) { setMesaj('Önce "Bir oyun kaç TL?" kutusuna bir oyunun değerini yaz.'); return; }
+    if (!macDegeri) { setMesaj('Önce "Maç değeri" kutusuna bu serinin maç değerini yaz.'); return; }
     try { ses.current ??= new AudioContext(); void ses.current.resume(); } catch { /* ses yok */ } // Safari: sesi kullanıcı dokunuşunda aç
     alarmSustu.current = false; setMesaj('');
     setM((x) => ({ ...x, baslangic: Date.now() }));
@@ -346,12 +483,11 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
   const kaydet = async () => {
     if (kayitSuruyor.current) return;
     if (!m.baslangic) { setMesaj('Maç başlamadı.'); return; }
-    if (!lider) { setMesaj('Berabere maç kaydedilemez; bir oyun daha oynayın.'); return; }
-    if (!ucret) { setMesaj('"Bir oyun kaç TL?" kutusu boş ya da geçersiz.'); return; }
+    if (!m.bitti || !lider) { setMesaj(`Maç ${DART_HEDEF} oyuna ilk ulaşanla biter.`); return; }
+    if (!macDegeri) { setMesaj('"Maç değeri" kutusu boş ya da geçersiz.'); return; }
     kayitSuruyor.current = true; setKaydediliyor(true); setMesaj('');
-    const bitisAni = m.bitti ?? Date.now();
     let hataMetni = '';
-    await kopru.istek('dart-mac', { oyuncu1: m.o1, oyuncu2: m.o2, skor1: m.s1, skor2: m.s2, oyunlar: m.gecmis, oyunUcreti: ucret, baslangic: new Date(m.baslangic).toISOString(), bitis: new Date(bitisAni).toISOString(), planlananBitis: plan ? new Date(plan).toISOString() : null })
+    await kopru.istek('dart-mac', { oyuncu1: m.o1, oyuncu2: m.o2, skor1: m.s1, skor2: m.s2, oyunlar: m.gecmis, oyunUcreti: macDegeri, baslangic: new Date(m.baslangic).toISOString(), bitis: new Date(m.bitti).toISOString(), planlananBitis: plan ? new Date(plan).toISOString() : null })
       .catch((e: Error) => { hataMetni = e.message || 'Kaydedilemedi; tekrar dene.'; });
     kayitSuruyor.current = false; setKaydediliyor(false);
     if (hataMetni) { setMesaj(hataMetni); return; }
@@ -361,53 +497,58 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
   const kaydetRef = useRef(kaydet);
   kaydetRef.current = kaydet;
   useEffect(() => {
-    if (!m.bitti || !ucret) return;
+    if (!m.bitti || !macDegeri || !seriKurulu) return;
     const id = setTimeout(() => void kaydetRef.current(), Math.max(0, m.bitti + OTOMATIK_KAYIT_MS - Date.now()));
     return () => clearTimeout(id);
-  }, [m.bitti, ucret]);
-  const otomatikKalan = m.bitti && ucret && !kaydediliyor ? Math.max(0, Math.ceil((m.bitti + OTOMATIK_KAYIT_MS - simdi) / 1000)) : null;
+  }, [m.bitti, macDegeri, seriKurulu]);
+  const otomatikKalan = m.bitti && macDegeri && seriKurulu && !kaydediliyor ? Math.max(0, Math.ceil((m.bitti + OTOMATIK_KAYIT_MS - simdi) / 1000)) : null;
 
   const liste = oyuncular.length ? oyuncular : [m.o1, m.o2].filter(Boolean);
   return (
     <>
       <header className="dk-baslik">
-        <h2>🎯 Yeni maç</h2>
+        <h2>🎯 {seriAdi} · {suren ? `${suren.maclar.length + 1}. maç` : 'yeni seri, 1. maç'}</h2>
         <div className="dk-satir dk-bas-sat">
           {!m.baslangic
-            ? <button type="button" className="dk-dugme dk-ana dk-buyuk" onClick={basla} disabled={!m.o1 || !m.o2 || !ucret}>▶ Başla</button>
+            ? <button type="button" className="dk-dugme dk-ana dk-buyuk" onClick={basla} disabled={!m.o1 || !m.o2 || !macDegeri}>▶ Başla</button>
             : <span className="dk-rozet">Başladı: {saat(m.baslangic)}{m.bitti ? ` · Bitti: ${saat(m.bitti)}` : ''}</span>}
           <label className="dk-bitis">Bitiş saati
             <input type="time" value={m.bitisSaati} onChange={(e) => { alarmSustu.current = false; setM((x) => ({ ...x, bitisSaati: e.target.value })); }} />
           </label>
         </div>
       </header>
+      {!seriKurulu && <p className="dk-uyari" role="alert">Seri sistemi hazır değil (ortak alanda dart-seri.sql çalışmamış ya da panel güncel değil); maç kaydedilemez.</p>}
+
+      <section className="dk-seri-bilgi">
+        {suren
+          ? <span><b>{suren.ad}</b> sürüyor: <b>{skorMetni(suren.oyuncu1, suren.skor1, suren.skor2, suren.oyuncu2)}</b> (ilk {DART_SERI_HEDEF} maç) · maç değeri <b>{tl(suren.macDegeri)}</b> <small>(seri boyunca sabit)</small></span>
+          : (
+            <label className="dk-ucret">
+              <span>Yeni seri (<b>{seriAdi}</b>) · Maç değeri</span>
+              <input type="text" inputMode="numeric" autoComplete="off" value={m.ucret} placeholder={String(DART_MAC_DEGERI)} maxLength={7} aria-invalid={!!m.ucret && !macDegeri} disabled={!!m.baslangic}
+                onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, ''); setM((x) => ({ ...x, ucret: v })); }} />
+              <span>TL</span>
+              <small>Seri bitince kaybeden öder: maç farkı × bu değer. Seri boyunca değişmez.</small>
+              {!!m.ucret && !macDegeri && <small className="dk-eksi">1 ile {DART_UCRET_AZAMI.toLocaleString('tr-TR')} TL arasında tam sayı yaz.</small>}
+            </label>
+          )}
+      </section>
 
       <section className="dk-bolum">
-        <h3>Oyuncular {m.baslangic ? '' : <small>(oynayacak iki kişiyi seç)</small>}</h3>
+        <h3>Oyuncular {suren ? <small>(süren serinin oyuncuları)</small> : m.baslangic ? '' : <small>(oynayacak iki kişiyi seç)</small>}</h3>
         <div className="dk-oyuncular">
           {liste.map((o) => (
-            <button key={o} type="button" className="dk-oyuncu" aria-pressed={m.o1 === o || m.o2 === o} disabled={!!m.baslangic && m.o1 !== o && m.o2 !== o} onClick={() => sec(o)}>
+            <button key={o} type="button" className="dk-oyuncu" aria-pressed={m.o1 === o || m.o2 === o} disabled={(!!m.baslangic || !!suren) && m.o1 !== o && m.o2 !== o} onClick={() => sec(o)}>
               {o}{m.o1 === o ? ' · 1' : m.o2 === o ? ' · 2' : ''}
             </button>
           ))}
         </div>
-        {!m.baslangic && (
+        {!m.baslangic && !suren && (
           <div className="dk-satir dk-yeni-oyuncu">
             <input type="text" value={yeniAd} maxLength={DART_OYUNCU_AD_AZAMI} placeholder="Yeni oyuncu adı" onChange={(e) => setYeniAd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void oyuncuEkle(); }} />
             <button type="button" className="dk-dugme" onClick={() => void oyuncuEkle()} disabled={!yeniAd.trim()}>+ Ekle</button>
           </div>
         )}
-      </section>
-
-      <section className="dk-bolum">
-        <label className="dk-ucret">
-          <span>Bir oyun kaç TL?</span>
-          <input type="text" inputMode="numeric" autoComplete="off" value={m.ucret} placeholder="—" maxLength={7} aria-invalid={!!m.ucret && !ucret}
-            onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, ''); setM((x) => ({ ...x, ucret: v })); }} />
-          <span>TL</span>
-          {!m.ucret && <small>Her maçta elle yazılır; tutar = oyun farkı × bu değer.</small>}
-          {!!m.ucret && !ucret && <small className="dk-eksi">1 ile {DART_UCRET_AZAMI.toLocaleString('tr-TR')} TL arasında tam sayı yaz.</small>}
-        </label>
       </section>
 
       <section className="dk-sayaclar">
@@ -431,15 +572,13 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
         })}
       </section>
       <div className="dk-satir dk-orta">
-        <span className="dk-canli">{m.o1 || '—'} {m.s1}–{m.s2} {m.o2 || '—'} <small>(ilk {DART_HEDEF}'e ulaşan kazanır)</small></span>
+        <span className="dk-canli">{m.o1 || '—'} {m.s1}–{m.s2} {m.o2 || '—'} <small>(ilk {DART_HEDEF} oyuna ulaşan maçı kazanır)</small></span>
         <button type="button" className="dk-dugme" onClick={geriAl} disabled={!m.gecmis.length}>↶ Geri al</button>
       </div>
-      {lider && (
-        <p className={'dk-sonuc' + (m.bitti ? ' is-bitti' : '')}>
-          {m.bitti ? <>🏆 <b>{lider.k}</b> kazandı ({Math.max(m.s1, m.s2)}–{Math.min(m.s1, m.s2)}) · </> : 'Şu anki skora göre: '}
-          {tutar !== null
-            ? <b>{lider.y} → {lider.k}: {tl(tutar)}</b>
-            : <span className="dk-eksi">tutar için "Bir oyun kaç TL?" kutusunu doldur</span>}
+      {m.bitti && lider && (
+        <p className="dk-sonuc is-bitti">
+          🏆 <b>{lider.k}</b> maçı kazandı ({Math.max(m.s1, m.s2)}–{Math.min(m.s1, m.s2)})
+          {seriSonrasi && <> · {seriAdi}: <b>{skorMetni(so1, seriSonrasi.a, seriSonrasi.b, so2)}</b>{Math.max(seriSonrasi.a, seriSonrasi.b) >= DART_SERI_HEDEF ? ' — seri bitiyor!' : ''}</>}
         </p>
       )}
       {otomatikKalan !== null && (
@@ -451,8 +590,9 @@ function YeniMac({ oyuncular, setOnay, onCik, onKaydedildi, oyuncuEklendi }: {
         <div className="dk-satir">
           <button type="button" className="dk-dugme" onClick={() => setOnay({ metin: 'Maç kaydedilmeden kapatılsın mı? Bu maçın skoru ve süresi silinir.', evet: 'Kaydetmeden çık', tamam: () => { sustur(); temizle(); setM(BOS_MAC); onCik(); } })}>Kaydetmeden çık</button>
           <button type="button" className="dk-dugme" disabled={!m.gecmis.length} onClick={() => setOnay({ metin: 'Skor 0–0\'a sıfırlansın mı? Oyuncular ve başlangıç saati korunur.', evet: 'Skoru sıfırla', tamam: () => setM((x) => ({ ...x, s1: 0, s2: 0, gecmis: [], bitti: null })) })}>Skoru sıfırla</button>
+          <button type="button" className="dk-dugme" onClick={onCik}>← Tabloya dön</button>
         </div>
-        <button type="button" className="dk-dugme dk-kaydet" onClick={() => void kaydet()} disabled={kaydediliyor || !m.baslangic || !lider}>{kaydediliyor ? 'Kaydediliyor…' : 'Bu maçı kaydet'}</button>
+        <button type="button" className="dk-dugme dk-kaydet" onClick={() => void kaydet()} disabled={kaydediliyor || !m.bitti || !lider || !seriKurulu}>{kaydediliyor ? 'Kaydediliyor…' : 'Bu maçı kaydet'}</button>
       </div>
     </>
   );

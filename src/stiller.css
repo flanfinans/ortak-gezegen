@@ -163,3 +163,30 @@ html, body { margin: 0; height: 100%; background: #03050f; overflow: hidden; fon
 .dk-otomatik { margin: 8px 0; padding: 9px 14px; border-radius: 12px; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.4); color: #bbf7d0; }
 @media (max-width: 560px) { .dk-sb-ikili { gap: 2px; } .dk-dokum li { grid-template-columns: 64px 1fr; } .dk-dokum-skor { grid-column: 1 / -1; font-size: 13px; color: #a5adcf; } }
 @media (max-width: 560px) { .dk-kutu { padding: 14px; } }
+
+/* Dart serileri: ana tablonun altı, seri kartları, seri sonucu */
+.dk-sb-alt { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(251, 191, 36, 0.2); color: #c7cdea; font-size: 14.5px; text-align: center; }
+.dk-sb-seri { color: #fde68a; font-size: 17px; }
+.dk-sb-mac { color: #9fe7ff; }
+.dk-seri-bilgi { margin: 4px 0 12px; padding: 10px 14px; border-radius: 12px; background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.3); font-size: 15px; }
+.dk-seri-bilgi small { color: #8b93b8; }
+.dk-seriler { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.dk-seri-kart { display: flex; flex-direction: column; border-radius: 14px; background: rgba(251, 191, 36, 0.06); border: 1px solid rgba(251, 191, 36, 0.3); overflow: hidden; }
+.dk-seri-kart.is-odendi { background: rgba(34, 197, 94, 0.07); border-color: rgba(34, 197, 94, 0.35); }
+.dk-seri-kart.is-yarim { background: rgba(255, 255, 255, 0.03); border-color: rgba(160, 170, 255, 0.16); opacity: 0.8; }
+.dk-seri-maclar { list-style: none; margin: 0; padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(160, 170, 255, 0.12); }
+.dk-seri-maclar li { display: flex; align-items: center; gap: 6px; }
+.dk-seri-maclar li > button:first-child { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 8px; border-radius: 8px; border: 0; background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.dk-seri-maclar li > button:first-child:hover { background: rgba(255, 255, 255, 0.09); }
+.dk-seri-maclar small { color: #8b93b8; }
+.dk-sonuc-perde { z-index: 95; }
+.dk-onay > .dk-sonuc-kart { width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 22px 20px; text-align: center; border-radius: 22px; background: radial-gradient(120% 120% at 50% 0%, rgba(251, 191, 36, 0.28), rgba(17, 26, 44, 0) 70%), #111a2c; border: 1px solid rgba(251, 191, 36, 0.6); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); animation: dk-sonuc-gir 0.35s ease-out; }
+.dk-sonuc-ust { color: #fde68a; text-transform: uppercase; letter-spacing: 0.06em; font-size: 14px; font-weight: 700; }
+.dk-sonuc-kazanan { font-size: clamp(30px, 7vw, 44px); line-height: 1.1; }
+.dk-sonuc-skor { font-size: 18px; }
+.dk-sonuc-skor b { font-size: clamp(38px, 9vw, 56px); color: #fde68a; margin: 0 8px; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.dk-sonuc-tutar { font-size: 18px; }
+.dk-sonuc-tutar b { color: #86efac; font-size: 24px; }
+.dk-sonuc-kart small { color: #a5adcf; }
+.dk-sonuc-kart .dk-dugme { margin-top: 8px; min-width: 140px; }
+@keyframes dk-sonuc-gir { from { transform: scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }

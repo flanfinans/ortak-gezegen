@@ -64,10 +64,11 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 | `telsiz` | `metin` | `ortak_telsiz`'e ekle |
 | `gece` | `gece` | `ortak_tercihler` (kişiye özel) |
 | `tazele` | — | durumu hemen yeniden oku ve gönder |
-| `dart-durum` | `surum?` | oyuncular + maçlar (`DartDurumDTO`) ya da `{ surum, degismedi: true }` |
+| `dart-durum` | `surum?` | oyuncular + maçlar + seriler (`DartDurumDTO`; `seriler`: `ortak_dart_seriler`, tablo yoksa `null` + `seriHata`) ya da `{ surum, degismedi: true }` |
 | `dart-oyuncu` | `ad` | `ortak_dart_oyuncular`'a ekle |
-| `dart-mac` | `oyuncu1, oyuncu2, skor1, skor2, oyunlar, oyunUcreti, baslangic, bitis, planlananBitis` | `ortak_dart_maclar`'a ekle |
-| `dart-odendi` | `id, odendi` | maçın `odendi` alanı |
+| `dart-mac` | `oyuncu1, oyuncu2, skor1, skor2, oyunlar, oyunUcreti, baslangic, bitis, planlananBitis` | `ortak_dart_maclar`'a ekle (`oyunUcreti` → `oyun_ucreti` = maç değeri; maçın serisini veritabanı seçer) |
+| `dart-odendi` | `id, odendi` | eski: maçın `odendi` alanı (seri sisteminde kullanılmaz) |
+| `dart-seri-odendi` | `id, odendi` | biten serinin `odendi` alanı (`ortak_dart_seriler`; seri bitmemişse veritabanı reddeder) |
 | `dart-sil` | `id, silindi` | maçın `silindi` alanı (true: sil, false: geri al; kim/ne zaman veritabanı yazar) |
 | `sahne-degistir` | `anahtar, deger, surum` | `ortak_sahne`: `surum` gördüğün sürüm (arada değiştiyse 409), yeni anahtar için `null` |
 | `sahne-gecmis` | `anahtar?` | `ortak_sahne_gecmis` son 60 kayıt: `{ id, anahtar, islem, eski, yeni, eskiSurum, yeniSurum, degistiren, zaman }` |

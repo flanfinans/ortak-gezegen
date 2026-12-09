@@ -1012,7 +1012,7 @@ function dartTahtasiYapisi(m: Malz, dusuk: boolean) {
     g.shadowBlur = 14; g.fillStyle = '#ffe7a6'; g.font = '800 60px sans-serif'; g.fillText('🎯  DART LİDERİ  🎯', LW / 2, 104);
     g.shadowColor = '#ffb020'; g.shadowBlur = 40; g.fillStyle = ad ? '#fff3c4' : '#d9c49a'; g.font = `900 ${ad ? 150 : 104}px sans-serif`;
     g.fillText(ad ? ad.toLocaleUpperCase('tr') : 'Henüz lider yok', LW / 2, ad ? 228 : 236, LW * 0.86);
-    if (ad) { g.shadowBlur = 10; g.fillStyle = '#9fe7ff'; g.font = '700 50px sans-serif'; g.fillText(`${galibiyet} galibiyet`, LW / 2, 318); }
+    if (ad) { g.shadowBlur = 10; g.fillStyle = '#9fe7ff'; g.font = '700 50px sans-serif'; g.fillText(`${galibiyet} seri kazandı`, LW / 2, 318); }
     liderDoku.needsUpdate = true;
   };
   liderCiz(null);
