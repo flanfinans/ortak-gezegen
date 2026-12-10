@@ -30,10 +30,16 @@ export type SahneAyar = {
   kayiklar: { goster: boolean; boya: string; govde: string; sallanma: number };
   palmiyeler: { olcek: number; anaBoy: [number, number]; kucukBoy: [number, number]; dartBoy: [number, number]; kucukOlcek: number; dartOlcek: number };
   kamp_atesleri: { adet: number; uzaklik: number; alevBoyut: number; parilti: number };
+  /** Ortak gezegenin sağında ve solunda ateş dünyaları (alev, kor, duman). Uzunluklar ortak gezegenin iç birimiyle
+   *  (sahnede × gezegen.olcek); olcek: ortak gezegene göre büyüklük; uzaklik: merkezden yana (yapı halkasının dışında); geri: arkaya */
+  ates_dunyalari: {
+    goster: boolean; olcek: number; uzaklik: number; geri: number; yukseklik: number; alev: number; duman: number; donmeHizi: number;
+    liste: { id: string; ad: string; taraf: string; adRenk: string; kabuk: string; kor: string; parlak: string; alevAlt: string; alevUst: string; duman: string; atmosfer: string; led: string; pervaz: string }[];
+  };
   gece_gunduz: { geceTon: string; gecisHizi: number; gunesYon: [number, number, number]; gunesRenk: string; gunesGuc: number; isikGok: string; isikYer: string; isikGuc: number; ortam: number; arkaPlanGunduz: string; arkaPlanGece: string; yildiz: boolean };
 };
 export type SahneAnahtar = keyof SahneAyar;
-export const SAHNE_ANAHTARLARI: SahneAnahtar[] = ['gezegen', 'renkler', 'ana_adalar', 'kulubeler', 'kucuk_adalar', 'dart_adasi', 'iskeleler', 'kayiklar', 'palmiyeler', 'kamp_atesleri', 'gece_gunduz'];
+export const SAHNE_ANAHTARLARI: SahneAnahtar[] = ['gezegen', 'renkler', 'ana_adalar', 'kulubeler', 'kucuk_adalar', 'dart_adasi', 'iskeleler', 'kayiklar', 'palmiyeler', 'kamp_atesleri', 'ates_dunyalari', 'gece_gunduz'];
 
 /** Yedek değerler (tablo okunamazsa). Şekil ve yerleşim tablodaki ilk kurulumla aynıdır; adlar geneldir. */
 export const VARSAYILAN: SahneAyar = {
@@ -68,6 +74,13 @@ export const VARSAYILAN: SahneAyar = {
   kayiklar: { goster: true, boya: '#2f6f8f', govde: '#e9dccb', sallanma: 1 },
   palmiyeler: { olcek: 1.4, anaBoy: [3.8, 4.8], kucukBoy: [3.6, 4.6], dartBoy: [3.4, 4.2], kucukOlcek: 0.78, dartOlcek: 0.72 },
   kamp_atesleri: { adet: 6, uzaklik: 6.4, alevBoyut: 1.5, parilti: 6.5 },
+  ates_dunyalari: {
+    goster: true, olcek: 0.6667, uzaklik: 262, geri: 30, yukseklik: 0, alev: 1, duman: 1, donmeHizi: 0.03,
+    liste: [
+      { id: 'volkan', ad: 'Volkan', taraf: 'sag', adRenk: '#ff3b2f', kabuk: '#5a0805', kor: '#ff2a0a', parlak: '#ffb36b', alevAlt: '#ff2a00', alevUst: '#ffd08a', duman: '#3a2a28', atmosfer: '#ff2a12', led: '#ff3b2f', pervaz: '#3b2320' },
+      { id: 'ferhat', ad: 'Ferhat', taraf: 'sol', adRenk: '#ffd60a', kabuk: '#b88a00', kor: '#ffd500', parlak: '#fff6c2', alevAlt: '#ffb000', alevUst: '#fffbe6', duman: '#5a5040', atmosfer: '#ffd000', led: '#ffe14d', pervaz: '#6b5420' },
+    ],
+  },
   gece_gunduz: { geceTon: '#95a0c5', gecisHizi: 3, gunesYon: [0.4, 0.8, 0.3], gunesRenk: '#fff3e0', gunesGuc: 2.4, isikGok: '#cfe0ff', isikYer: '#767b84', isikGuc: 0.9, ortam: 0.45, arkaPlanGunduz: '#0b1030', arkaPlanGece: '#03050f', yildiz: true },
 };
 
@@ -123,12 +136,14 @@ export function sahneOku(satirlar: Record<string, unknown> | null | undefined): 
   s.kulubeler.liste = listeBirlestir(V.kulubeler.liste, al('kulubeler'), 'ada');
   s.kucuk_adalar.liste = listeBirlestir(V.kucuk_adalar.liste, al('kucuk_adalar'), 'id');
   s.iskeleler.liste = listeBirlestir(V.iskeleler.liste, al('iskeleler'), 'ada');
+  s.ates_dunyalari.liste = listeBirlestir(V.ates_dunyalari.liste, al('ates_dunyalari'), 'id').slice(0, 4);
   // Akıl sınırları (bozuk bir değer sahneyi ağırlaştırmasın)
   s.gezegen.R = sinirla(s.gezegen.R, 20, 200); s.gezegen.olcek = sinirla(s.gezegen.olcek, 0.25, 6);
   s.kamp_atesleri.adet = Math.round(sinirla(s.kamp_atesleri.adet, 0, 20));
   for (const a of s.ana_adalar.liste) { a.palmiye = Math.round(sinirla(a.palmiye, 0, 80)); a.kaya = Math.round(sinirla(a.kaya, 0, 80)); a.cali = Math.round(sinirla(a.cali, 0, 80)); }
   for (const a of s.kucuk_adalar.liste) a.palmiye = Math.round(sinirla(a.palmiye, 0, 60));
   s.dart_adasi.palmiye = Math.round(sinirla(s.dart_adasi.palmiye, 0, 60));
+  { const d = s.ates_dunyalari; d.olcek = sinirla(d.olcek, 0.2, 1.5); d.uzaklik = sinirla(d.uzaklik, 0, 600); d.geri = sinirla(d.geri, -300, 300); d.yukseklik = sinirla(d.yukseklik, -200, 200); d.alev = sinirla(d.alev, 0, 2); d.duman = sinirla(d.duman, 0, 2); d.donmeHizi = sinirla(d.donmeHizi, -1, 1); }
   return s;
 }
 const sinirla = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));

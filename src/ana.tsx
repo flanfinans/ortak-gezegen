@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { kopru, yerelBellek } from './kopru';
 import { ortakGezegenKur, type OrtakGezegen } from './sahne/dunya';
 import { ortakYapilarKur } from './sahne/yapilar';
+import { atesDunyalariKur, type AtesDunyalari } from './sahne/atesDunyasi';
 import { sahneOku, type SahneAyar } from './ortak/sahne';
 import { turAdi, type OrtakTur } from './ortak/kose';
 import type { EvBilgi } from './ortak/kopruTipleri';
@@ -62,6 +63,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
   let A = A0;
   let gezegen: OrtakGezegen = null!;
   let yapilar: Yapi = null!;
+  let ates: AtesDunyalari = null!;
   let arac: { tur: OrtakTur; renk: string } | null = null;
   const isikAyarla = () => {
     const g = A.gece_gunduz;
@@ -75,6 +77,9 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
     yapilar = ortakYapilarKur(gezegen.icR, gezegen.icTabanY - 6);
     gezegen.yerel.add(yapilar.kok);
     sahne.add(gezegen.kok);
+    ates = atesDunyalariKur(kalite, A); sahne.add(ates.kok); // sağda ve solda ateş dünyaları (ortak gezegene dokunmaz)
+    // Uzaklaşınca üç dünya birlikte ekrana sığsın
+    kontrol.maxDistance = Math.max(gezegen.R * 9, ates.kapsam * 3.2);
     isikAyarla();
   };
   kur();
@@ -82,7 +87,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
   const h = new THREE.Vector3(), p = new THREE.Vector3();
   const gezegeneDon = () => { gezegen.yakinPlan(h, p); kontrol.target.copy(h); kamera.position.copy(p); kontrol.update(); };
   gezegeneDon();
-  kontrol.minDistance = gezegen.R * 1.2; kontrol.maxDistance = gezegen.R * 9;
+  kontrol.minDistance = gezegen.R * 1.2;
 
   const boyut = () => { const w = kap.clientWidth || 1, y = kap.clientHeight || 1; renderer.setSize(w, y, false); kamera.aspect = w / y; kamera.updateProjectionMatrix(); };
   boyut();
@@ -101,9 +106,9 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
     },
     gezegeneDon,
     yakinda: (id) => gezegen.yakinda(id),
-    ayarla(yeni) { sahne.remove(gezegen.kok); const gece = gezegen.gece(); gezegen.birak(); A = yeni; kur(); gezegen.geceAyarla(gece > 0.5, true); },
+    ayarla(yeni) { sahne.remove(gezegen.kok, ates.kok); const gece = gezegen.gece(); gezegen.birak(); ates.birak(); A = yeni; kur(); gezegen.geceAyarla(gece > 0.5, true); },
     olay: {},
-    birak() { bitti = true; ro.disconnect(); kontrol.dispose(); gezegen.birak(); renderer.dispose(); renderer.domElement.remove(); },
+    birak() { bitti = true; ro.disconnect(); kontrol.dispose(); gezegen.birak(); ates.birak(); renderer.dispose(); renderer.domElement.remove(); },
   };
   let bas: { x: number; y: number } | null = null;
   const el = renderer.domElement;
@@ -141,6 +146,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
     const dt = Math.min(0.1, (t - once) / 1000); once = t;
     kontrol.update();
     gezegen.guncelle(t, dt);
+    ates.guncelle(t, dt);
     yapilar.guncelle(t / 1000);
     const gc = gezegen.gece(), g = A.gece_gunduz;
     arka.copy(arkaG).lerp(arkaN, gc);
@@ -151,6 +157,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
     requestAnimationFrame(dongu);
   };
   requestAnimationFrame(dongu);
+  if (SURUM === 'gelistirme') Object.assign(window, { __og: { kamera, kontrol, sahne } }); // yalnızca yerel geliştirmede (yayın sürümünde yok)
   return motor;
 }
 
