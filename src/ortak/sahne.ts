@@ -34,6 +34,8 @@ export type SahneAyar = {
    *  (sahnede × gezegen.olcek); olcek: ortak gezegene göre büyüklük; uzaklik: merkezden yana (yapı halkasının dışında); geri: arkaya */
   ates_dunyalari: {
     goster: boolean; olcek: number; uzaklik: number; geri: number; yukseklik: number; alev: number; duman: number; donmeHizi: number;
+    /** Sağdaki (kırmızı) dünyadan soldakine arada bir kuyruklu alev topu; topAralik: ortalama bekleme (sn), topSure: uçuş (sn) */
+    alevTopu: boolean; topAralik: number; topSure: number;
     liste: { id: string; ad: string; taraf: string; adRenk: string; kabuk: string; kor: string; parlak: string; alevAlt: string; alevUst: string; duman: string; atmosfer: string; led: string; pervaz: string }[];
   };
   gece_gunduz: { geceTon: string; gecisHizi: number; gunesYon: [number, number, number]; gunesRenk: string; gunesGuc: number; isikGok: string; isikYer: string; isikGuc: number; ortam: number; arkaPlanGunduz: string; arkaPlanGece: string; yildiz: boolean };
@@ -76,6 +78,7 @@ export const VARSAYILAN: SahneAyar = {
   kamp_atesleri: { adet: 6, uzaklik: 6.4, alevBoyut: 1.5, parilti: 6.5 },
   ates_dunyalari: {
     goster: true, olcek: 0.6667, uzaklik: 262, geri: 30, yukseklik: 0, alev: 1, duman: 1, donmeHizi: 0.03,
+    alevTopu: true, topAralik: 7, topSure: 2.8,
     liste: [
       { id: 'volkan', ad: 'Volkan', taraf: 'sag', adRenk: '#ff3b2f', kabuk: '#5a0805', kor: '#ff2a0a', parlak: '#ffb36b', alevAlt: '#ff2a00', alevUst: '#ffd08a', duman: '#3a2a28', atmosfer: '#ff2a12', led: '#ff3b2f', pervaz: '#3b2320' },
       { id: 'ferhat', ad: 'Ferhat', taraf: 'sol', adRenk: '#ffd60a', kabuk: '#b88a00', kor: '#ffd500', parlak: '#fff6c2', alevAlt: '#ffb000', alevUst: '#fffbe6', duman: '#5a5040', atmosfer: '#ffd000', led: '#ffe14d', pervaz: '#6b5420' },
@@ -143,7 +146,7 @@ export function sahneOku(satirlar: Record<string, unknown> | null | undefined): 
   for (const a of s.ana_adalar.liste) { a.palmiye = Math.round(sinirla(a.palmiye, 0, 80)); a.kaya = Math.round(sinirla(a.kaya, 0, 80)); a.cali = Math.round(sinirla(a.cali, 0, 80)); }
   for (const a of s.kucuk_adalar.liste) a.palmiye = Math.round(sinirla(a.palmiye, 0, 60));
   s.dart_adasi.palmiye = Math.round(sinirla(s.dart_adasi.palmiye, 0, 60));
-  { const d = s.ates_dunyalari; d.olcek = sinirla(d.olcek, 0.2, 1.5); d.uzaklik = sinirla(d.uzaklik, 0, 600); d.geri = sinirla(d.geri, -300, 300); d.yukseklik = sinirla(d.yukseklik, -200, 200); d.alev = sinirla(d.alev, 0, 2); d.duman = sinirla(d.duman, 0, 2); d.donmeHizi = sinirla(d.donmeHizi, -1, 1); }
+  { const d = s.ates_dunyalari; d.olcek = sinirla(d.olcek, 0.2, 1.5); d.uzaklik = sinirla(d.uzaklik, 0, 600); d.geri = sinirla(d.geri, -300, 300); d.yukseklik = sinirla(d.yukseklik, -200, 200); d.alev = sinirla(d.alev, 0, 2); d.duman = sinirla(d.duman, 0, 2); d.donmeHizi = sinirla(d.donmeHizi, -1, 1); d.topAralik = sinirla(d.topAralik, 2, 120); d.topSure = sinirla(d.topSure, 0.8, 8); }
   return s;
 }
 const sinirla = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));

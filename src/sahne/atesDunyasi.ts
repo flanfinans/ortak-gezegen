@@ -2,6 +2,7 @@
  * Ateş dünyaları: ortak gezegenin sağında ve solunda, onun biçiminde (üstü düzlenmiş küre, platform, LED kenar) iki dünya.
  * Yüzeyde akan kor çatlakları (tek shader), platformda ve yamaçlarda titreyen alevler, yükselen kıvılcımlar, hafif duman.
  * Performans: ışık eklenmez, gölge yok; her dünya ~9 çizim çağrısı. Alevler/kıvılcım/duman nokta (Points) shader'ıdır.
+ * Sağdaki dünyadan (Volkan) soldakine (Ferhat) arada bir kuyruklu yıldız gibi alev topu uçar (3 çizim çağrısı, yalnız uniform güncellenir).
  * Ayarlar "ortak_sahne" tablosunun "ates_dunyalari" satırından gelir (iki panelde de aynı).
  */
 import * as THREE from 'three';
@@ -82,6 +83,134 @@ uniform vec3 uRenk; uniform float uOpak; varying float vF;
 void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.6) * uOpak * sin(vF * 3.14159); if (a < 0.004) discard; gl_FragColor = vec4(uRenk, a); }`;
 
 type Dunya = { kok: THREE.Object3D; guncelle(s: number, dt: number): void };
+
+// Alev topu: kuyruklu yıldız gibi yay çizerek uçan kor. Baş + kuyruk tek Points; konumlar shader'da ikinci derece
+// Bezier eğrisinden hesaplanır (her karede yalnız birkaç uniform değişir, tampon güncellemesi yok).
+const TOP_VS = /* glsl */`
+uniform float uF; uniform float uKuyruk; uniform vec3 uP0; uniform vec3 uP1; uniform vec3 uP2;
+uniform float uZaman; uniform float uEkran; uniform float uBoyut; uniform float uYay;
+attribute float aGeri; attribute float aFaz; attribute float aBoy; varying float vG; varying float vA; varying float vHale;
+vec3 bez(float f){ float u = 1.0 - f; return u * u * uP0 + 2.0 * u * f * uP1 + f * f * uP2; }
+void main(){
+  float f = uF - aGeri * uKuyruk;
+  vG = aGeri; vHale = step(20.0, aBoy);
+  if (f < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; return; }
+  vec3 p = bez(f);
+  vec3 t = normalize(bez(min(f + 0.01, 1.0)) - bez(max(f - 0.01, 0.0)) + vec3(1e-4));
+  vec3 n1 = normalize(cross(t, vec3(0.0, 1.0, 0.0)) + vec3(1e-4)); vec3 n2 = cross(t, n1);
+  float ac = aFaz * 6.2832 + uZaman * (2.0 + aFaz * 3.0);
+  float yay = aGeri * aGeri * uYay * (0.35 + 0.65 * fract(aFaz * 7.31));
+  p += (n1 * cos(ac) + n2 * sin(ac)) * yay + vec3(0.0, aGeri * aGeri * uYay * 0.5, 0.0);
+  vA = smoothstep(0.0, 0.05, f) * pow(1.0 - aGeri, 1.4);
+  float tit = 0.8 + 0.2 * sin(uZaman * 31.0 + aFaz * 50.0);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = uBoyut * aBoy * tit * (1.0 - 0.55 * aGeri) * projectionMatrix[1][1] * uEkran * 0.5 / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const TOP_FS = /* glsl */`
+uniform vec3 uBeyaz; uniform vec3 uSari; uniform vec3 uTuruncu; uniform vec3 uKirmizi; varying float vG; varying float vA; varying float vHale;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * 2.0;
+  float a = mix(1.0 - smoothstep(0.15, 1.0, d), pow(max(0.0, 1.0 - d), 2.4) * 0.55, vHale) * vA; if (a < 0.004) discard;
+  vec3 col = mix(uBeyaz, uSari, smoothstep(0.0, 0.08, vG + d * 0.12));
+  col = mix(col, uTuruncu, smoothstep(0.08, 0.35, vG));
+  col = mix(col, uKirmizi, smoothstep(0.35, 0.8, vG));
+  col = mix(col, uTuruncu, vHale * 0.6);
+  gl_FragColor = vec4(col * a * 1.6, a);
+}`;
+const TOP_DUMAN_FS = /* glsl */`
+uniform vec3 uRenk; varying float vG; varying float vA;
+void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.8) * 0.2 * vA * smoothstep(0.05, 0.3, vG) / max(0.2, pow(1.0 - vG, 1.4)); if (a < 0.004) discard; gl_FragColor = vec4(uRenk, min(a, 0.22)); }`;
+// Çarpma: hedefte parlama, yukarı saçılan kıvılcımlar ve yerde genişleyen kor halkası
+const CARP_VS = /* glsl */`
+uniform float uV; uniform vec3 uMerkez; uniform float uEkran; uniform float uBoyut; uniform float uMenzil;
+attribute float aFaz; attribute float aBoy; varying float vA; varying float vF;
+void main(){
+  float v = uV; vF = aFaz;
+  float yol = 1.0 - pow(1.0 - v, 2.6);
+  vec3 p = uMerkez + position * yol * uMenzil * (0.55 + 0.45 * aFaz) - vec3(0.0, v * v * uMenzil * 0.35 * step(0.01, length(position)), 0.0);
+  vA = pow(1.0 - v, 1.6) * (aBoy > 20.0 ? (1.0 - smoothstep(0.0, 0.5, v)) * 1.4 : 1.0);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = uBoyut * aBoy * (aBoy > 20.0 ? 0.6 + v * 1.4 : 1.0 - 0.5 * v) * projectionMatrix[1][1] * uEkran * 0.5 / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const CARP_FS = /* glsl */`
+uniform vec3 uSari; uniform vec3 uTuruncu; varying float vA; varying float vF;
+void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.8) * vA; if (a < 0.004) discard; gl_FragColor = vec4(mix(uSari, uTuruncu, smoothstep(0.15, 0.85, d + vF * 0.35)), min(1.0, a * 1.2)); }`;
+
+type Uc = { kok: THREE.Vector3; taban: number; r: number };
+/** Kaynak dünyanın platformundan hedef dünyanın platformuna arada bir alev topu (iç birimler). */
+function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: SahneAyar['ates_dunyalari']['liste'][number], ayar: SahneAyar['ates_dunyalari']) {
+  const dusuk = kalite === 'dusuk', c = (h: string) => new THREE.Color(h);
+  const grup = new THREE.Group(); grup.name = 'AlevTopu';
+  const zaman = { value: 0 }, ekran = { value: 800 }, v2 = new THREE.Vector2();
+  const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3();
+  const ortak = { uF: { value: 0 }, uKuyruk: { value: 0.24 }, uP0: { value: P0 }, uP1: { value: P1 }, uP2: { value: P2 }, uZaman: zaman, uEkran: ekran };
+  const nokta = (geri: number[], faz: number[], boy: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(geri.length * 3).fill(0), 3));
+    g.setAttribute('aGeri', new THREE.Float32BufferAttribute(geri, 1)); g.setAttribute('aFaz', new THREE.Float32BufferAttribute(faz, 1)); g.setAttribute('aBoy', new THREE.Float32BufferAttribute(boy, 1));
+    return g;
+  };
+  // Baş (çekirdek + hale) ve kuyruk
+  const N = dusuk ? 64 : 140, geri: number[] = [0, 0], faz: number[] = [0, 0.5], boy: number[] = [12, 52];
+  for (let i = 0; i < N; i++) { const k = Math.pow((i + 1) / N, 1.25); geri.push(k); faz.push(Math.random()); boy.push(3.4 + Math.random() * 5 * (1 - k * 0.5)); }
+  const top = new THREE.Points(nokta(geri, faz, boy), new THREE.ShaderMaterial({
+    uniforms: { ...ortak, uBoyut: { value: 1.25 * OL }, uYay: { value: 9 }, uBeyaz: { value: c('#fffbe8') }, uSari: { value: c(d.alevUst) }, uTuruncu: { value: c('#ff7a18') }, uKirmizi: { value: c(d.alevAlt) } },
+    vertexShader: TOP_VS, fragmentShader: TOP_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  top.onBeforeRender = (r) => { ekran.value = r.getDrawingBufferSize(v2).y; };
+  // Kuyruğun arkasında incecik duman
+  const ND = dusuk ? 14 : 28, dg: number[] = [], df: number[] = [], db: number[] = [];
+  for (let i = 0; i < ND; i++) { dg.push(0.15 + 0.85 * (i / ND)); df.push(Math.random()); db.push(6 + Math.random() * 5); }
+  const duman = new THREE.Points(nokta(dg, df, db), new THREE.ShaderMaterial({
+    uniforms: { ...ortak, uKuyruk: { value: 0.42 }, uBoyut: { value: 1.6 * OL }, uYay: { value: 16 }, uRenk: { value: c(d.duman) } },
+    vertexShader: TOP_VS, fragmentShader: TOP_DUMAN_FS, transparent: true, depthWrite: false,
+  }));
+  // Çarpma patlaması
+  const NC = dusuk ? 36 : 72, cp: number[] = [0, 0, 0], cf: number[] = [0], cb: number[] = [95];
+  for (let i = 0; i < NC; i++) {
+    const a = Math.random() * Math.PI * 2;
+    if (i % 3 === 0) { cp.push(Math.cos(a), 0.05, Math.sin(a)); cb.push(4.6); } // yerde genişleyen halka
+    else { const el = 0.25 + Math.random() * 1.1; cp.push(Math.cos(a) * Math.cos(el), Math.sin(el) * 1.3, Math.sin(a) * Math.cos(el)); cb.push(2 + Math.random() * 3); }
+    cf.push(Math.random());
+  }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('aFaz', new THREE.Float32BufferAttribute(cf, 1)); cg.setAttribute('aBoy', new THREE.Float32BufferAttribute(cb, 1));
+  const carpU = { uV: { value: 0 }, uMerkez: { value: P2 }, uEkran: ekran, uBoyut: { value: 1.25 * OL }, uMenzil: { value: 30 }, uSari: { value: c('#fff1b0') }, uTuruncu: { value: c(d.alevAlt) } };
+  // Normal karışım: kırmızı-turuncu saçılma sarı zeminde de seçilsin
+  const carp = new THREE.Points(cg, new THREE.ShaderMaterial({ uniforms: carpU, vertexShader: CARP_VS, fragmentShader: CARP_FS, transparent: true, depthWrite: false }));
+  carp.onBeforeRender = (r) => { ekran.value = r.getDrawingBufferSize(v2).y; };
+  for (const o of [top, duman, carp]) { o.frustumCulled = false; o.renderOrder = 11; o.visible = false; grup.add(o); }
+  duman.renderOrder = 10;
+
+  const CARPMA = 1.8;
+  let basla = -1, sonraki = -1;
+  const bekle = () => ayar.topAralik * (0.55 + Math.random() * 0.9);
+  const firlat = (s: number) => {
+    const a = Math.random() * Math.PI * 2;
+    P0.copy(kaynak.kok).add(new THREE.Vector3(Math.cos(a) * kaynak.r * 0.3, kaynak.taban + 4, Math.sin(a) * kaynak.r * 0.3));
+    const b = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * hedef.r * 0.6;
+    P2.copy(hedef.kok).add(new THREE.Vector3(Math.cos(b) * rr, hedef.taban + 0.6, Math.sin(b) * rr));
+    const yuk = Math.max(P0.y, P2.y) + P0.distanceTo(P2) * (0.32 + Math.random() * 0.14);
+    P1.set((P0.x + P2.x) / 2 + (Math.random() - 0.3) * 40, yuk, (P0.z + P2.z) / 2 + (Math.random() - 0.5) * 140);
+    basla = s;
+  };
+  return {
+    grup,
+    guncelle(s: number) {
+      zaman.value = s;
+      if (sonraki < 0) sonraki = s + 2 + Math.random() * 2;
+      if (basla < 0) { if (s >= sonraki) firlat(s); else return; }
+      const sure = ayar.topSure, gecen = s - basla;
+      if (gecen < sure) {
+        const u = gecen / sure;
+        ortak.uF.value = Math.pow(u, 1.3); top.visible = duman.visible = true; carp.visible = false;
+      } else if (gecen < sure + CARPMA) {
+        top.visible = duman.visible = false; carp.visible = true; carpU.uV.value = (gecen - sure) / CARPMA;
+      } else { carp.visible = false; basla = -1; sonraki = s + bekle(); }
+    },
+  };
+}
 
 /** Bir ateş dünyası (iç birimler; kök sahnede OL kat büyütülür). Rastgelelik tohumludur: iki panelde aynı görünür. */
 function atesDunyasiKur(kalite: Kalite, R: number, OL: number, d: SahneAyar['ates_dunyalari']['liste'][number], ayar: SahneAyar['ates_dunyalari'], tohum0: number): Dunya {
@@ -187,6 +316,13 @@ export function atesDunyalariKur(kalite: Kalite, A: SahneAyar) {
       w.kok.position.set(yon * ay.uzaklik, ay.yukseklik, -ay.geri);
       kok.add(w.kok); dunyalar.push(w);
     });
+    // Sağdaki dünyadan (Volkan) soldakine (Ferhat) arada bir alev topu
+    const ki = ay.liste.findIndex((d) => d.taraf === 'sag'), hi = ay.liste.findIndex((d) => d.taraf === 'sol');
+    if (ay.alevTopu && ki >= 0 && hi >= 0) {
+      const TABAN_H = Math.sqrt(R ** 2 - (R / 1.32) ** 2), uc = (i: number): { kok: THREE.Vector3; taban: number; r: number } => ({ kok: (kok.children[i] as THREE.Object3D).position.clone(), taban: TABAN_H, r: R / 1.32 });
+      const t = alevTopuKur(kalite, OL, uc(ki), uc(hi), ay.liste[ki], ay);
+      kok.add(t.grup); dunyalar.push({ kok: t.grup, guncelle: (s2) => t.guncelle(s2) });
+    }
   }
   /** Kameranın hepsini görebileceği uzaklık (sahne birimi; 0: dünya yok) */
   const kapsam = dunyalar.length ? (ay.uzaklik + A.gezegen.R * ay.olcek * 1.2) * OL : 0;
