@@ -11,7 +11,7 @@ const KOSE = `out vec3 vD,vN; void main(){ vec4 d=modelMatrix*vec4(position,1.);
 const PARCA = /* glsl */ `
 uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uKesin,uHarita; uniform sampler2DArray uAyr;
 in vec3 vD,vN; out vec4 o; ${SAHIP_GLSL}
-vec3 canlan(vec3 c){ float l=dot(c,vec3(.3,.55,.15)); return max(vec3(0.),mix(vec3(l),c,1.42)*mix(.86,1.06,smoothstep(.05,.45,l))); }
+vec3 canlan(vec3 c){ float l=dot(c,vec3(.3,.55,.15)); return max(vec3(0.),mix(vec3(l),c,1.26)*mix(.86,1.06,smoothstep(.05,.45,l))); }
 float ay(vec2 u,float k){ return dot(texture(uAyr,vec3(u,k)).rgb,vec3(.6667)); }
 void main(){
   vec2 p=vD.xz,gx=dFdx(p),gy=dFdy(p); float px=max(length(gx),length(gy)),m=length(uKam-vD),alfa=1.; vec3 n=normalize(vN),V=normalize(uKam-vD);
