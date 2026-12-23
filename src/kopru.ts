@@ -36,7 +36,8 @@ export const kopru = {
   istek<I extends Islem>(islem: I, veri: IslemVeri[I]): Promise<IslemCevap[I]> {
     const id = `i${++sayac}.${Date.now().toString(36)}`;
     return new Promise((coz, reddet) => {
-      const zaman = setTimeout(() => { bekleyenler.delete(id); reddet(new Error('Panel cevap vermedi; tekrar dene.')); }, 20_000);
+      // Varlık indirmeleri büyük dosya taşır ve sırada bekleyebilir
+      const zaman = setTimeout(() => { bekleyenler.delete(id); reddet(new Error('Panel cevap vermedi; tekrar dene.')); }, islem === 'varlik' ? 120_000 : 20_000);
       bekleyenler.set(id, { coz: coz as (v: unknown) => void, reddet, zaman });
       gonder({ tip: 'istek', id, islem, veri });
     });
@@ -45,6 +46,8 @@ export const kopru = {
   durumDinle(f: (d: DurumDTO) => void) { dinleyiciler.durum.add(f); if (sonDurum) f(sonDurum); return () => { dinleyiciler.durum.delete(f); }; },
   baslatDinle(f: (e: EvBilgi) => void) { dinleyiciler.baslat.add(f); if (evBilgi) f(evBilgi); return () => { dinleyiciler.baslat.delete(f); }; },
   ev: () => evBilgi,
+  /** Ev sahibi bu ek yeteneği bildirdi mi ('varlik', 'istanbul'); eski ev sahibi hiçbirini bildirmez */
+  yetenek: (ad: string) => !!evBilgi?.yetenekler?.includes(ad),
   /** Modül yüklendi ve çalışıyor (ev sahibi bu sürümü "son çalışan" olarak hatırlar) */
   hazir(surum: string) { gonder({ tip: 'hazir', surum }); },
   /** Yakalanmamış hata (ev sahibi ilk saniyelerdeki hatada önceki sürüme döner) */

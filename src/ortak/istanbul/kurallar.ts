@@ -240,7 +240,7 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
 
   const hamleIsle = (h: Hamle, t: number): RedNeden | null => {
     if (h.tur === 'kart') return 'kapali'; // Şans kartları: yeri hazır, oranlar.json sansKartlari.acik ile gelecek
-    if (h.tur === 'ilk-oyun') { if (!Number.isFinite(an(h.baslangic)) || gecKalmis(h)) return 'gecersiz'; if (kilitAcik(t)) d.kilit = { baslangic: h.baslangic!, zaman: h.zaman }; return null; }
+    if (h.tur === 'ilk-oyun') { if (!Number.isFinite(an(h.baslangic)) || gecKalmis(h)) return 'gecersiz'; d.kilit = { baslangic: h.baslangic!, zaman: h.zaman }; return null; } // en son başlayan maç geçerli
     if (h.tur === 'mac-birakildi') { if (d.kilit && an(d.kilit.baslangic) === an(h.baslangic)) d.kilit = null; return null; }
     if (h.tur === 'duello' || h.tur === 'duello-geri') {
       if (!kilitAcik(t)) return 'mac-basladi';

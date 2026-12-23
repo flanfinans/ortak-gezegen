@@ -7,6 +7,7 @@
  */
 import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
+import type { Hamle, HamleTur, Taraf } from './istanbul/kurallar';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
 export const KOPRU_PROTOKOL = 1;
@@ -19,6 +20,11 @@ export type EvBilgi = {
   /** Ev sahibinin modül için sakladığı küçük değerler (yarım kalan dart maçı vb.) */
   yerel?: Record<string, string>;
   azHareket?: boolean;
+  /**
+   * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
+   * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
+   */
+  yetenekler?: string[];
 };
 
 /** "ortak_sahne" satırının özeti (kim, ne zaman değiştirdi) */
@@ -53,6 +59,11 @@ export type IslemVeri = {
   'sahne-gecmis': { anahtar?: string };
   'sahne-geri-al': { gecmisId: number };
   'yerel-yaz': { anahtar: string; deger: string | null };
+  /** Yayın adresindeki sürümün varlık listesinde (varliklar.json) adı geçen dosya; ev sahibinin içinde biter, sunucuya gitmez */
+  varlik: { ad: string };
+  'istanbul-durum': { surum?: string };
+  /** Sahiplik istemciden gelmez: sunucu kimin yazdığını (kim) ve zamanı kendisi atar, hamleyi kurallarla doğrular */
+  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string };
 };
 export type IslemCevap = {
   'yapi-ekle': unknown; 'yapi-sil': unknown; telsiz: unknown; gece: unknown; tazele: unknown;
@@ -60,6 +71,9 @@ export type IslemCevap = {
   'dart-oyuncu': unknown; 'dart-mac': unknown; 'dart-odendi': unknown; 'dart-seri-odendi': unknown; 'dart-sil': unknown;
   'sahne-degistir': SahneBilgi; 'sahne-gecmis': SahneGecmis[]; 'sahne-geri-al': SahneBilgi;
   'yerel-yaz': unknown;
+  varlik: ArrayBuffer;
+  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf } | { surum: string; degismedi: true };
+  'istanbul-hamle': { id: number };
 };
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle'];

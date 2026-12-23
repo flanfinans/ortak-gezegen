@@ -24,6 +24,8 @@ npm install
 npm run gelistir        # http://127.0.0.1:3200/ — panelde ORTAK_GEZEGEN_ADRES=http://127.0.0.1:3200/
 npm run denetle         # tip denetimi
 npm run derle           # dist/
+npm test                # İstanbul kuralları (TypeScript + Python karşılığı)
+node deneme/sunucu.mjs  # http://127.0.0.1:3210/ — panelsiz yerel deneme (uydurma veri; önce npm run derle)
 ```
 
 Klasörler: `src/sahne` (3B: gezegen, adalar, yapı halkası) · `src/arayuz` (telsiz, yapı düğmeleri, dart, sahne ayarları) ·

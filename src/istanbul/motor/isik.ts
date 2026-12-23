@@ -1,0 +1,70 @@
+/**
+ * İstanbul'un ortak ışığı: bütün gölgelendiriciler aynı güneşi, göğü, gölgeyi ve pusu buradan alır.
+ * Kullanım: malzemenin uniforms'una ...ISIK, parça gölgelendiricisinin başına ISIK_GLSL eklenir; köşe tarafı
+ * `out vec3 vD;` (dünya konumu, metre) yazar. Renkler doğrusal (linear) işlenir, `cikis()` ekrana çevirir.
+ */
+import * as THREE from 'three';
+export type Zaman = 'gunduz' | 'gunbatimi' | 'gece';
+const v3 = () => ({ value: new THREE.Vector3() });
+const tekPiksel = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+const bosGolge = () => { const t = new THREE.DepthTexture(1, 1); t.compareFunction = THREE.LessEqualCompare; return t; };
+export const ISIK = {
+  uGunes: v3(), uGunesRenk: v3(), uGokUst: v3(), uGokUfuk: v3(), uYer: v3(), uPusRenk: v3(), uGunesPus: v3(),
+  uPus: { value: new THREE.Vector2(1 / 60000, 0.5) }, // yoğunluk (1/m), en çok
+  uKam: v3(), uPoz: { value: 1 }, uGece: { value: 0 }, uSaat: { value: 0 },
+  uBulut: { value: tekPiksel(0, 0, 0) as THREE.Texture }, uBulutGuc: { value: 0.3 },
+  uGolgeA: { value: bosGolge() as THREE.Texture }, uGolgeB: { value: bosGolge() as THREE.Texture },
+  uGolgeMA: { value: new THREE.Matrix4() }, uGolgeMB: { value: new THREE.Matrix4() }, uGolgeVar: { value: new THREE.Vector4(0, 0, 1 / 2048, 1 / 2048) }, // A var, B var, piksel boyları
+};
+export type IsikDegerleri = typeof ISIK;
+/** Doğrusal renk (sRGB onaltılıktan) × güç */
+const d = (h: string, g = 1) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r * g, c.g * g, c.b * g); };
+export const ZAMANLAR: Record<Zaman, { azimut: number; yukselti: number; gunes: THREE.Vector3; ust: THREE.Vector3; ufuk: THREE.Vector3; yer: THREE.Vector3; pus: THREE.Vector3; gunesPus: THREE.Vector3; poz: number; gece: number; bulut: number; pusEn: number; pusUzak: number }> = {
+  gunduz: { azimut: 212, yukselti: 47, gunes: d('#fff0d9', 4.3), ust: d('#5f9fe0', 1.05), ufuk: d('#cfe3f3', 1.15), yer: d('#b3a78f', 0.42), pus: d('#bcd6ec', 1.02), gunesPus: d('#fff1d6', 0.55), poz: 0.92, gece: 0, bulut: 0.34, pusEn: 0.62, pusUzak: 52000 },
+  gunbatimi: { azimut: 283, yukselti: 15, gunes: d('#ffb26b', 4.1), ust: d('#6d86c4', 0.85), ufuk: d('#ffc79a', 0.95), yer: d('#a98a78', 0.4), pus: d('#f0b795', 0.8), gunesPus: d('#ff9d55', 1.1), poz: 1.06, gece: 0.42, bulut: 0.2, pusEn: 0.6, pusUzak: 42000 },
+  gece: { azimut: 150, yukselti: 42, gunes: d('#a9c4ff', 0.62), ust: d('#2b4685', 0.4), ufuk: d('#4a6296', 0.42), yer: d('#5b5a72', 0.2), pus: d('#25375f', 0.42), gunesPus: d('#6f86c0', 0.12), poz: 1.35, gece: 1, bulut: 0.1, pusEn: 0.5, pusUzak: 45000 },
+};
+/** Azimut: kuzeyden saat yönünde derece */
+export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
+  const p = ZAMANLAR[a], q = ZAMANLAR[b], k = (x: number, y: number) => x + (y - x) * t, az = THREE.MathUtils.degToRad(k(p.azimut, q.azimut)), yk = THREE.MathUtils.degToRad(k(p.yukselti, q.yukselti));
+  ISIK.uGunes.value.set(Math.sin(az) * Math.cos(yk), Math.sin(yk), -Math.cos(az) * Math.cos(yk));
+  ISIK.uGunesRenk.value.lerpVectors(p.gunes, q.gunes, t); ISIK.uGokUst.value.lerpVectors(p.ust, q.ust, t); ISIK.uGokUfuk.value.lerpVectors(p.ufuk, q.ufuk, t); ISIK.uYer.value.lerpVectors(p.yer, q.yer, t);
+  ISIK.uPusRenk.value.lerpVectors(p.pus, q.pus, t); ISIK.uGunesPus.value.lerpVectors(p.gunesPus, q.gunesPus, t); ISIK.uPoz.value = k(p.poz, q.poz); ISIK.uGece.value = k(p.gece, q.gece); ISIK.uBulutGuc.value = k(p.bulut, q.bulut); ISIK.uPus.value.set(1 / k(p.pusUzak, q.pusUzak), k(p.pusEn, q.pusEn));
+}
+export const ISIK_GLSL = /* glsl */ `
+precision highp float; precision highp sampler2DShadow; precision highp sampler2DArray;
+uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc;
+uniform sampler2D uBulut; uniform sampler2DShadow uGolgeA,uGolgeB; uniform mat4 uGolgeMA,uGolgeMB; uniform vec4 uGolgeVar;
+float kare(float x){return x*x;}
+float karma(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 dogrusal(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+float pcf(sampler2DShadow t,vec3 u,float px){
+  float s=0.; vec2 f=fract(u.xy/px-.5); vec2 o=(floor(u.xy/px-.5)+.5)*px; // 3x3 yumuşak süzgeç
+  s+=texture(t,vec3(u.xy+vec2(-.75,-.75)*px,u.z)); s+=texture(t,vec3(u.xy+vec2(.75,-.75)*px,u.z)); s+=texture(t,vec3(u.xy+vec2(-.75,.75)*px,u.z)); s+=texture(t,vec3(u.xy+vec2(.75,.75)*px,u.z)); return s*.25;
+}
+/** Güneş görünürlüğü 0–1; n yüzey normali */
+float golge(vec3 p,vec3 n){
+  float ndl=dot(n,uGunes); float r=1.;
+  if(uGolgeVar.x>.5){ vec4 a=uGolgeMA*vec4(p+n*.35+uGunes*.1,1.); vec3 u=a.xyz; vec2 e=abs(u.xy-.5);
+    if(max(e.x,e.y)<.49&&u.z<1.) r=pcf(uGolgeA,u,uGolgeVar.z);
+    else if(uGolgeVar.y>.5){ vec4 b=uGolgeMB*vec4(p+n*2.2+uGunes*.5,1.); vec3 w=b.xyz; vec2 g=abs(w.xy-.5); float m=max(g.x,g.y); if(m<.495&&w.z<1.) r=mix(pcf(uGolgeB,w,uGolgeVar.w),1.,smoothstep(.42,.495,m)); } }
+  return r;
+}
+/** Bulut gölgesi (yavaş kayan, yumuşak) */
+float bulutGolge(vec3 p){ float b=texture(uBulut,p.xz*.000085+vec2(uSaat*.00042,uSaat*.00016)).r; return 1.-uBulutGuc*smoothstep(.52,.74,b); }
+vec3 gokAydinlik(vec3 n){ float u=n.y*.5+.5; return mix(mix(uYer,uGokUfuk,smoothstep(0.,.55,u)),mix(uGokUfuk,uGokUst,.62),smoothstep(.5,1.,u)); }
+/** Yansıma ve kubbe için gök rengi (bulutsuz) */
+vec3 gokRengi(vec3 v){ float h=max(v.y,0.); vec3 c=mix(uGokUfuk,uGokUst,1.-exp(-h*3.4)); float s=max(dot(v,uGunes),0.); c+=uGunesPus*(pow(s,6.)*.18+pow(s,48.)*.35)*(1.-h*.5); return c; }
+/** Ana ışıklandırma: albedo doğrusal; puruz 0–1; f0 yansıma; ao ortam örtüsü; g güneş görünürlüğü */
+vec3 isikla(vec3 a,vec3 n,vec3 v,float puruz,float f0,float ao,float g){
+  float nl=max(dot(n,uGunes),0.),nv=max(dot(n,v),.02); vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
+  float al=max(puruz*puruz,.012),d2=al*al/(3.14159*kare(nh*nh*(al*al-1.)+1.)),k=(puruz+1.)*(puruz+1.)*.125,vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k)),F=f0+(1.-f0)*pow(1.-vh,5.);
+  vec3 dif=a*(uGunesRenk*nl*g*.318+gokAydinlik(n)*ao*(.55+.45*ao)); vec3 sp=uGunesRenk*min(d2*vis,40.)*F*nl*g;
+  float Fa=f0+(max(1.-puruz,f0)-f0)*pow(1.-nv,5.); vec3 r=reflect(-v,n); vec3 or=mix(gokRengi(normalize(vec3(r.x,max(r.y,.02),r.z))),gokAydinlik(n),puruz*puruz)*smoothstep(-.35,.1,r.y); return dif+sp+or*Fa*ao*(1.-puruz*.72);
+}
+/** Hafif hava pusu: binaları asla örtmez (en çok uPus.y) */
+vec3 pus(vec3 c,vec3 p){ vec3 d=p-uKam; float m=length(d); vec3 v=d/max(m,.001); float yk=exp(-max(p.y,0.)*.0011); float k=min(1.-exp(-m*uPus.x*yk*1.35),uPus.y); float s=pow(max(dot(v,uGunes),0.),5.); return mix(c,uPusRenk+uGunesPus*s*.6,k); }
+/** Ton eğrisi: orta tonlar doğrusal, parlaklar yumuşak kapanır */
+vec3 ton(vec3 x){ const float P=1.,a=1.,m=.22,l=.4,c=1.28,b=0.; float l0=((P-m)*l)/a,S0=m+l0,S1=m+a*l0,C2=(a*P)/(P-S1); vec3 w0=1.-smoothstep(0.,m,x),w2=step(m+l0,x),w1=1.-w0-w2; vec3 T=m*pow(x/m,vec3(c))+b,S=P-(P-S1)*exp(-(C2/P)*(x-S0)),L=m+a*(x-m); return T*w0+L*w1+S*w2; }
+vec4 cikis(vec3 c){ c=ton(max(c*uPoz,0.)); c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); return vec4(c+(karma(gl_FragCoord.xy)-.5)/255.,1.); }
+`;

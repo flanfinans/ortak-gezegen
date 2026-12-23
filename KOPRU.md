@@ -41,6 +41,14 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 | modül → ev | `istek` | `id, islem, veri` |
 | modül → ev | `kapat` | "Dünyaya dön": ev sahibi katmanı kapatır |
 
+`baslat` içindeki `ev.yetenekler?: string[]` protokol 1'e sonradan eklendi. **Eski ev sahibi hiç göndermez**: modül o zaman
+İstanbul yerine "Panel güncellemesi gerekiyor" yazar; gezegen, dart ve telsiz aynen çalışır. Modül tarafı: `kopru.yetenek(ad)`.
+
+| Yetenek | Kim bildirir | Anlamı |
+|---|---|---|
+| `varlik` | `kopru-ev.ts` kendiliğinden (güvenli bağlamda) | `varlik` işlemi çalışır |
+| `istanbul` | panel (`ortakGezegenAc` → `ev.yetenekler`), yalnız sunucusu İstanbul tablosunu okuyabiliyorsa | `istanbul-durum`, `istanbul-hamle` çalışır |
+
 ### DurumDTO
 
 ```ts
@@ -74,8 +82,41 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 | `sahne-gecmis` | `anahtar?` | `ortak_sahne_gecmis` son 60 kayıt: `{ id, anahtar, islem, eski, yeni, eskiSurum, yeniSurum, degistiren, zaman }` |
 | `sahne-geri-al` | `gecmisId` | `rpc/ortak_sahne_geri_al` |
 | `yerel-yaz` | `anahtar, deger` | ev sahibi kendi tarayıcı belleğinde saklar (yarım kalan dart maçı, gece seçimi) |
+| `varlik` | `ad` | **sunucuya gitmez**: ev sahibi köprüsü yayın adresindeki dosyayı `ArrayBuffer` olarak verir (aşağıda) |
+| `istanbul-durum` | `surum?` | `{ surum, hamleler: Hamle[], ben: 'ferhat'\|'volkan' }` ya da `{ surum, degismedi: true }` (`ortak_istanbul_hamleler`) |
+| `istanbul-hamle` | `tur, hedef?, semt?, konan?, baslangic?` | doğrular, `ortak_istanbul_hamleler`'e ekler; `{ id }` (aşağıda) |
 
 Başarısız işlemde `cevap.hata` kullanıcıya gösterilecek kısa bir Türkçe metindir.
+
+## Varlık yolu (`varlik`)
+
+Büyük modeller, dokular ve bölge verileri `ana.js`'e gömülmez; gerektikçe istenir. Çerçevenin güvenlik politikası değişmez
+(`connect-src 'none'`): dosyayı ev sahibi indirir.
+
+- Dosyalar yayın adresinde içerik adresli durur: `<adres>v/<sha256>.bin`. Her sürümün `<adres>s/<sürüm>/varliklar.json`
+  dosyası sabit listeyi verir: `{ "<ad>": { "h": "<sha256 hex>", "b": <bayt> } }`. İkisini `scripts/derle.mjs`, depodaki
+  `varliklar/` klasöründen üretir; `scripts/yayinla.mjs` `v/`'yi yayın dalının köküne koyar (aynı özet yeniden kopyalanmaz).
+- Modül yalnız bir **ad** gönderir (`^[a-z0-9][a-z0-9._-]{0,60}$`, listede olmalı). Adres addan kurulmaz; yalnız listedeki
+  özetten. Yayın adresi dışına istek atılmaz (`redirect: 'error'`, `credentials: 'omit'`, no-referrer).
+- Sınırlar: dosya ≤ 12 MB · liste ≤ 4000 ad ve ≤ 400 KB · oturum toplamı ≤ 400 MB · aynı anda ≤ 6 indirme.
+- Bayt sayısı ve SHA-256 tutmazsa hata döner. Doğrulanan dosya Cache API'de (`ortak-gezegen-varlik`) saklanır; önbellekten
+  gelen de yeniden doğrulanır. Cevap `ArrayBuffer`'ı devrederek (transfer) gönderir.
+- Ev sahibinin `islem` işlevine `varlik` hiç gelmez.
+
+## İstanbul (`istanbul-durum`, `istanbul-hamle`)
+
+Kuralların tek kaynağı `src/ortak/istanbul/kurallar.ts`'dir. Sahiplik hiçbir yerde saklanmaz: dart maçları + hamle
+kayıtlarından her cihazda yeniden hesaplanır. Panel sunucusunun yapacakları:
+
+1. `kim`'i **kendi hesabından** belirler (istekten almaz); zamanı veritabanı yazar.
+2. Maçları, serileri ve hamleleri **taze** okur; `ev-sahibi/istanbul_kurallar.py` → `hamle_dene` ile doğrular
+   (yanında `oranlar.json` ve `semtler.json`; `istanbul_veri/` klasöründe de olabilir). Geçersizse 409 ve Türkçe neden.
+3. `tur`: `semt`, `otel` (`hedef` = maç kimliği, `semt`) · `simge` (`hedef` = seri kimliği, `semt` = simge kimliği) ·
+   `duello` (`semt` = istenen, `konan` = ortaya konan) · `duello-geri` · `ilk-oyun`, `mac-birakildi` (`baslangic` = maçın
+   başlangıç anı; dart programı kendiliğinden gönderir).
+4. `istanbul-durum` cevabındaki `Hamle`: `{ id, tur, kim: 'ferhat'|'volkan', zaman, hedef, semt, konan, baslangic }`.
+
+Python karşılığı değişince `testler/istanbul_vektor_testi.py` geçmelidir (`npm test` ikisini de sınar).
 
 ## Sürüm seçimi ve geri dönüş
 

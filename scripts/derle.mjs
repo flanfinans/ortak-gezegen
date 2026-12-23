@@ -1,10 +1,13 @@
 /**
  * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html.
  *   node scripts/derle.mjs                 → dist/ (sürüm: ORTAK_SURUM ortam değişkeni ya da package.json)
+ *   varliklar/ → dist/v/<sha256>.bin + varliklar.json (bkz. scripts/varlik.mjs)
  *   node scripts/derle.mjs --izle [port]   → geliştirme: http://localhost:3200/ (kanal.json + s/gelistirme/)
  */
 import * as esbuild from 'esbuild';
+import { existsSync, watch } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { varliklariUret } from './varlik.mjs';
 
 const izle = process.argv.includes('--izle');
 const paket = JSON.parse(await readFile('package.json', 'utf8'));
@@ -25,9 +28,14 @@ if (izle) {
   await writeFile('dist/kanal.json', JSON.stringify({ guncel: 'gelistirme', gecmis: [], zaman: new Date().toISOString() }));
   const ctx = await esbuild.context(ayar);
   await ctx.watch();
+  const varlik = () => varliklariUret(`${cikis}/varliklar.json`).catch((e) => console.error(e.message));
+  await varlik();
+  let bekleyen = null;
+  if (existsSync('varliklar')) watch('varliklar', () => { clearTimeout(bekleyen); bekleyen = setTimeout(varlik, 300); });
   await ctx.serve({ servedir: 'dist', port, host: '127.0.0.1', cors: { origin: '*' } }).catch(async () => ctx.serve({ servedir: 'dist', port, host: '127.0.0.1' }));
   console.log(`Geliştirme: http://127.0.0.1:${port}/  (panelde ORTAK_GEZEGEN_ADRES=http://127.0.0.1:${port}/)`);
 } else {
   await esbuild.build(ayar);
-  console.log(`Derlendi: ${cikis}/ · sürüm ${surum}`);
+  const v = await varliklariUret(`${cikis}/varliklar.json`);
+  console.log(`Derlendi: ${cikis}/ · sürüm ${surum} · ${v.adet} varlık (${(v.bayt / 1048576).toFixed(1)} MB)`);
 }

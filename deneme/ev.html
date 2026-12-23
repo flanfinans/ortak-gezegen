@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>İstanbul · yerel deneme</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #03050f; color: #e8ecff; font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  #kap { position: fixed; inset: 0; }
+  #yukleme { position: fixed; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none; z-index: 1; padding: 0 16px; }
+  #cubuk, #ac { position: fixed; z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); }
+  #cubuk { left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; background: rgba(10, 14, 30, .92); border: 1px solid #33406b; border-radius: 12px; padding: 6px 8px; }
+  #dugmeler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+  #cubuk b { color: #ffb347; }
+  #not { margin: 4px 0 0; text-align: center; font-size: 12px; color: #9fb0e8; }
+  button, select { font: inherit; color: inherit; background: #1b2547; border: 1px solid #3d4c80; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #27346a; }
+  #ac { right: 8px; opacity: .75; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="kap"></div>
+<p id="yukleme">Yükleniyor…</p>
+<div id="cubuk" role="toolbar" aria-label="Deneme düğmeleri">
+  <div id="dugmeler">
+    <b>Deneme</b>
+    <select id="skor" aria-label="Maç skoru"><option value="4">5-4</option><option value="3">5-3</option><option value="2">5-2</option><option value="1">5-1</option><option value="0" selected>5-0</option></select>
+    <button type="button" id="kazan">Maç kazandım</button>
+    <button type="button" id="kaybet">Maç kaybettim</button>
+    <button type="button" id="kap-otel">Otel kap</button>
+    <button type="button" id="duello">Düello</button>
+    <button type="button" id="bastan">Başa al</button>
+    <button type="button" id="eski">Eski panel gibi aç</button>
+    <button type="button" id="gizle" aria-label="Deneme çubuğunu gizle">✕</button>
+  </div>
+  <p id="not">Uydurma veri; gerçek kayıtlara dokunmaz. Sayfayı yenilemek de başa alır.</p>
+</div>
+<button type="button" id="ac" hidden>Deneme</button>
+<script src="/ev.js"></script>
+</body>
+</html>

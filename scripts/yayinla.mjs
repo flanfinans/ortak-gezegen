@@ -1,6 +1,7 @@
 /**
  * Yayın dalı (gh-pages) işlemleri — GitHub Actions çalıştırır:
  *   node scripts/yayinla.mjs yayinla 1.0.42   → dist/ içeriğini s/1.0.42/ altına koyar, kanal.json'da güncel sürüm yapar
+ *     (büyük dosyalar dist/v/ → dalın kökündeki v/<sha256>.bin; sürümler paylaşır, aynı özet yeniden kopyalanmaz)
  *   node scripts/yayinla.mjs geri-al [1.0.40] → kanal.json'daki güncel sürümü öncekine (ya da verilene) döndürür
  * kanal.json: { guncel, gecmis: [daha eski çalışan sürümler, yeniden eskiye], geriAlinan: [...], zaman }
  * Paneller önce "guncel"i dener; açılmazsa kendi tarayıcılarında en son çalışanı, sonra "gecmis"tekileri.
@@ -26,7 +27,15 @@ let mesaj;
 if (islem === 'yayinla') {
   const s = surumArg; if (!KALIP.test(s ?? '')) throw new Error('Sürüm geçersiz');
   mkdirSync(`${YER}/s/${s}`, { recursive: true });
-  cpSync('dist', `${YER}/s/${s}`, { recursive: true });
+  // v/ (ortak varlıklar) ve yerel deneme artıkları (s/, kanal.json) sürüm klasörüne girmez
+  const disarida = new Set(['dist/v', 'dist/s', 'dist/kanal.json']);
+  cpSync('dist', `${YER}/s/${s}`, { recursive: true, filter: (yol) => !disarida.has(yol.replace(/\\/g, '/')) });
+  const varliklar = existsSync('dist/varliklar.json') ? JSON.parse(readFileSync('dist/varliklar.json', 'utf8')) : {};
+  mkdirSync(`${YER}/v`, { recursive: true });
+  for (const { h } of Object.values(varliklar)) {
+    if (!/^[0-9a-f]{64}$/.test(h)) throw new Error('Varlık özeti geçersiz');
+    if (!existsSync(`${YER}/v/${h}.bin`)) cpSync(`dist/v/${h}.bin`, `${YER}/v/${h}.bin`);
+  }
   if (kanal.guncel && kanal.guncel !== s) kanal.gecmis = [kanal.guncel, ...kanal.gecmis.filter((x) => x !== kanal.guncel && x !== s)].slice(0, 20);
   kanal.guncel = s;
   mesaj = `Yayın: ${s}`;

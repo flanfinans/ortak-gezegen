@@ -21,6 +21,10 @@
  * bildirilirse çerçeve kaldırılır ve sıradaki sürüme geçilir. Hata metni ekranda gösterilir.
  * Panelin sunucusu sürümü sabitleyebilir (ör. ORTAK_GEZEGEN_SURUM=1.0.12); o zaman yalnızca o sürüm açılır.
  *
+ * Varlık yolu ('varlik' işlemi): modülün büyük dosyaları (model, doku, bölge verisi) yayın adresinde içerik adresli durur
+ * (v/<sha256>.bin; sürümün s/<sürüm>/varliklar.json listesi). Modül yalnız listedeki bir ADI isteyebilir; adres addan değil
+ * listedeki özetten kurulur, boyut ve SHA-256 doğrulanır, veri çerçeveye ikili olarak aktarılır. Panel sunucusuna gitmez.
+ *
  * Çerçeveden bağımsızdır (React gerekmez). Kullanım: KOPRU.md.
  */
 import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
@@ -43,7 +47,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -58,6 +62,13 @@ const BASLAMA_SURESI = { sayfa: 8_000, srcdoc: 15_000 };  // betik çalışmaya 
 type Yol = keyof typeof BASLAMA_SURESI;
 const YOL_ADI: Record<Yol, string> = { sayfa: 'panel sayfası', srcdoc: 'srcdoc' };
 const HAZIR_SURESI = 90_000;    // betik başladıktan sonra sahnenin kurulması (yavaş cihazlar)
+/** Varlık yolunun sınırları (scripts/derle.mjs aynı sınırlarla üretir) */
+export const VARLIK = {
+  ad: /^[a-z0-9][a-z0-9._-]{0,60}$/, ozet: /^[0-9a-f]{64}$/,
+  dosyaAzami: 12 * 1024 * 1024, listeAdetAzami: 4000, listeBoyutAzami: 400 * 1024, oturumAzami: 400 * 1024 * 1024, esZamanli: 6,
+  onbellek: 'ortak-gezegen-varlik',
+};
+type VarlikListesi = Map<string, { h: string; b: number }>;
 /** Hatası sürümü düşürmeyen, zararsız tarayıcı uyarıları */
 const ZARARSIZ = /ResizeObserver loop/i;
 
@@ -101,6 +112,65 @@ async function adaylar(a: EvAyar): Promise<string[]> {
   return [...new Set(liste)].filter((s) => SURUM_KALIBI.test(s));
 }
 
+const varlikAyar: RequestInit = { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' };
+
+/** Cevabı en çok "azami" bayt olacak biçimde okur (fazlasını indirmeden keser) */
+async function sinirliOku(r: Response, azami: number): Promise<ArrayBuffer> {
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.body) { const t = await r.arrayBuffer(); if (t.byteLength > azami) throw new Error('dosya çok büyük'); return t; }
+  const okuyucu = r.body.getReader(), parcalar: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await okuyucu.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > azami) { void okuyucu.cancel(); throw new Error('dosya çok büyük'); }
+    parcalar.push(value);
+  }
+  const hepsi = new Uint8Array(n);
+  let yer = 0;
+  for (const p of parcalar) { hepsi.set(p, yer); yer += p.byteLength; }
+  return hepsi.buffer;
+}
+
+async function varlikListesiAl(url: string): Promise<VarlikListesi> {
+  const ham = await sinirliOku(await fetch(url, { ...varlikAyar, cache: 'no-cache' }), VARLIK.listeBoyutAzami);
+  const nesne = JSON.parse(new TextDecoder().decode(ham)) as unknown;
+  if (!nesne || typeof nesne !== 'object' || Array.isArray(nesne)) throw new Error('liste bozuk');
+  const girdiler = Object.entries(nesne as Record<string, { h?: unknown; b?: unknown }>);
+  if (girdiler.length > VARLIK.listeAdetAzami) throw new Error('liste çok uzun');
+  const liste: VarlikListesi = new Map();
+  for (const [ad, v] of girdiler) {
+    const h = v?.h, b = v?.b;
+    if (VARLIK.ad.test(ad) && typeof h === 'string' && VARLIK.ozet.test(h) && typeof b === 'number' && Number.isInteger(b) && b >= 0 && b <= VARLIK.dosyaAzami) liste.set(ad, { h, b });
+  }
+  return liste;
+}
+
+async function ozetTutuyor(veri: ArrayBuffer, v: { h: string; b: number }) {
+  if (veri.byteLength !== v.b) return false;
+  const o = new Uint8Array(await crypto.subtle.digest('SHA-256', veri));
+  return Array.from(o, (x) => x.toString(16).padStart(2, '0')).join('') === v.h;
+}
+
+/** Önce tarayıcı önbelleği (varsa), sonra ağ; iki durumda da boyut ve özet doğrulanır */
+async function varlikIndir(url: string, v: { h: string; b: number }): Promise<ArrayBuffer> {
+  let onbellek: Cache | null = null;
+  try {
+    onbellek = await caches.open(VARLIK.onbellek);
+    const r = await onbellek.match(url);
+    if (r) {
+      const veri = await r.arrayBuffer();
+      if (await ozetTutuyor(veri, v)) return veri;
+      await onbellek.delete(url);
+    }
+  } catch { /* önbellek yok ya da dolu: ağdan */ }
+  const veri = await sinirliOku(await fetch(url, varlikAyar), v.b);
+  if (!(await ozetTutuyor(veri, v))) throw new Error('bütünlük denetimi tutmadı');
+  try { await onbellek?.put(url, new Response(veri.slice(0), { headers: { 'Content-Type': 'application/octet-stream' } })); } catch { /* yer yok */ }
+  return veri;
+}
+
 /** Gelen isteğin verisi düz bir nesne ve makul boyutta mı */
 function veriGecerli(v: unknown): v is Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -123,6 +193,34 @@ export function ortakGezegenAc(a: EvAyar) {
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
   const kaldir = () => { if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; basladi = false; };
+  // --- varlık yolu: sürümün listesi bir kez okunur; aynı anda en çok VARLIK.esZamanli indirme, oturum toplamı sınırlı
+  const listeler = new Map<string, Promise<VarlikListesi>>();
+  let varlikToplam = 0, varlikAcik = 0;
+  const varlikSirasi: (() => void)[] = [];
+  const varlikAl = async (ad: unknown): Promise<ArrayBuffer> => {
+    if (typeof ad !== 'string' || !VARLIK.ad.test(ad)) throw new Error('Geçersiz dosya adı.');
+    const s = surum;
+    let liste = listeler.get(s);
+    if (!liste) {
+      liste = varlikListesiAl(`${a.adres}s/${encodeURIComponent(s)}/varliklar.json`);
+      listeler.set(s, liste);
+      liste.catch(() => listeler.delete(s)); // sonraki istekte yeniden denensin
+    }
+    const v = (await liste.catch(() => { throw new Error('Dosya listesi alınamadı.'); })).get(ad);
+    if (!v) throw new Error('Bu dosya sürümün listesinde yok.');
+    if (varlikAcik >= VARLIK.esZamanli) await new Promise<void>((coz) => varlikSirasi.push(coz));
+    else varlikAcik++;
+    try {
+      if (bitti) throw new Error('Kapatıldı.');
+      if (varlikToplam + v.b > VARLIK.oturumAzami) throw new Error('Bu oturum için dosya sınırı doldu.');
+      varlikToplam += v.b;
+      try { return await varlikIndir(`${a.adres}v/${v.h}.bin`, v); }
+      catch (e) { varlikToplam -= v.b; throw new Error(`Dosya indirilemedi (${(e as Error).message}).`); }
+    } finally {
+      const sonrakiIs = varlikSirasi.shift();
+      if (sonrakiIs) sonrakiIs(); else varlikAcik--; // sıradaki iş yerimizi devralır
+    }
+  };
   const bekle = (ms: number, neden: string) => { if (zaman) clearTimeout(zaman); zaman = setTimeout(() => { if (!hazir) sonraki(neden); }, ms); };
   const sonraki = (neden: string) => {
     kaldir();
@@ -173,7 +271,12 @@ export function ortakGezegenAc(a: EvAyar) {
       if (y === 'sayfa') ac('srcdoc'); else sonraki('modülün betiği bu tarayıcıda çalışmadı');
     }, BASLAMA_SURESI[y]);
   };
-  const basla = () => { gonder({ tip: 'baslat', ev: { ...a.ev, yerel } }); if (sonDurum) gonder({ tip: 'durum', veri: sonDurum }); };
+  const basla = () => {
+    // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), ...(a.ev.yetenekler ?? [])])];
+    gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
+    if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
+  };
 
   const dinle = async (e: MessageEvent) => {
     if (!cerceve || e.source !== cerceve.contentWindow) return; // yalnızca kendi çerçevemiz
@@ -215,6 +318,16 @@ export function ortakGezegenAc(a: EvAyar) {
       else { if (!(anahtar in yerel) && Object.keys(yerel).length >= YEREL_AZAMI.adet) { cevap(id, false, 'Yer yok.'); return; } yerel[anahtar] = deger; }
       a.yerelYaz(anahtar, deger as string | null);
       cevap(id, true, null);
+      return;
+    }
+    if (islem === 'varlik') {
+      const hedef = cerceve;
+      try {
+        const veri = await varlikAl((m.veri as { ad?: unknown }).ad);
+        if (cerceve !== hedef) return;
+        // ArrayBuffer kopyalanmadan çerçeveye devredilir
+        hedef.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, tip: 'cevap', id, ok: true, veri }, '*', [veri]);
+      } catch (err) { cevap(id, false, (err as Error)?.message || 'Dosya alınamadı.'); }
       return;
     }
     try { cevap(id, true, await a.islem(islem, m.veri)); } catch (err) { cevap(id, false, (err as Error)?.message || 'İşlem yapılamadı.'); }

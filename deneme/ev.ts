@@ -1,0 +1,181 @@
+/**
+ * Yerel deneme ev sahibi: gerçek ev-sahibi/kopru-ev.ts (aynı sandbox ve güvenlik politikası) + bellekte ortak alan taklidi.
+ * İstanbul hamleleri gerçek kurallarla (kurallar.ts) doğrulanır. Hiçbir sunucuya yazılmaz; sayfa yenilenince sıfırlanır.
+ */
+import { ortakGezegenAc, type OrtakGezegenEv } from '../ev-sahibi/kopru-ev';
+import type { DurumDTO } from '../ev-sahibi/kopruTipleri';
+import { dartLider, dartSerileriHesapla, type DartMacDTO } from '../src/ortak/dart';
+import {
+  RED_METNI, SEMTLER, an, duelloSecenekleri, hesapla, odulSecenekleri, rakip, type HamleTur, type Taraf,
+} from '../src/ortak/istanbul/kurallar';
+import { AD, denemeVerisi, hamleEkle, macKur, type Alan } from './veri';
+
+const sorgu = new URLSearchParams(location.search);
+const kalite = (['dusuk', 'orta', 'yuksek'] as const).find((k) => k === sorgu.get('kalite')) ?? 'yuksek';
+let eskiPanel = sorgu.get('eski') === '1';
+const BEN: Taraf = 'ferhat';
+
+let alan: Alan;
+let surum = 0;
+let yapilar: DurumDTO['yapilar'] = [], mesajlar: DurumDTO['mesajlar'] = [];
+let sahne: Record<string, unknown> = {}, sahneBilgi: { anahtar: string; surum: number; degistiren: string; zaman: string }[] = [];
+let oyuncular: string[] = [];
+let gece: boolean | undefined;
+const yerel = new Map<string, string>();
+const sifirla = () => {
+  alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined;
+  yerel.clear(); if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1');
+};
+
+const durum = (): DurumDTO => ({
+  surum: String(surum), yapilar, mesajlar, gece, ortakAlan: { acik: true },
+  dartLider: dartLider(dartSerileriHesapla(alan.seriler, alan.maclar)),
+  sahne: Object.keys(sahne).length ? { satirlar: sahne, bilgi: sahneBilgi } : null,
+});
+let ev: OrtakGezegenEv | null = null;
+const degisti = () => { surum++; ev?.durumGonder(durum()); };
+const simdiIso = () => new Date().toISOString();
+const metin = (v: unknown, azami: number) => (typeof v === 'string' ? v.slice(0, azami) : '');
+
+/** Sıradaki maç hangi seriye gider (ortak alanın yaptığı gibi): son seri bitmediyse ona, bittiyse yeni seri */
+function seriSec() {
+  const s = dartSerileriHesapla(alan.seriler, alan.maclar), son = s[s.length - 1];
+  if (son && son.durum === 'suruyor') return son.id;
+  const no = (son?.no ?? 0) + 1;
+  alan.seriler.push({ id: `seri-${no}`, no, oyuncu1: AD.ferhat, oyuncu2: AD.volkan, macDegeri: 2000, odendi: false, odemeTarihi: null, odeyen: null, olusturan: AD.ferhat, olusturmaZamani: simdiIso() });
+  return `seri-${no}`;
+}
+/** Deneme maçı: önceki her kayıttan sonra başlar ve şimdi biter (açık düello bu maça işlesin) */
+function macEkle(kazanan: Taraf, kaybedenSkor: number) {
+  const sonAn = Math.max(0, ...alan.maclar.map((m) => an(m.bitis) / 1000), ...alan.hamleler.map((h) => an(h.zaman) / 1000));
+  const simdi = Math.max(Date.now(), Math.ceil(sonAn) + 3);
+  const bas = Math.max(Math.ceil(sonAn) + 1, simdi - 12 * 60_000);
+  const no = alan.maclar.length + 1;
+  alan.maclar.push(macKur(no, kazanan, kaybedenSkor, seriSec(), bas, simdi));
+  return `deneme-${no}`;
+}
+/** Volkan'ın yeni kazandığı maçın ödülünü seçer (yoksa hak beklemede kalır) */
+function volkanSecer(macId: string) {
+  const d = hesapla(alan), hak = d.haklar.find((h) => h.tur === 'odul' && h.macId === macId);
+  if (!hak || hak.tur !== 'odul') return '';
+  const s = odulSecenekleri(d, hak);
+  const tur: HamleTur = s.semtler.length ? 'semt' : 'otel';
+  const hedefSemt = s.semtler[0] ?? s.oteller[0]?.id;
+  if (!hedefSemt || hamleEkle(alan, tur, 'volkan', Date.now() + 5, { hedef: macId, semt: hedefSemt })) return '';
+  return ` Volkan ${semtAdi(hedefSemt)} ${tur === 'semt' ? 'semtini aldı' : 'semtinden otel kaptı'}.`;
+}
+const semtAdi = (id: string) => SEMTLER.find((s) => s.id === id)?.ad ?? id;
+/** Süren serinin bitişiyle Volkan'a simge hakkı doğduysa o da seçsin */
+function volkanSimge() {
+  const hak = hesapla(alan).haklar.find((h) => h.tur === 'simge' && h.kim === 'volkan');
+  if (!hak || hak.tur !== 'simge') return;
+  for (const s of ['suleymaniye', 'haydarpasa', 'rumeli-hisari', 'dolmabahce', 'topkapi', 'camlica-kulesi']) if (!hamleEkle(alan, 'simge', 'volkan', Date.now() + 8, { hedef: hak.seriId, semt: s })) return;
+}
+
+async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
+  if (eskiPanel && ad.startsWith('istanbul-')) throw new Error('Bu işleme izin yok.');
+  switch (ad) {
+    case 'yapi-ekle': yapilar = [...yapilar, { id: `y${surum}`, tur: metin(v.tur, 20), renk: metin(v.renk, 7), ad: metin(v.ad, 24), aci: Number(v.aci), uzaklik: Number(v.uzaklik), kim: AD.ferhat, benim: true, zaman: simdiIso() } as DurumDTO['yapilar'][number]]; break;
+    case 'yapi-sil': yapilar = yapilar.filter((y) => y.id !== v.id); break;
+    case 'telsiz': mesajlar = [...mesajlar, { id: `t${surum}`, metin: metin(v.metin, 400), kim: AD.ferhat, benim: true, zaman: simdiIso() }]; break;
+    case 'gece': gece = v.gece === true; break;
+    case 'tazele': surum++; break;
+    case 'dart-durum': {
+      const s = `d${surum}`;
+      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, oyuncular, maclar: alan.maclar, seriler: alan.seriler });
+    }
+    case 'dart-oyuncu': oyuncular = [...new Set([...oyuncular, metin(v.ad, 20)])]; break;
+    case 'dart-mac': {
+      const m = v as unknown as { oyuncu1: string; oyuncu2: string; skor1: number; skor2: number; oyunlar: (1 | 2)[]; baslangic: string; bitis: string };
+      const k = m.skor1 > m.skor2 ? m.oyuncu1 : m.oyuncu2;
+      const yeni: DartMacDTO = { id: `deneme-${alan.maclar.length + 1}`, seriId: seriSec(), oyuncu1: m.oyuncu1, oyuncu2: m.oyuncu2, skor1: m.skor1, skor2: m.skor2, oyunlar: m.oyunlar, kazanan: k, kaybeden: k === m.oyuncu1 ? m.oyuncu2 : m.oyuncu1,
+        baslangic: m.baslangic, bitis: m.bitis, planlananBitis: null, sureSn: Math.round((Date.parse(m.bitis) - Date.parse(m.baslangic)) / 1000), ekleyen: AD.ferhat, silindi: false, silen: null, silmeZamani: null };
+      alan.maclar.push(yeni); break;
+    }
+    case 'dart-seri-odendi': alan.seriler = alan.seriler.map((s) => (s.id === v.id ? { ...s, odendi: v.odendi === true, odemeTarihi: v.odendi ? simdiIso() : null, odeyen: AD.ferhat } : s)); break;
+    case 'dart-sil': alan.maclar = alan.maclar.map((m) => (m.id === v.id ? { ...m, silindi: v.silindi === true, silen: v.silindi ? AD.ferhat : null, silmeZamani: v.silindi ? simdiIso() : null } : m)); break;
+    case 'sahne-degistir': {
+      const anahtar = metin(v.anahtar, 30);
+      const b = { anahtar, surum: (sahneBilgi.find((x) => x.anahtar === anahtar)?.surum ?? 0) + 1, degistiren: AD.ferhat, zaman: simdiIso() };
+      sahne = { ...sahne, [anahtar]: v.deger }; sahneBilgi = [...sahneBilgi.filter((x) => x.anahtar !== anahtar), b];
+      degisti(); return b;
+    }
+    case 'sahne-gecmis': return [];
+    case 'istanbul-durum': {
+      const s = `i${alan.hamleler.length}`;
+      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN });
+    }
+    case 'istanbul-hamle': {
+      const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null };
+      const neden = hamleEkle(alan, v.tur as HamleTur, BEN, Date.now(), ek);
+      if (neden) throw new Error(RED_METNI[neden]);
+      degisti(); return { id: alan.hamleler[alan.hamleler.length - 1].id };
+    }
+    default: throw new Error('Deneme sürümünde bu işlem yok.');
+  }
+  degisti();
+  return null;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const bildir = (m: string) => { $('not').textContent = m; };
+const kaybedenSkor = () => Number($<HTMLSelectElement>('skor').value);
+
+function ac() {
+  ev?.birak();
+  $('yukleme').hidden = false;
+  $('eski').textContent = eskiPanel ? 'Yeni panel gibi aç' : 'Eski panel gibi aç';
+  ev = ortakGezegenAc({
+    adres: `${location.origin}/`, sabitSurum: 'yerel', cerceveSayfasi: '/cerceve', kap: $('kap'),
+    ev: { kalite, ben: AD.ferhat, ...(eskiPanel ? {} : { yetenekler: ['istanbul'] }) },
+    yerelOku: () => Object.fromEntries(yerel),
+    yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); },
+    islem,
+    kapat: () => { bildir('Modül "Dünyaya dön" dedi; yeniden açılıyor.'); setTimeout(ac, 300); },
+    durum: (d, bilgi) => {
+      $('yukleme').hidden = d === 'hazir';
+      $('yukleme').textContent = bilgi;
+      document.documentElement.dataset.durum = d; // otomatik denetim buradan okur
+    },
+  });
+  ev.durumGonder(durum());
+}
+
+$('kazan').onclick = () => { macEkle('ferhat', kaybedenSkor()); degisti(); bildir(`Sen 5-${kaybedenSkor()} kazandın: ödülünü İstanbul'da seç.`); };
+$('kaybet').onclick = () => {
+  const id = macEkle('volkan', kaybedenSkor()), ek = volkanSecer(id);
+  volkanSimge(); degisti(); bildir(`Volkan 5-${kaybedenSkor()} kazandı.${ek}`);
+};
+$('kap-otel').onclick = () => {
+  const id = macEkle('ferhat', 1); // 5-1: 4. grup, 2 otel
+  const d = hesapla(alan), hak = d.haklar.find((h) => h.tur === 'odul' && h.macId === id);
+  if (!hak || hak.tur !== 'odul') { degisti(); bildir('Maç kaydedildi; bu bir düello maçıydı, ayrıca otel kapılmaz.'); return; }
+  const secenek = odulSecenekleri(d, hak).oteller.filter((x) => !x.geri);
+  const s = secenek[Math.floor(Math.random() * secenek.length)];
+  if (s && !hamleEkle(alan, 'otel', BEN, Date.now() + 5, { hedef: id, semt: s.id })) bildir(`5-1 kazandın ve ${semtAdi(s.id)} semtinden ${s.adet} otel kaptın.`);
+  else bildir('5-1 kazandın ama kapılabilecek otel yok; ödül bekliyor.');
+  degisti();
+};
+$('duello').onclick = () => {
+  let d = hesapla(alan);
+  let ilk = '';
+  if (!d.duello) {
+    const s = duelloSecenekleri(d, BEN);
+    if (!s.length) { bildir('Düello için aynı gruptan semtin yok.'); return; }
+    const x = s[Math.floor(Math.random() * s.length)];
+    const neden = hamleEkle(alan, 'duello', BEN, Date.now(), { semt: x.istenen, konan: x.konabilir[0] });
+    if (neden) { bildir(RED_METNI[neden]); return; }
+    d = hesapla(alan); ilk = 'Düello ilan edildi. ';
+  }
+  const du = d.duello!;
+  // açık düelloyu oynat: sen kazanırsın
+  macEkle('ferhat', 3); volkanSimge(); degisti();
+  bildir(`${ilk}Düello: ${semtAdi(du.istenen)} ↔ ${semtAdi(du.konan)} (ilan eden ${AD[du.meydanOkuyan]}). Sen 5-3 kazandın, ${semtAdi(du.meydanOkuyan === BEN ? du.istenen : du.konan)} ${AD[rakip(BEN)]}'dan sana geçti.`);
+};
+$('bastan').onclick = () => { sifirla(); ac(); bildir('Deneme verisi başa alındı.'); };
+$('eski').onclick = () => { eskiPanel = !eskiPanel; ac(); bildir(eskiPanel ? 'Eski panel: İstanbul yeteneği yok; gezegen ve dart aynen çalışmalı.' : 'Yeni panel: İstanbul açık.'); };
+$('gizle').onclick = () => { $('cubuk').hidden = true; $('ac').hidden = false; };
+$('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; };
+
+sifirla();
+ac();

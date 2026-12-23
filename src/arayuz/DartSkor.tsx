@@ -21,6 +21,7 @@ import {
   dartSayac, dartSeriAdi, dartSerileriHesapla, dartSiradakiNo, dartSure, dartSurenSeri, tl,
   type DartDurumDTO, type DartMacDTO, type DartSatir, type DartSeri,
 } from '../ortak/dart';
+import { taraf } from '../ortak/istanbul/kurallar';
 import { kopru, yerelBellek } from '../kopru';
 
 const YEREL = 'fp-ortak-dart-mac';
@@ -31,7 +32,7 @@ const tarih = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { day: 
 const saat = (iso: string | number) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 
 /** Süren maç (tarayıcıda saklanır): gecmis = oyun oyun döküm (1 = o1, 2 = o2); ucret = yeni seri açılırsa maç değeri (TL) */
-type Mac = { o1: string; o2: string; s1: number; s2: number; gecmis: (1 | 2)[]; baslangic: number | null; bitisSaati: string; bitti: number | null; ucret: string };
+type Mac = { o1: string; o2: string; s1: number; s2: number; gecmis: (1 | 2)[]; baslangic: number | null; bitisSaati: string; bitti: number | null; ucret: string; kilit?: boolean };
 const BOS_MAC: Mac = { o1: '', o2: '', s1: 0, s2: 0, gecmis: [], baslangic: null, bitisSaati: '', bitti: null, ucret: String(DART_MAC_DEGERI) };
 /** Maç 5'e ulaşınca sonuç bu kadar sonra kendiliğinden kaydedilir (yanlış basıldıysa "Geri al" için süre) */
 const OTOMATIK_KAYIT_MS = 5000;
@@ -40,6 +41,18 @@ const ucretSayi = (u: string) => { const n = /^\d{1,7}$/.test(u.trim()) ? Number
 const yerelMac = (): Mac | null => { try { return JSON.parse(yerelBellek.oku(YEREL) ?? 'null') as Mac | null; } catch { return null; } };
 /** "Volkan 3 – 1 Ferhat" (önde olan solda değil, serinin/maçın kendi sırasıyla) */
 const skorMetni = (a: string, s1: number, s2: number, b: string) => `${a} ${s1} – ${s2} ${b}`;
+
+/**
+ * İstanbul oyununa maçın sürdüğünü bildirir (ilk oyun kaydedilince düello kilidi; kaydetmeden çıkınca kilit kalkar).
+ * Yalnız İstanbul'u bilen panelde ve maç Ferhat–Volkan arasındaysa. Dart programını asla etkilemez: sonuç beklenmez, hata yutulur.
+ */
+function istanbulaBildir(tur: 'ilk-oyun' | 'mac-birakildi', m: Mac) {
+  try {
+    const a = taraf(m.o1), b = taraf(m.o2);
+    if (!m.baslangic || !a || !b || a === b || !kopru.yetenek('istanbul')) return;
+    void kopru.istek('istanbul-hamle', { tur, baslangic: new Date(m.baslangic).toISOString() }).catch(() => null);
+  } catch { /* İstanbul bildirimi dart programını durdurmaz */ }
+}
 
 /** "HH:MM" bitiş saatini başlangıçtan sonraki ilk o saate çevirir (gece yarısını geçebilir) */
 function planlananBitis(m: Mac): number | null {
@@ -462,11 +475,14 @@ function YeniMac({ oyuncular, seriler, seriKurulu, setOnay, onCik, onKaydedildi,
     alarmSustu.current = false; setMesaj('');
     setM((x) => ({ ...x, baslangic: Date.now() }));
   };
-  const oyun = (k: 1 | 2) => setM((x) => {
-    if (!x.baslangic || x.bitti) return x;
-    const s1 = x.s1 + (k === 1 ? 1 : 0), s2 = x.s2 + (k === 2 ? 1 : 0);
-    return { ...x, s1, s2, gecmis: [...x.gecmis, k], bitti: s1 >= DART_HEDEF || s2 >= DART_HEDEF ? Date.now() : null };
-  });
+  const oyun = (k: 1 | 2) => {
+    if (m.baslangic && !m.bitti && m.gecmis.length === 0) istanbulaBildir('ilk-oyun', m);
+    setM((x) => {
+      if (!x.baslangic || x.bitti) return x;
+      const s1 = x.s1 + (k === 1 ? 1 : 0), s2 = x.s2 + (k === 2 ? 1 : 0);
+      return { ...x, s1, s2, gecmis: [...x.gecmis, k], kilit: true, bitti: s1 >= DART_HEDEF || s2 >= DART_HEDEF ? Date.now() : null };
+    });
+  };
   const geriAl = () => setM((x) => {
     const g = x.gecmis.slice(0, -1), son = x.gecmis[x.gecmis.length - 1];
     if (!son) return x;
@@ -588,7 +604,7 @@ function YeniMac({ oyuncular, seriler, seriKurulu, setOnay, onCik, onKaydedildi,
 
       <div className="dk-alt">
         <div className="dk-satir">
-          <button type="button" className="dk-dugme" onClick={() => setOnay({ metin: 'Maç kaydedilmeden kapatılsın mı? Bu maçın skoru ve süresi silinir.', evet: 'Kaydetmeden çık', tamam: () => { sustur(); temizle(); setM(BOS_MAC); onCik(); } })}>Kaydetmeden çık</button>
+          <button type="button" className="dk-dugme" onClick={() => setOnay({ metin: 'Maç kaydedilmeden kapatılsın mı? Bu maçın skoru ve süresi silinir.', evet: 'Kaydetmeden çık', tamam: () => { if (m.kilit) istanbulaBildir('mac-birakildi', m); sustur(); temizle(); setM(BOS_MAC); onCik(); } })}>Kaydetmeden çık</button>
           <button type="button" className="dk-dugme" disabled={!m.gecmis.length} onClick={() => setOnay({ metin: 'Skor 0–0\'a sıfırlansın mı? Oyuncular ve başlangıç saati korunur.', evet: 'Skoru sıfırla', tamam: () => setM((x) => ({ ...x, s1: 0, s2: 0, gecmis: [], bitti: null })) })}>Skoru sıfırla</button>
           <button type="button" className="dk-dugme" onClick={onCik}>← Tabloya dön</button>
         </div>

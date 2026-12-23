@@ -72,7 +72,7 @@ export const KONUM = {
   'Fatih/Kocamustafapaşa': [41.004,28.929],
   'Fatih/Edirnekapı': [41.0295,28.936],
   'Kadıköy/Kadıköy Çarşı': [40.9905,29.025],
-  'Kadıköy/Haydarpaşa': [40.9945,29.0235],
+  'Kadıköy/Haydarpaşa': [40.9965, 29.0245],
   'Sarıyer/Rumeli Hisarı': [41.086,29.052],
   'Sarıyer/Kilyos': [41.244,29.025],
   'Sarıyer/Rumeli Kavağı': [41.181,29.072],

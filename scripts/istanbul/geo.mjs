@@ -3,8 +3,9 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { LAT0, LON0, KX, KZ, xz7, kutu, alan } from './ortak.mjs';
 const sharp = createRequire(new URL('../../.yerel-arac/package.json', import.meta.url))('sharp');
-/** Dünya sınırı (metre): 2 km'lik paketlere tam bölünür */
-export const D = { x0: -90000, z0: -64000, x1: 80000, z1: 34000, paket: 2000 };
+/** Dünya sınırı (metre): 8 km'lik bölge ve 2 km'lik paketlere tam bölünür */
+export const D = { x0: -88000, z0: -64000, x1: 80000, z1: 32000, paket: 2000, bolge: 8000, ad: 31.25 };
+export const NX = (D.x1 - D.x0) / D.ad + 1, NZ = (D.z1 - D.z0) / D.ad + 1;
 
 export function kirpKare(h, x0, z0, x1, z1) {
   let g = h; const kes = (ic, ara) => { const o = []; for (let i = 0, n = g.length, j = n - 2; i < n; j = i, i += 2) { const ax = g[j], az = g[j + 1], bx = g[i], bz = g[i + 1], A = ic(ax, az), B = ic(bx, bz); if (A !== B) o.push(...ara(ax, az, bx, bz)); if (B) o.push(bx, bz); } g = o; };
