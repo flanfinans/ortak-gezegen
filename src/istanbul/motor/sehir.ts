@@ -18,6 +18,7 @@ import { Isaretler } from './isaret';
 import { SAHIP_U } from './sahip';
 import { Secim } from './secim';
 import { Senlik } from './senlik';
+import { Yansima } from './yansima';
 import { atlasDizisi, rastgele } from './yardim';
 export type Kalite = { ad: string; oran: number; golge: number; zemin: number; r1: number; r0: number; agac: { yakin: number; orta: number; uzak: number }; bolge: number; bolgeDoku: number; cephe: 128 | 256; insaat: number; paket: number; yogun: [number, number] };
 export const KALITE: Record<'yuksek' | 'telefon', Kalite> = {
@@ -60,7 +61,7 @@ export class Sehir {
   vurguHazirla(semt: number, no = 0, son = no) { this.vur = null; SAHIP_U.uVurgu.value.set(semt, no && no + son * 16, 0, 0); }
   /** Semtin otelleri (no 1'den): yer, yükseklik, en, boy */
   oteller(semt: number) { const o = this.veri.genel.d.ot, l: { no: number; x: number; z: number; y: number; h: number }[] = []; for (let i = 0; i < o.length; i += 9) if (o[i] === semt) l.push({ no: o[i + 1], x: o[i + 2], z: o[i + 3], y: o[i + 4], h: o[i + 5] }); return l.sort((a, b) => a.no - b.no); }
-  private secimC?: Secim; senlik?: Senlik;
+  private yan = new Yansima(); private secimC?: Secim; senlik?: Senlik;
   /** Bir semti beyaz ışıklı çizgiyle seçer (−1: seçim yok) */
   secimYap(semt: number) { if (!this.secimC) { this.secimC = new Secim(this.veri); this.sahne.add(this.secimC.ag); } this.secimC.sec(semt); }
   /** Semtin üstünde kâğıt şerit ve ışık şenliği (gece havai fişek gibi parlar) */
@@ -83,8 +84,8 @@ export class Sehir {
     const oz = Math.min(l, 150 + yk * 0.9); this.doku.guncelle(this.r, p.x + (dx / l) * oz, p.z + (dz / l) * oz, yk);
     if (this.agac) this.agac.guncelle(c, k.agac); const go = new THREE.Vector3(p.x + (dx / l) * Math.min(l, uz * 0.9), o.y, p.z + (dz / l) * Math.min(l, uz * 0.9)); this.golge.guncelle(this.r, go, uz, this.t, (yakin) => { this.bina.golgeOncesi(yakin); if (this.agac) { if (this.agac.grup.parent !== this.golge.sahne) this.golge.sahne.add(this.agac.grup); this.agac.golgeyeHazirla(true); this.agacGolgede = true; } });
     if (this.agacGolgede && this.agac) { this.agac.golgeyeHazirla(false); this.sahne.add(this.agac.grup); this.agacGolgede = false; }
-    this.r.setRenderTarget(null); this.r.info.reset(); this.r.render(this.sahne, c); this.olcum.cpu = performance.now() - t0; this.olcum.kare++;
+    this.r.info.reset(); this.yan.guncelle(this.r, this.sahne, c, p.y, this.yansima, k.ad === 'telefon' ? 0.34 : 0.5, [this.su.deniz, this.su.gok, this.secimC?.ag, this.senlik?.ag]); this.r.setRenderTarget(null); this.r.render(this.sahne, c); this.olcum.cpu = performance.now() - t0; this.olcum.kare++;
   }
   private agacGolgede = false;
-  birak() { this.kamera?.birak(); this.zemin?.birak(); this.bina?.birak(); this.golge?.birak(); this.doku?.birak(); this.agac?.birak(); this.r.dispose(); }
+  birak() { this.yan.birak(); this.kamera?.birak(); this.zemin?.birak(); this.bina?.birak(); this.golge?.birak(); this.doku?.birak(); this.agac?.birak(); this.r.dispose(); }
 }

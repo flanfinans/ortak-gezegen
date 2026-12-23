@@ -22,7 +22,7 @@ vec3 suRengi(vec3 p,float sig,float ic,float g){
   float yk=exp(-gx*.9),o1=exp(-gx*.09); vec2 s=((a.xy-.5)*.075*mix(.35,1.,o1)+(b.xy-.5)*.075*mix(.12,1.,exp(-gx*.28))+(c.xy-.5)*.07*yk+(e.xy-.5)*.03)*mix(1.,.35,ic); float duz=(f.z*.6+e.z*.4); s*=mix(.55,1.35,smoothstep(.35,.7,duz));
   vec3 n=normalize(vec3(-s.x*2.,1.,-s.y*2.)); float nv=max(dot(n,v),.03); float F=.02+.98*pow(1.-nv,5.); F=min(F,.86);
   vec3 r=reflect(-v,n); r.y=abs(r.y)+.015; vec3 gk=gokRengi(normalize(r));
-  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(1.6,1.1)*clamp(180./m,.12,1.); vec4 y=texture(uYansima,clamp(u,.002,.998)); gk=mix(gk,y.rgb,y.a*uYansimaVar); }
+  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(.55,1.25)*clamp(260./m,.16,1.); vec4 y=texture(uYansima,clamp(u,.002,.998),1.); y.rgb=dogrusal(clamp(y.rgb/max(y.a,.02),0.,1.))/uPoz; gk=mix(gk,y.rgb*.94,min(1.,y.a)*uYansimaVar); }
   vec3 derin=mix(vec3(.010,.066,.104),vec3(.013,.080,.110),duz),kiyi=vec3(.045,.200,.205); vec3 govde=mix(derin,kiyi,sig*.8)*(1.-ic*.25); float gl=mix(.55,1.,g); vec3 aydin=uGunesRenk*max(uGunes.y,0.)*.30*gl+gokAydinlik(vec3(0,1,0))*.75;
   vec3 x=govde*aydin*1.25; x+=govde*uGunesRenk*pow(max(dot(-v,uGunes)*.5+.5,0.),3.)*.12*gl;
   vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.); float pr=mix(1400.,120.,smoothstep(.2,14.,gx)); float par=pow(nh,pr)*(pr+8.)*.018; // güneş parıltısı
