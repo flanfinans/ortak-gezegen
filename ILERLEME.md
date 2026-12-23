@@ -39,7 +39,8 @@ Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Gö
 - Volkan'ın kendi panelini güncellemesi. Ona gidecek hazır metin `YAYIN.md` içinde. O zamana kadar onda "Panel güncellemesi gerekiyor" yazar.
 
 ### Çelebi deneme araçları (WebKit)
-- Onarım komutu çalıştırıldı, indirme sürüyor; sonuç henüz belli değil.
+- Onarıldı. `webkit-2104` ve `webkit-2413` ikisi de duruyor; ikisi de açılıp basit bir sayfa gösterdi. Çelebi'nin kendi deneme betikleri çalıştırılmadı.
+- Not: kurulum komutu indirdiği paketi açarken takıldı (büyük olasılıkla eski Playwright 1.49 ile Node 26 uyuşmuyor). Aynı komutun indirdiği paket elle açıldı. Bir daha gerekirse aynı yol izlenmeli.
 
 ## Aşamalar
 - [x] Hazırlık, kurallar, bütün İstanbul, arayüz ve sahneler
