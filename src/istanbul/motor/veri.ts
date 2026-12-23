@@ -24,7 +24,7 @@ export class Paket {
   yuk(x: number, z: number) { return orn(this.h, 65, 65, (x - this.x0) / 31.25, (z - this.z0) / 31.25); }
 }
 export class Bolge { readonly h: Float32Array; readonly x0: number; readonly z0: number; constructor(readonly i: number, readonly j: number, readonly k: Kap<{ i: number; j: number }>) { this.x0 = D.x0 + i * D.bolge; this.z0 = D.z0 + j * D.bolge; this.h = duzlem(k.d.h, 129); } yuk(x: number, z: number) { return orn(this.h, 129, 129, (x - this.x0) / 62.5, (z - this.z0) / 62.5); } }
-export type GenelBilgi = { nx: number; nz: number; ix: number; iz: number; paket: [number, number][]; semt: string[]; merkezY: number[] };
+export type GenelBilgi = { simgeY: Record<string, number>; nx: number; nz: number; ix: number; iz: number; paket: [number, number][]; semt: string[]; merkezY: number[] };
 
 export async function resim(b: ArrayBuffer, ters = false): Promise<ImageBitmap> { return createImageBitmap(new Blob([b]), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: ters ? 'flipY' : 'none' }); }
 export function resimDokusu(r: ImageBitmap, renk: boolean, aniso = 8, tekrar = false) {

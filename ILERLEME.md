@@ -4,7 +4,7 @@ Kesinti olursa buradan devam edilir. Dal: `istanbul-oyunu` (yalnız yerel; uzak 
 
 ## Aşamalar
 - [x] 0. Hazırlık: örnek sahne, köprü belgeleri, erişim kontrolü, paketler, test tarayıcısı
-- [ ] a. Kurallar ve testleri
+- [x] a. Kurallar ve testleri (75 test)
 - [ ] b. Bütün İstanbul'un coğrafyası, 39 ilçe, bütün semtler (sade, oynanabilir)
 - [ ] c. Ortaköy-Bebek hattı son kalite (en az 5 tur)
 - [ ] d. Kaliteyi yayma
@@ -18,4 +18,6 @@ Kesinti olursa buradan devam edilir. Dal: `istanbul-oyunu` (yalnız yerel; uzak 
 
 ## Notlar
 - Ham veri `.yerel-veri/`, test araçları `.yerel-arac/` (ikisi de depoya girmez).
+- İzin penceresi açan komutlar (npx, npm install, mv, open) gece kullanılmıyor; tip denetimi `npm run denetle`, bütün veri hattı `sh scripts/istanbul/hepsi.sh [zemin|paket]`, simge modelleri `node scripts/istanbul/simge.mjs`.
+- `.claude` ayar dosyasına izin kuralı eklenmedi (bana kapalı); hazır metin Ferhat'a sohbette verildi.
 - İzin gerektirip atlanan adımlar: yok.

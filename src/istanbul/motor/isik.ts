@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export type Zaman = 'gunduz' | 'gunbatimi' | 'gece';
 const v3 = () => ({ value: new THREE.Vector3() });
 const tekPiksel = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
-const bosGolge = () => { const t = new THREE.DepthTexture(1, 1); t.compareFunction = THREE.LessEqualCompare; return t; };
+const bosGolge = () => { const t = new THREE.DepthTexture(1, 1); t.compareFunction = THREE.LessEqualCompare; t.needsUpdate = true; return t; };
 export const ISIK = {
   uGunes: v3(), uGunesRenk: v3(), uGokUst: v3(), uGokUfuk: v3(), uYer: v3(), uPusRenk: v3(), uGunesPus: v3(),
   uPus: { value: new THREE.Vector2(1 / 60000, 0.5) }, // yoğunluk (1/m), en çok
@@ -17,10 +17,13 @@ export const ISIK = {
   uGolgeMA: { value: new THREE.Matrix4() }, uGolgeMB: { value: new THREE.Matrix4() }, uGolgeVar: { value: new THREE.Vector4(0, 0, 1 / 2048, 1 / 2048) }, // A var, B var, piksel boyları
 };
 export type IsikDegerleri = typeof ISIK;
+const PUS = { y: 1 / 60000, carpan: 1 };
+/** Kamera yükseldikçe pus seyrelir: kuşbakışında harita solmasın */
+export function pusYukseklik(y: number) { PUS.carpan = 1 / (1 + Math.max(0, y - 400) / 5200); ISIK.uPus.value.x = PUS.y * PUS.carpan; }
 /** Doğrusal renk (sRGB onaltılıktan) × güç */
 const d = (h: string, g = 1) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r * g, c.g * g, c.b * g); };
 export const ZAMANLAR: Record<Zaman, { azimut: number; yukselti: number; gunes: THREE.Vector3; ust: THREE.Vector3; ufuk: THREE.Vector3; yer: THREE.Vector3; pus: THREE.Vector3; gunesPus: THREE.Vector3; poz: number; gece: number; bulut: number; pusEn: number; pusUzak: number }> = {
-  gunduz: { azimut: 212, yukselti: 47, gunes: d('#fff0d9', 4.3), ust: d('#5f9fe0', 1.05), ufuk: d('#cfe3f3', 1.15), yer: d('#b3a78f', 0.42), pus: d('#bcd6ec', 1.02), gunesPus: d('#fff1d6', 0.55), poz: 0.92, gece: 0, bulut: 0.34, pusEn: 0.62, pusUzak: 52000 },
+  gunduz: { azimut: 212, yukselti: 47, gunes: d('#ffeccf', 4.9), ust: d('#4f93df', 0.86), ufuk: d('#c6dff3', 0.86), yer: d('#b3a78f', 0.3), pus: d('#b4d2ec', 0.94), gunesPus: d('#fff1d6', 0.5), poz: 0.94, gece: 0, bulut: 0.3, pusEn: 0.55, pusUzak: 60000 },
   gunbatimi: { azimut: 283, yukselti: 15, gunes: d('#ffb26b', 4.1), ust: d('#6d86c4', 0.85), ufuk: d('#ffc79a', 0.95), yer: d('#a98a78', 0.4), pus: d('#f0b795', 0.8), gunesPus: d('#ff9d55', 1.1), poz: 1.06, gece: 0.42, bulut: 0.2, pusEn: 0.6, pusUzak: 42000 },
   gece: { azimut: 150, yukselti: 42, gunes: d('#a9c4ff', 0.62), ust: d('#2b4685', 0.4), ufuk: d('#4a6296', 0.42), yer: d('#5b5a72', 0.2), pus: d('#25375f', 0.42), gunesPus: d('#6f86c0', 0.12), poz: 1.35, gece: 1, bulut: 0.1, pusEn: 0.5, pusUzak: 45000 },
 };
@@ -29,7 +32,7 @@ export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
   const p = ZAMANLAR[a], q = ZAMANLAR[b], k = (x: number, y: number) => x + (y - x) * t, az = THREE.MathUtils.degToRad(k(p.azimut, q.azimut)), yk = THREE.MathUtils.degToRad(k(p.yukselti, q.yukselti));
   ISIK.uGunes.value.set(Math.sin(az) * Math.cos(yk), Math.sin(yk), -Math.cos(az) * Math.cos(yk));
   ISIK.uGunesRenk.value.lerpVectors(p.gunes, q.gunes, t); ISIK.uGokUst.value.lerpVectors(p.ust, q.ust, t); ISIK.uGokUfuk.value.lerpVectors(p.ufuk, q.ufuk, t); ISIK.uYer.value.lerpVectors(p.yer, q.yer, t);
-  ISIK.uPusRenk.value.lerpVectors(p.pus, q.pus, t); ISIK.uGunesPus.value.lerpVectors(p.gunesPus, q.gunesPus, t); ISIK.uPoz.value = k(p.poz, q.poz); ISIK.uGece.value = k(p.gece, q.gece); ISIK.uBulutGuc.value = k(p.bulut, q.bulut); ISIK.uPus.value.set(1 / k(p.pusUzak, q.pusUzak), k(p.pusEn, q.pusEn));
+  ISIK.uPusRenk.value.lerpVectors(p.pus, q.pus, t); ISIK.uGunesPus.value.lerpVectors(p.gunesPus, q.gunesPus, t); ISIK.uPoz.value = k(p.poz, q.poz); ISIK.uGece.value = k(p.gece, q.gece); ISIK.uBulutGuc.value = k(p.bulut, q.bulut); PUS.y = 1 / k(p.pusUzak, q.pusUzak); ISIK.uPus.value.set(PUS.y * PUS.carpan, k(p.pusEn, q.pusEn));
 }
 export const ISIK_GLSL = /* glsl */ `
 precision highp float; precision highp sampler2DShadow; precision highp sampler2DArray;

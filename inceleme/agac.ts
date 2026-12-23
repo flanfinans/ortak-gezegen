@@ -37,7 +37,7 @@ const W = window as unknown as Record<string, unknown>;
 (async () => {
   const v: Record<string, ArrayBuffer> = {}; await Promise.all(AGAC_VARLIK.map(async (a) => { v[a] = await (await fetch('varliklar/' + a)).arrayBuffer(); }));
   const uzun: number[] = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => uzun.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); const t0 = performance.now(); agac = await Agaclar.yukle(v); const yuk = performance.now() - t0; W.uzunIs = uzun; sahne.add(agac.grup); const t1 = performance.now(); agac.karoEkle('a', 0, 0, new Float32Array(veri)); const kt = performance.now() - t1; ISIK.uSaat.value = 10; ciz(); ciz();
-  const bilgi = () => ({ sahne: sahneAd, yukle: Math.round(yuk), karo: Math.round(kt), ...agac.sayac, ms: +agac.sayac.ms.toFixed(2), cizim: r.info.render.calls, toplamUcgen: r.info.render.triangles }); W.bilgi = bilgi;
+  const bilgi = () => ({ sahne: sahneAd, yukle: Math.round(yuk), uzunIs: Math.max(0, ...uzun), karo: Math.round(kt), ...agac.sayac, ms: +agac.sayac.ms.toFixed(2), cizim: r.info.render.calls, toplamUcgen: r.info.render.triangles }); W.bilgi = bilgi;
   W.kay = (i: number) => { kam.position.x += hiz; kam.updateMatrixWorld(); if (i % 1 === 0) ciz(al('kayGolge', 0) > 0); };
   W.acik = (a: boolean) => { agac.grup.visible = a; };
   /** GPU payı: ağaçlı ve ağaçsız kareyi ayrı ölçer (gl.finish yerine tek piksel okuma ile bekler) */

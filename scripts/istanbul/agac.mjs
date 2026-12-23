@@ -134,7 +134,7 @@ function kartla(r, tac, { n, boy, katman, dik = 0, altSinir = -1, ic = 0.12, uc 
     }
     if (!en) continue; const { c, o } = en, rn = () => bir([r() - 0.5, r() - 0.5, r() - 0.5]), I = tac.isik(c), dis = bir(topla(c, M, -1)), b = boy * (0.78 + r() * 0.44) * (en.k ?? 1);
     let u = bir(topla(topla(carp(o, 0.75 * (1 - dik)), [0, 1, 0], dik + uc * 0.35 - sarkma), rn(), 0.62 * (1 - dik * 0.7))), nn = bir(topla(o, rn(), 0.75)); nn = bir(topla(nn, u, -nok(nn, u))); const s = bir(capraz(u, nn)), ay = r() < 0.5 ? -1 : 1, N = dik > 0.5 ? bir([c[0] * 1.4 + o[0] * 0.25, 0.28 + (c[1] > M[1] * 1.7 ? 0.3 : 0), c[2] * 1.4 + o[2] * 0.25]) : bir(topla(topla(carp(I.yon, 0.75), o, 0.6), dis, 0.35));
-    cik.push({ c, s: carp(s, b * ay), u: carp(u, b * (0.92 + r() * 0.16)), n: N, ao: I.ao, k: katman[Math.floor(r() * katman.length)], ton: 1 - tonla + r() * tonla * 2 });
+    cik.push({ c, kk: en.k ?? 1, s: carp(s, b * ay), u: carp(u, b * (0.92 + r() * 0.16)), n: N, ao: I.ao, k: katman[Math.floor(r() * katman.length)], ton: 1 - tonla + r() * tonla * 2 });
   }
   return cik;
 }
@@ -166,7 +166,7 @@ function tarif(t, ce) {
   else if (t === 6) {
     lob = []; const S = ce ? 3 : 4; for (let i = 0; i < S; i++) { const a = (i / S) * PI * 2 + r() * 0.6, k = [Math.cos(a) * 0.95, 2.3 + r() * 0.5, Math.sin(a) * 0.95]; dal.push([egri([Math.cos(a) * 0.12, -0.3, Math.sin(a) * 0.12], k, 0.2, r, 3), incel(0.13, 0.075, 3), 0, 0.3]); for (let j = 0; j < 3; j++) { const b = a + (j - 1) * 0.72 + (r() - 0.5) * 0.35, R = (j === 1 ? 1.35 : 2.35) * (0.86 + r() * 0.3), c = [Math.cos(b) * R, (j === 1 ? 5.1 : 3.9) + (r() - 0.5) * 0.9, Math.sin(b) * R], q = 0.95 + r() * 0.35; lob.push({ c, r: [q, q * 0.74, q] }); dal.push([egri(k, topla(c, [0, -0.1, 0]), 0.25, r, 3), incel(0.065, 0.018, 3), 0.3, 0.7]); } }
     lob.push({ c: [0, 5.2, 0], r: [1.15, 0.85, 1.15] }); met = 0.7; kart = { n: 296, boy: 0.66, katman: [6], ic: 0.2, altSinir: -0.7 }; yog = 0.4; }
-  else if (t === 7) { const f = yf(18, 0.12), n = 13; lob = [{ c: f(10), r: [0.8, 7.5, 0.8], w: 0.25 }]; for (let i = 0; i < n * 2; i++) { const q = i / (n * 2 - 1), a = i * 2.4, p = (ce ? 1.5 : 1.75) * Math.pow(Math.sin(PI * Math.pow(0.12 + q * 0.815, 0.78)), 0.85); lob.push({ c: [Math.cos(a) * p * 0.42, ara(2.8, 18.9, q), Math.sin(a) * p * 0.42], r: [p * 0.62 * (0.85 + r() * 0.35), 1.35, p * 0.62 * (0.85 + r() * 0.35)], k: sik(p / 1.3, 0.62, 1), w: q > 0.8 ? 2.2 : 1 }); } govde(f, 15, 0.26, 0.05, 5); kart = { n: 334, boy: 0.78, katman: [7], dik: 0.62, ic: 0.06 }; yog = 0.55; }
+  else if (t === 7) { const f = yf(18, 0.12), n = 13; lob = [{ c: f(10), r: [0.8, 7.5, 0.8], w: 0.25 }]; for (let i = 0; i < n * 2; i++) { const q = i / (n * 2 - 1), a = i * 2.4, p = (ce ? 1.5 : 1.75) * Math.pow(Math.sin(PI * Math.pow(0.12 + q * 0.815, 0.78)), 0.85); lob.push({ c: [Math.cos(a) * p * 0.42, ara(2.8, 18.4, q), Math.sin(a) * p * 0.42], r: [p * 0.62 * (0.85 + r() * 0.35), 1.35, p * 0.62 * (0.85 + r() * 0.35)], k: sik(p / 1.3, 0.78, 1), w: q > 0.8 ? 3 : 1 }); } govde(f, 15, 0.26, 0.05, 5); kart = { n: 334, boy: 0.78, katman: [7], dik: 0.62, ic: 0.06 }; yog = 0.55; }
   else if (t === 9) { lob = Array.from({ length: ce ? 4 : 5 }, (_, i) => { const a = i * 1.35 + r(), d = i ? 0.42 : 0, b = 0.5 + r() * 0.16; return { c: [Math.cos(a) * d, b * 0.62 + r() * 0.26, Math.sin(a) * d], r: [b, b * 0.95, b] }; }); kart = { n: 96, boy: 0.31, katman: [9], ic: 0.05, altSinir: -0.8 }; yog = 2; }
   return { lob, dal, kart, kab, met, yog, r, nOrta: t === 9 ? 30 : 100 };
 }
@@ -186,7 +186,7 @@ function agacKur(t, ce, boyu) {
   else {
     const q = tarif(t, ce), tac = new Tac(q.lob, q.yog), isik = (p) => sik(tac.isik(p).ao * 0.9 + 0.1, 0.22, 1), ag = (orta) => { const A = new Ag(); q.dal.forEach(([nk, yr, e0, e1], i) => { const ana = i === 0 || yr[0] > 0.12; if (orta && !ana && i > (t === 3 ? 6 : 3)) return; const m = orta ? (i === 0 ? [0, 2, nk.length - 1].map((k) => Math.min(k, nk.length - 1)) : [0, nk.length - 1]) : nk.map((_, k) => k); A.boru(m.map((k) => nk[k]), m.map((k) => yr[k]), orta ? (i === 0 ? 5 : 3) : i === 0 ? 8 : yr[0] > 0.1 ? 4 : 3, q.kab, q.met, e0, e1, isik); }); return A; };
     const yakin = ag(false), kart = kartla(q.r, tac, { ...q.kart, n: Math.min(q.kart.n, Math.floor((898 - yakin.i.length / 3) / 2)) });
-    const orta = ag(true), no = Math.min(q.nOrta, kart.length, Math.floor((220 - orta.i.length / 3) / 2)), oran = Math.sqrt(kart.length / no) * (t === 5 || t === 7 ? 0.76 : 0.83); kart.forEach((k, i) => { k.orta = i < no ? oran * (0.95 + 0.1 * q.r()) : 0; }); S = { yakin, orta, kart, no };
+    const orta = ag(true), no = Math.min(q.nOrta, kart.length, Math.floor((220 - orta.i.length / 3) / 2)), oran = Math.sqrt(kart.length / no) * (t === 5 ? 0.8 : 0.84); kart.forEach((k, i) => { k.orta = i < no ? oran * (0.95 + 0.1 * q.r()) * (k.kk < 0.9 ? 1.18 : 1) : 0; }); S = { yakin, orta, kart, no };
   }
   // ölçek 1 iken tepe tam TUR_BOY olsun
   let tepe = 0; for (const k of S.kart) tepe = Math.max(tepe, k.c[1] + uz(k.u) * 0.72); for (let i = 1; i < S.yakin.p.length; i += 3) tepe = Math.max(tepe, S.yakin.p[i]); const o = boyu / tepe;
