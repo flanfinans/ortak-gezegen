@@ -15,12 +15,12 @@ function alinlik(k: Kurucu, x: number, r: number, y0: number, y: number, h: numb
   });
 }
 function payandaKulesi(k: Kurucu) { // +x yönünde uzanan dev payanda kulesi; yerel z ekseni kule ortası, x 21→37.4
-  const L = k.lod, w = 3.65, c = [[21, 0], [37.4, 0]] as const; void c;
-  if (L === 2) { k.kutu(16.4, 39, 7.3, 'siva', 29.2, 0, 0, 0, SIVA); return; }
-  supur(k, dikPlan(21, -w, 37.4, w), L ? [[0, -3], [0, 36.6]] : [[0.5, -3], [0.5, 19], [0.15, 19.6], [0, 19.6], [0, 30.6], [0.28, 30.8], [0.28, 31.1], [0, 31.3], [0, 36.2], [0.3, 36.45], [0.3, 36.8]], 'siva', { renk: SIVA, kapak: true });
+  const L = k.lod, w = 3.65;
+  if (L === 2) { k.kutu(16.4, 39, 7.3, 'siva', 29.6, 0, 0, 0, SIVA); return; }
+  supur(k, dikPlan(21, -w, 37.75, w), L ? [[0, -3], [0, 36.6]] : [[0.5, -3], [0.5, 19], [0.15, 19.6], [0, 19.6], [0, 30.6], [0.28, 30.8], [0.28, 31.1], [0, 31.3], [0, 36.2], [0.3, 36.45], [0.3, 36.8]], 'siva', { renk: SIVA, kapak: true });
   kirma(k, 28.4, 36.8, 0, 15.4, 7.2, 2.4, 'kursun', KURSUN); k.kutu(5, 3.6, 5.8, 'siva', 24.4, 36.4, 0, 0, SIVA2);
   // yuvarlak başlı ön yüz ("kulak") ve madalyonu
-  k.icinde([37.42, 0, 0], PI / 2, () => {
+  k.icinde([37.8, 0, 0], PI / 2, () => {
     cephe(k, [[-2.75, 30], [2.75, 30], [2.75, 38.6], ...yay(0, 38.6, 2.75, 2.75, sec(k, 14, 6, 4)).slice(1, -1), [-2.75, 38.6]], L ? [] : [{ x: 0, y: 33.4, w: 0.45, h: 1.1, tip: 'duz' }], { ...SV, renk: '#d4a48f', kalin: 2.6 });
     if (!L) { kemerKusak(k, 0, 38.6, 0, [2.5, 2.5], [2.95, 2.95], 0.22, 'tas', { renk: TAS, n: 14, ustMal: 'kursun', ustRenk: KURSUN, arka: 2.7 }); kemerKusak(k, 0, 38.7, 0, [1.05, 1.05], [1.4, 1.4], 0.16, 'tas', { renk: '#d6b9a6', n: 16, a0: 0, a1: 2 * PI }); for (const y of [8, 14, 23, 28]) k.kutu(0.5, 1.1, 0.05, 'cam', 0, y, y < 19 ? 0.5 : 0, 0, CAM); }
   });
@@ -43,21 +43,21 @@ function yarimKubbe(k: Kurucu) { // +z yönünde yarım kubbe + köşe eksedrala
   donel(k, L ? [[17.2, 20], [16.6, 29.6]] : [[17.6, 24.3], [17.6, 26.2], [17.8, 26.4], [17.8, 26.8], [16.8, 27.3]], sec(k, 32, 12, 6), 'siva', { z, renk: SIVA, ...yar });
   if (L < 2) kasnak(k, 0, L ? 28 : 27, z, 16.1, L ? 4 : 5, sec(k, 11, 7, 5), { y: 1.3, w: 1.9, h: 1.7, bol: [3, 3], kafes: KAF }, { ...SV, ...yar, payanda: 1.9, payH: 4, derin: 0.5 });
   donel(k, L ? [[16.4, 31.6], [16.2, 32.6]] : [[16.1, 31.7], [16.6, 32], [16.6, 32.5], [15.9, 32.7]], sec(k, 32, 12, 6), 'kursun', { z, renk: KURSUN, ...yar });
-  kubbe(k, 0, 32.4, z, 16, 7.4, { renk: KURSUN, n: 60, dilim: 40, ...yar });
+  kubbe(k, 0, 32.4, z, 16, 7.4, { renk: KURSUN, n: 56, dilim: 30, ...yar });
   for (const s of [-1, 1]) { // eksedralar
     const f = s * PI * 0.3, x = s * 13.4, zz = z + 9.2, y = { bas: f - PI * 0.62, aci: PI * 1.24 };
     if (L < 2) kasnak(k, x, 22, zz, 7.9, 4.2, sec(k, 7, 5, 4), { y: 1.1, w: 1.3, h: 1.2, bol: [2, 3], kafes: KAF }, { ...SV, renk: SIVA2, ...y });
     if (!L) donel(k, [[7.9, 26], [8.3, 26.2], [8.3, 26.6], [7.7, 26.8]], 20, 'kursun', { x, z: zz, renk: KURSUN, ...y });
-    kubbe(k, x, L === 2 ? 23 : 26.5, zz, 7.9, L === 2 ? 6.6 : 3.4, { renk: KURSUN, n: 26, dilim: 20, ...y });
+    kubbe(k, x, L === 2 ? 23 : 26.5, zz, 7.9, L === 2 ? 6.6 : 3.4, { renk: KURSUN, n: 24, dilim: 14, ...y });
   }
 }
-function turbe(k: Kurucu, x: number, z: number, r: number, h: number, n: number, renk = '#ded5c3') { // mermer kaplı kubbeli türbe
+export function turbe(k: Kurucu, x: number, z: number, r: number, h: number, n: number, renk = '#ded5c3') { // mermer kaplı kubbeli türbe
   const p = cokgenPlan(r, n, PI / n, x, z), L = k.lod;
-  if (L === 2) { donel(k, [[r, -2], [r, h]], 6, 'mermer', { x, z, renk }); kubbe(k, x, h, z, r * 0.93, r * 0.62, { renk: KURSUN }); return; }
+  if (L === 2) { donel(k, [[r, -2], [r, h]], 5, 'mermer', { x, z, renk }); kubbe(k, x, h, z, r * 0.93, r * 0.62, { renk: KURSUN }); return; }
   supur(k, p, L ? [[0, -3], [0, 0.6]] : [[0.3, -3], [0.3, 0.5], [0, 0.9]], 'mermer', { renk }); if (L) supur(k, p, [[0, 0.6], [0, h]], 'mermer', { renk });
-  else kenarlar(k, p, 0, (w) => cephe(k, dik(w + 0.02, h), [{ x: 0, y: 1.6, w: Math.min(1.4, w * 0.3), h: 2.1, tip: 'duz', kafes: '#77756c', bol: [3, 4], sove: 0.2 }, { x: 0, y: 5.4, w: Math.min(1.5, w * 0.32), h: 1.9, kafes: KAF, bol: [3, 5], sove: 0.2 }], { mal: 'mermer', renk, derin: 0.4 }));
+  else kenarlar(k, p, 0, (w) => cephe(k, dik(w + 0.02, h), [{ x: 0, y: 1.6, w: Math.min(1.4, w * 0.3), h: 2.1, tip: 'duz', kafes: '#77756c', bol: [2, 3], sove: 0.2 }, { x: 0, y: 5.4, w: Math.min(1.5, w * 0.32), h: 1.9, kafes: KAF, bol: [2, 4], sove: 0.2 }], { mal: 'mermer', renk, derin: 0.4 }));
   silme(k, p, h - 0.7, 0.55, 0.9, 'mermer', renk, 'sacak', { kapak: true }); donel(k, [[r * 0.93, h], [r * 0.93, h + 1.1], [r * 0.98, h + 1.3]], sec(k, 28, 10, 6), 'mermer', { x, z, renk });
-  kubbe(k, x, h + 1.25, z, r * 0.96, r * 0.62, { renk: KURSUN, n: 36, dilim: 24, alem: L ? 0 : 2.6 });
+  kubbe(k, x, h + 1.25, z, r * 0.96, r * 0.62, { renk: KURSUN, n: 28, dilim: 14, alem: L ? 0 : 2.6 });
 }
 function ayasofya(k: Kurucu) {
   const L = k.lod;
@@ -66,7 +66,7 @@ function ayasofya(k: Kurucu) {
   const gal = dikPlan(-37.4, -39, 37.4, 38.6);
   if (L === 2) supur(k, gal, [[0, -3], [0, 20.5]], 'siva', { renk: ALT, kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN });
   else {
-    kenarlar(k, gal, 0, (w, i) => cephe(k, dik(w, 20.4), i === 2 ? diz(9, w - 6, { y: 13, w: 1.8, h: 2.6, bol: [3, 5], kafes: KAF, sove: 0.25 }).filter((_, j) => j < 3 || j > 5).concat(diz(7, w - 8, { y: 4.5, w: 1.6, h: 2.6, bol: [3, 4], kafes: KAF }).filter((_, j) => j < 2 || j > 4)) : i === 0 ? [] : [...diz(13, w - 5, { y: 8.6, w: 1.6, h: 2.2, bol: [3, 4], kafes: KAF, sove: 0.2 }).filter((_, j) => ![4, 8].includes(j)), ...diz(9, w - 6, { y: 2.2, w: 1.6, h: 2.4, bol: [3, 4], kafes: '#8b8577' }).filter((_, j) => ![3, 5].includes(j))], { ...SV, mal: 'tas', renk: ALT, sove: 0.22, soveRenk: '#d8c4ad' }));
+    kenarlar(k, gal, 0, (w, i) => cephe(k, dik(w, 20.4), i === 2 ? diz(9, w - 6, { y: 13, w: 1.8, h: 2.6, bol: [2, 4], kafes: KAF, sove: 0.25 }).filter((_, j) => j < 3 || j > 5).concat(diz(7, w - 8, { y: 4.5, w: 1.6, h: 2.6, bol: [3, 4], kafes: KAF }).filter((_, j) => j < 2 || j > 4)) : i === 0 ? [] : [...diz(13, w - 5, { y: 8.6, w: 1.6, h: 2.2, bol: [2, 3], kafes: KAF, sove: 0.2 }).filter((_, j) => ![4, 8].includes(j)), ...diz(9, w - 6, { y: 2.2, w: 1.6, h: 2.4, bol: [2, 3], kafes: '#8b8577' }).filter((_, j) => ![3, 5].includes(j))], { ...SV, mal: 'tas', renk: ALT, sove: 0.22, soveRenk: '#d8c4ad' }));
     silme(k, gal, 19.7, 0.6, 0.9, 'tas', TAS, 'kat'); const g = new Ag(), a = (x: number, y: number, z: number): N3 => [x, y, z];
     for (const s of [1, -1]) { const q = (p: N3[]) => (s > 0 ? g.dort(p[0], p[1], p[2], p[3]) : g.dort(...([p[1], p[0], p[3], p[2]].map(([x, y, z]) => [-x, y, z]) as [N3, N3, N3, N3]))); q([a(37.8, 20.5, 38.6), a(37.8, 20.5, -39), a(22, 24.2, -39), a(22, 24.2, 38.6)]); }
     g.koy(k, 'kursun', KURSUN); for (const z of [-39, 38.6]) for (const s of [-1, 1]) k.icinde([0, 0, z], z > 0 ? 0 : PI, () => { const u: N2[] = [[22 * s, 20.4], [37.4 * s, 20.4], [22 * s, 24.2]]; cephe(k, u, [], { ...SV, renk: SIVA2 }); });
@@ -98,14 +98,14 @@ function ayasofya(k: Kurucu) {
   kubbe(k, 0, 47.7, 0, 16, 8.1, { renk: '#adb6bb', n: 80, dilim: 40, oluk: 0 });
   donel(k, L ? [[1.7, 55.6], [1.3, 57], [0, 61.8]] : [[1.5, 55.4], [1.9, 55.8], [1.75, 56.4], [0.9, 57.1], [0.35, 57.4], [0.3, 57.8], [0.6, 58.3], [0.25, 58.9], [0.2, 59.2], [0.42, 59.6], [0.15, 60.1], [0.1, 62]], sec(k, 14, 5, 4), 'altin', { renk: '#d9a441' });
   // minareler: batıda iki kalın taş, güneydoğuda tuğla, kuzeydoğuda ince taş
-  const taban = (x: number, z: number, a: number, r: number, y: number, renk = TAS) => { if (L < 2) donel(k, L ? [[a, -3], [a * 0.92, y * 0.45], [r, y]] : [[a * 1.05, -3], [a * 1.05, 1], [a, 1.3], [a * 0.93, y * 0.42], [r * 1.35, y * 0.9], [r, y]], 4 * 2, 'tas', { x, z, renk, koseli: true }); };
+  const taban = (x: number, z: number, a: number, r: number, y: number, renk = TAS) => { donel(k, L === 2 ? [[a, -3], [r, y]] : L ? [[a, -3], [a * 0.92, y * 0.45], [r, y]] : [[a * 1.05, -3], [a * 1.05, 1], [a, 1.3], [a * 0.93, y * 0.42], [r * 1.35, y * 0.9], [r, y]], sec(k, 8, 8, 4), 'tas', { x, z, renk, koseli: true }); };
   const W = { mal: 'tas' as const, n: 16, kulahRenk: '#8b959b' };
-  for (const [x, z] of [[-49.6, -52.4], [48, -47.2]]) { taban(x, z, 6.4, 2.75, 25); minare(k, x, z, { ...W, h: 66, r: 2.6, serefe: [47], kulah: 10, kursu: [1.6, 1], pabuc: 23.4, renk: '#d3c7b1', cik: 1.1, alem: 2.4 }); }
-  taban(-41.5, 42.8, 4.6, 2.3, 24, '#c9b196'); minare(k, -41.5, 42.8, { ...W, h: 65, r: 2.15, serefe: [45.5], kulah: 13.5, kursu: [1.3, 1], pabuc: 22.6, mal: 'tugla', renk: TUGLA, cik: 1, alem: 2.2 });
-  taban(40.3, 52, 4.2, 2, 20); minare(k, 40.3, 52, { ...W, h: 61, r: 1.9, serefe: [42], kulah: 11.5, kursu: [1.3, 1], pabuc: 18.7, renk: '#d8cdb9', cik: 1, alem: 2.2 });
+  for (const [x, z] of [[-49.6, -52.4], [48, -47.2]]) { taban(x, z, 6.4, 2.75, 25); minare(k, x, z, { ...W, n: 14, h: 66, r: 2.6, serefe: [47], kulah: 10, kursu: [1.6, 1], pabuc: 23.4, renk: '#d3c7b1', cik: 1.1, alem: 2.4 }); }
+  taban(-41.5, 42.8, 4.6, 2.3, 24, '#c9b196'); minare(k, -41.5, 42.8, { ...W, n: 14, h: 65, r: 2.15, serefe: [45.5], kulah: 13.5, kursu: [1.3, 1], pabuc: 22.6, mal: 'tugla', renk: TUGLA, cik: 1, alem: 2.2 });
+  taban(40.3, 52, 4.2, 2, 20); minare(k, 40.3, 52, { ...W, n: 14, h: 61, r: 1.9, serefe: [42], kulah: 11.5, kursu: [1.3, 1], pabuc: 18.7, renk: '#d8cdb9', cik: 1, alem: 2.2 });
   // dıştan dayanan taş payanda blokları (gerçek taban çizgilerine göre) ve ek yapılar
   if (L < 2) {
-    const blok = (x0: number, z0: number, x1: number, z1: number, h: number, hi: number, renk = TAS) => { const dx = x0 < 0; const g = new Ag(), [a, b] = dx ? [x1, x0] : [x0, x1], q = (x: number, y: number, z: number): N3 => [x, y, z]; const f = (p: N3[]) => (dx ? g.dort(p[1], p[0], p[3], p[2]) : g.dort(p[0], p[1], p[2], p[3])); k.icinde([b, 0, (z0 + z1) / 2], dx ? -PI / 2 : PI / 2, () => { const w = z1 - z0, m = Math.max(2, Math.round(w / 3.6)); cephe(k, dik(w, h + 3, -3), w > 8 ? [...diz(m, w - 1, { y: h - 3.4, w: 1.2, h: 1.4, bol: [3, 3], kafes: KAF, sove: 0.2 }), ...(h > 8 ? diz(m, w - 1, { y: 1.4, w: 1.2, h: 1.6, bol: [3, 3], kafes: KAF, sove: 0.2 }) : [])] : [], { mal: 'tas', renk, derin: 0.4, soveRenk: '#d8c9b1' }); }); f([q(a, -3, z1), q(b, -3, z1), q(b, h, z1), q(a, hi, z1)]); f([q(b, -3, z0), q(a, -3, z0), q(a, hi, z0), q(b, h, z0)]); g.koy(k, 'tas', renk); const u = new Ag(), c = (p: N3[]) => (dx ? u.dort(p[1], p[0], p[3], p[2]) : u.dort(p[0], p[1], p[2], p[3])); c([q(b + (dx ? -0.3 : 0.3), h - 0.05, z1 + 0.2), q(b + (dx ? -0.3 : 0.3), h - 0.05, z0 - 0.2), q(a, hi + 0.05, z0 - 0.2), q(a, hi + 0.05, z1 + 0.2)]); u.koy(k, 'kursun', KURSUN); };
+    const blok = (x0: number, z0: number, x1: number, z1: number, h: number, hi: number, renk = TAS) => { const dx = x0 < 0; const g = new Ag(), [a, b] = dx ? [x1, x0] : [x0, x1], q = (x: number, y: number, z: number): N3 => [x, y, z]; const f = (p: N3[]) => (dx ? g.dort(p[1], p[0], p[3], p[2]) : g.dort(p[0], p[1], p[2], p[3])); k.icinde([b, 0, (z0 + z1) / 2], dx ? -PI / 2 : PI / 2, () => { const w = z1 - z0, m = Math.max(2, Math.round(w / 3.6)); cephe(k, dik(w, h + 3, -3), w > 8 ? [...diz(m, w - 1, { y: h - 3.4, w: 1.2, h: 1.4, bol: [2, 2], kafes: KAF, sove: 0.2 }), ...(h > 8 ? diz(m, w - 1, { y: 1.4, w: 1.2, h: 1.6, sove: 0.2 }) : [])] : [], { mal: 'tas', renk, derin: 0.4, soveRenk: '#d8c9b1' }); }); f([q(a, -3, z1), q(b, -3, z1), q(b, h, z1), q(a, hi, z1)]); f([q(b, -3, z0), q(a, -3, z0), q(a, hi, z0), q(b, h, z0)]); g.koy(k, 'tas', renk); const u = new Ag(), c = (p: N3[]) => (dx ? u.dort(p[1], p[0], p[3], p[2]) : u.dort(p[0], p[1], p[2], p[3])); c([q(b + (dx ? -0.3 : 0.3), h - 0.05, z1 + 0.2), q(b + (dx ? -0.3 : 0.3), h - 0.05, z0 - 0.2), q(a, hi + 0.05, z0 - 0.2), q(a, hi + 0.05, z1 + 0.2)]); u.koy(k, 'kursun', KURSUN); };
     blok(37.3, 9.9, 55, 20, 9, 17); blok(37.3, -22.3, 49.5, -8, 10, 17); blok(37.3, -4.4, 47, 9.7, 7, 9, SIVA2); blok(-48.4, -8.2, -37.3, 2.6, 7.5, 12); blok(-47.6, 9.8, -37.3, 19.7, 11, 17); blok(-47.2, 26.5, -37.3, 38.8, 8, 13, SIVA2); blok(37.3, -43.7, 53.8, -28.8, 8, 12, SIVA2);
     for (const [x, d, b] of [[-31, 12, 3], [-20, 13, 3], [22, 13, 3.4], [32, 12, 3]]) k.icinde([x, 0, 38.5], 0, () => { const g = new Ag(), h = 17; g.dort([-b, -3, d], [b, -3, d], [b, 3, d * 0.92], [-b, 3, d * 0.92]).dort([-b, 3, d * 0.92], [b, 3, d * 0.92], [b, h, 2], [-b, h, 2]).dort([-b, h, 2], [b, h, 2], [b, h, 0], [-b, h, 0]).dort([b, -3, d], [b, -3, 0], [b, h, 0], [b, 3, d * 0.92]).dort([-b, -3, 0], [-b, -3, d], [-b, 3, d * 0.92], [-b, h, 0]); g.duz([[b, 3, d * 0.92], [b, h, 0], [b, h, 2]], [0, 1, 2], [1, 0, 0]).duz([[-b, 3, d * 0.92], [-b, h, 2], [-b, h, 0]], [0, 1, 2], [-1, 0, 0]); g.koy(k, 'tas', TAS); });
     for (const [x0, z0, x1, z1, h] of [[25, -71, 40.2, -57.6, 6.5], [-44.2, -71, -22, -57.2, 6.5], [-60.6, 30.7, -47.3, 46, 7]]) { const p = dikPlan(x0, z0, x1, z1); kenarlar(k, p, 0, (w) => cephe(k, dik(w, h + 1.5, -1.5), diz(Math.round(w / 4), w - 1, { y: 2, w: 1.2, h: 1.6, bol: [2, 3], kafes: KAF }), { mal: 'tas', renk: '#cdbfa8', derin: 0.35 })); silme(k, p, h - 0.5, 0.4, 0.6, 'tas', TAS, 'kat'); kirma(k, (x0 + x1) / 2, h, (z0 + z1) / 2, x1 - x0 + 0.8, z1 - z0 + 0.8, 1.9, 'kursun', KURSUN); }

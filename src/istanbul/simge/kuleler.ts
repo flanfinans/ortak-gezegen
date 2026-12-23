@@ -1,5 +1,7 @@
 /** Galata Kulesi, Kız Kulesi, Bozdoğan Kemeri */
 import type { Kurucu, Simge } from '../motor/kurucu';
+import { BOZDOGAN } from './bozdogan';
+import { KIZKULESI } from './kiz-kulesi';
 import { cephe, donel, kasnak, PI, sec, type N2 } from './yardimci-tarihi';
 
 const MOLOZ = ['#a38e76', '#aa957c', '#a69179', '#ac967c'], KESME = '#c6b59a', LK = '#838d93';
@@ -45,4 +47,6 @@ function cephePencere(k: Kurucu, w: number, h: number, s: number) {
 }
 export const KULELER: Simge[] = [
   { id: 'galata-kulesi', yaricap: 18, yukseklik: 63, duzluk: 14, kur: (k) => { k.icinde([6.95, 0, -1.6], 0, () => { galata(k); if (k.lod === 0) for (let i = 0; i < 6; i++) k.kutu(4.4 - i * 0.1, 0.2 * (6 - i), 0.4, 'tas', 0, 0, 9 + i * 0.4, 0, '#a99a84'); }); } },
+  KIZKULESI,
+  BOZDOGAN,
 ];

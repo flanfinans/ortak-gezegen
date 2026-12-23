@@ -1,0 +1,5 @@
+/** Poly Haven (CC0) dokularından ayrıntı atlası: ayrinti.webp (4×2 hücre, 512 px; RGB, ortalaması 0,5'e çekilmiş). Sıra zemin.ts ve yapi.ts ile aynıdır. */
+import { createRequire } from 'node:module'; const sharp = createRequire(new URL('../../.yerel-arac/package.json', import.meta.url))('sharp');
+const L = ['asphalt_02', 'concrete_pavement', 'leafy_grass', 'forest_floor', 'grey_plaster', 'coast_sand_01', 'clay_roof_tiles', 'large_sandstone_blocks'], N = 512, out = Buffer.alloc(N * 4 * N * 2 * 3);
+for (let k = 0; k < 8; k++) { const data = await sharp(`.yerel-veri/doku/${L[k]}-renk.jpg`).resize(N, N).removeAlpha().raw().toBuffer(), o = [0, 0, 0]; for (let i = 0; i < data.length; i++) o[i % 3] += data[i]; for (let q = 0; q < 3; q++) o[q] /= N * N; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let q = 0; q < 3; q++) out[(((k >> 2) * N + y) * N * 4 + (k & 3) * N + x) * 3 + q] = Math.min(255, Math.max(0, 128 * (data[(y * N + x) * 3 + q] / o[q]))); console.log(k, L[k], o.map(Math.round).join(',')); }
+await sharp(out, { raw: { width: N * 4, height: N * 2, channels: 3 } }).webp({ quality: 74 }).toFile('varliklar/ayrinti.webp');

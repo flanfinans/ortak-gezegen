@@ -1,0 +1,23 @@
+/** node inceleme/agac-cek.mjs <sahne> [zaman=gunduz] [ek=anahtar=değer&…] [gen×yük=1600x760] · Chrome (Metal) ile ağaç sahnesini çeker.
+ *  Özel: `kayma` 60 kare kaydırır ve titremeyi ölçer; `olc` GPU/CPU sürelerini yazar; `uyum` yakın/orta/uzak renk ve örtüsünü, `gecis` küme değişimindeki sıçramayı ölçer. Çıktı: .yerel-arac/inceleme/agac-*.png */
+import { createRequire } from 'node:module'; import * as esbuild from 'esbuild'; import { mkdirSync, readFileSync } from 'node:fs';
+const iste = createRequire(new URL('../.yerel-arac/package.json', import.meta.url)), { chromium } = iste('playwright'), sharp = iste('sharp');
+const [is = 'yan', zaman = 'gunduz', ek = '', olcu = '1600x760'] = process.argv.slice(2), [w, h] = olcu.split('x').map(Number), olc = is === 'olc'; mkdirSync('.yerel-arac/inceleme', { recursive: true });
+const js = (await esbuild.build({ entryPoints: ['inceleme/agac.ts'], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' })).outputFiles[0].text;
+const b = process.env.MOTOR === 'webkit' ? await iste('playwright').webkit.launch() : await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-webgl-developer-extensions', '--enable-privileged-webgl-extension'] });
+const ac = async (sahne, ekler = ek, kat = 1) => {
+  const p = await b.newPage({ viewport: { width: w * kat, height: h * kat } }); p.on('pageerror', (e) => console.log('HATA', e.message)); let kez = 0; p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text()) && kez++ < 4 && console.log('konsol', m.text().slice(0, 1200)));
+  await p.route('http://inceleme.test/**', (r) => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/varliklar/')) return r.fulfill({ contentType: 'application/octet-stream', body: readFileSync(u.pathname.slice(1)) }); if (u.pathname.endsWith('agac.js')) return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: js }); return r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><style>body{margin:0;overflow:hidden}canvas{display:block}</style><body><script src="agac.js"></script>' }); });
+  await p.goto(`http://inceleme.test/?sahne=${sahne}&zaman=${zaman}&${ekler}`); await p.waitForFunction(() => window.hazir, null, { timeout: 60000 }); return p;
+};
+if (olc) {
+  for (const s of (ek.match(/yalniz=(\w+)/)?.[1] ?? 'koru,sokak,yuk').split(',')) { const p = await ac(s); console.log(s, JSON.stringify(await p.evaluate(() => window.bilgi())), JSON.stringify(await p.evaluate(() => window.olc(30)))); if (s === 'yuk') { console.log('uçuş 60 m/sn', JSON.stringify(await p.evaluate(() => window.ucus(600, 60)))); console.log('uçuş 200 m/sn', JSON.stringify(await p.evaluate(() => window.ucus(600, 200)))); } await p.close(); }
+} else if (is === 'gecis') { for (const t of [0, 3, 5, 6, 8]) { const p = await ac('tek', `tur=${t}&uz=${t === 5 ? 9 : 7}&yuk=6&fov=12`); console.log(t, JSON.stringify(await p.evaluate(() => window.gecis()))); await p.close(); }
+} else if (is === 'uyum') { const p = await ac('yan'); console.log('tür | yakın | orta | uzak (piksel r,g,b)\n' + (await p.evaluate(() => window.uyum())).join('\n'));
+} else if (is === 'kayma') {
+  const kat = Number(ek.match(/ss=(\d)/)?.[1] ?? 1), p = await ac('kayma', ek, kat), k = []; for (let i = 0; i < 60; i++) { await p.evaluate((n) => window.kay(n), i); k.push(await sharp(await p.screenshot()).resize(w, h, { kernel: 'cubic' }).greyscale().raw().toBuffer()); }
+  // Titreme: pikselin üç karelik ikinci farkı (düzgün kaymada küçük, yanıp sönmede büyük)
+  let top = 0, buyuk = 0, n = 0, fark = 0; const isi = Buffer.alloc(w * h); for (let f = 1; f < 59; f++) for (let i = 0; i < w * h; i++) { const d = Math.abs(k[f - 1][i] + k[f + 1][i] - 2 * k[f][i]) / 2; top += d; fark += Math.abs(k[f + 1][i] - k[f][i]); if (d > 20) { buyuk++; isi[i] = Math.min(255, isi[i] + 24); } n++; }
+  console.log('titreme (0–255): ikinci fark ort', (top / n).toFixed(3), '| kare farkı ort', (fark / n).toFixed(3), '| >20 sıçrayan piksel %', ((buyuk / n) * 100).toFixed(3)); await sharp(isi, { raw: { width: w, height: h, channels: 1 } }).png().toFile('.yerel-arac/inceleme/agac-titreme.png'); await p.screenshot({ path: '.yerel-arac/inceleme/agac-kayma.png' }); console.log(JSON.stringify(await p.evaluate(() => window.bilgi())));
+} else { const p = await ac(is), yol = `.yerel-arac/inceleme/agac-${is}-${zaman}${ek ? '-' + ek.replace(/[^a-z0-9.]+/gi, '_') : ''}.png`; await p.screenshot({ path: yol }); console.log(JSON.stringify(await p.evaluate(() => window.bilgi())), yol); }
+await b.close();

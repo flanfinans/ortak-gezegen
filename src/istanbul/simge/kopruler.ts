@@ -266,7 +266,7 @@ function halicMetro(k: Kurucu) {
 const simge = (id: string, yukseklik: number, yaricap: number, kur: (k: Kurucu) => void): Simge => ({ id, yaricap, yukseklik, duzluk: 0, kur: (k) => void k.icinde([0, 0, 0], hat(id).yon, () => kur(k)) });
 /** Merkezleri KOPRU_BILGI'deki x, z; y = 0 deniz yüzü (arazi yüksekliği eklenmez) */
 export const KOPRULER: Simge[] = [
-  simge('15-temmuz-koprusu', 176, 782, onBesTemmuz), simge('fsm-koprusu', 180, 782, fatih), simge('yss-koprusu', 326, 992, yavuz),
+  simge('15-temmuz-koprusu', 176, 788, onBesTemmuz), simge('fsm-koprusu', 180, 782, fatih), simge('yss-koprusu', 326, 1005, yavuz),
   simge('galata-koprusu', 25, 234, galata), simge('halic-metro', 65, 462, halicMetro),
 ];
 type Bilgi = { x: number; z: number; yon: number; /** t 0..1 köprü boyunca, yol yüzünün yüksekliği */ tabliyeY: (t: number) => number; uclar: [N2, N2]; genislik: number; /** eksene göre yanal şerit ortaları; + sağ (uclar[0] → uclar[1] yönünde) */ seritler: number[] };

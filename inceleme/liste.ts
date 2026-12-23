@@ -2,3 +2,7 @@
 export {};
 export * from '../src/istanbul/simge/camiler';
 export * from '../src/istanbul/simge/kuleler';
+export * from '../src/istanbul/simge/kopruler';
+export * from '../src/istanbul/simge/hisarlar';
+export * from '../src/istanbul/simge/tasitlar';
+export * from '../src/istanbul/simge/sokak';
