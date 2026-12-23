@@ -4,3 +4,4 @@ dist/
 # İstanbul: ham harita verisi, yerel test araçları ve çıktıları (depoya girmez)
 .yerel-veri/
 .yerel-arac/
+teslim/
