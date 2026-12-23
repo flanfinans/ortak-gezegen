@@ -18,7 +18,7 @@ function galata(k: Kurucu) {
     const pen = (adet: number, y: number, w: number, h: number, bas = 0, s = 0.22) => { for (let i = 0; i < adet; i++) { const a = bas + (i / adet) * 2 * PI, r = rr(y); k.icinde([Math.sin(a) * r, y, Math.cos(a) * r], a, () => cephePencere(k, w, h, s)); } };
     pen(8, 26.6, 1.15, 1.5, PI / 8); pen(16, 30.5, 0.75, 0.85, PI / 16); if (!L) { pen(7, 20.4, 0.42, 0.9, 0.3, 0.1); pen(8, 12.8, 0.4, 0.9, 0.7, 0.1); pen(5, 5.6, 0.5, 1, 0.2, 0.12); }
   }
-  if (!L) for (let i = 0; i < 230; i++) { const a = sac(i) * 2 * PI, y = 1.6 + sac(i + 500) * 31, r = rr(y); if ([5.6, 12.8, 20.4, 26.6, 30.5].some((q) => y > q - 0.8 && y < q + 1.9)) continue; k.kutu(0.45 + sac(i + 40) * 0.6, 0.26 + sac(i + 77) * 0.24, 0.14, 'tas', Math.sin(a) * r, y, Math.cos(a) * r, a, ['#b3a189', '#95826b', '#a8937a', '#bdac93'][i % 4]); } // öne taşan kaba taşlar
+  if (!L) for (let i = 0; i < 230; i++) { const a = sac(i) * 2 * PI, y = 1.6 + sac(i + 500) * 31, r = rr(y); if ([5.6, 12.8, 20.4, 26.6, 30.5].some((q) => y > q - 0.8 && y < q + 1.9)) continue; k.kutu(0.45 + sac(i + 40) * 0.6, 0.26 + sac(i + 77) * 0.24, 0.09, 'tas', Math.sin(a) * r, y, Math.cos(a) * r, a, ['#ad9a81', '#9c8a72', '#a8937a', '#b5a48b'][i % 4]); } // öne taşan kaba taşlar
   // alt silme ve konsollar
   donel(k, L ? [[8.05, 33.4], [8.95, 34.3], [8.95, 34.8], [8.1, 34.9]] : [[8, 33.2], [8.2, 33.3], [8.3, 33.7], [8.75, 34.05], [8.75, 34.25], [9.02, 34.35], [9.02, 34.7], [8.6, 34.85], [8.1, 34.9]], n, 'tas', { renk: KESME });
   if (!L) for (let i = 0; i < 48; i++) { const a = (i / 48) * 2 * PI; k.kutu(0.3, 0.5, 0.7, 'tas', Math.sin(a) * 8.35, 33.72, Math.cos(a) * 8.35, a, '#b5a388'); }

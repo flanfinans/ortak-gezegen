@@ -76,7 +76,7 @@ function ayasofya(k: Kurucu) {
   const n1 = dikPlan(-37.2, -50, 37.2, -38.8), n2 = dikPlan(-33, -57.4, 36, -49.8);
   if (L === 2) { supur(k, n1, [[0, -3], [0, 19]], 'siva', { renk: SIVA2, kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN }); supur(k, n2, [[0, -3], [0, 11]], 'tas', { renk: TAS, kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN }); }
   else {
-    kenarlar(k, n1, 0, (w, i) => cephe(k, dik(w, 18.6), i === 0 ? diz(9, w - 4, { y: 13.4, w: 2.4, h: 2.2, bol: [4, 4], kafes: KAF, sove: 0.3 }) : [{ x: 0, y: 12, w: 2.2, h: 2.6, bol: [3, 4], kafes: KAF }], { ...SV, soveRenk: '#dcbba6' })); silme(k, n1, 18, 0.55, 0.9, 'tas', TAS, 'kat', { kapak: true });
+    kenarlar(k, n1, 0, (w, i) => cephe(k, dik(w, 18.6), i === 0 ? diz(L ? 8 : 9, w - 4, { y: 13.4, w: 2.4, h: 2.2, bol: [4, 4], kafes: KAF, sove: 0.3 }) : [{ x: 0, y: 12, w: 2.2, h: 2.6, bol: [3, 4], kafes: KAF }], { ...SV, soveRenk: '#dcbba6' })); silme(k, n1, 18, 0.55, 0.9, 'tas', TAS, 'kat', { kapak: true });
     kirma(k, 0, 18.8, -44.4, 74.6, 11.4, 2.6, 'kursun', KURSUN); // iç narteks çatısı
     kenarlar(k, n2, 0, (w, i) => cephe(k, dik(w, 11), i === 0 ? [...diz(9, w - 4, { y: 6.4, w: 1.9, h: 1.7, bol: [3, 3], kafes: KAF, sove: 0.25 }), ...diz(9, w - 4, { y: 0.5, w: 2.1, h: 3.1, dolgu: 'ahsap', renk: '#5b4433', sove: 0.25 }).filter((_, j) => j % 2 === 0)] : [], { mal: 'tas', renk: '#c9ad97', derin: 0.6, soveRenk: TAS })); silme(k, n2, 10.4, 0.5, 0.8, 'tas', TAS, 'kat', { kapak: true });
     kirma(k, 1.5, 11.2, -53.6, 69.6, 8, 1.7, 'kursun', KURSUN);

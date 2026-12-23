@@ -60,8 +60,8 @@ function harem(k: Kurucu) {
 }
 /** Uzun koğuş: iki ucu verilen şerit; kırma kurşun çatı ya da kubbe dizisi, istenirse avlu tarafında revak */
 function kogus(k: Kurucu, a: N2, b: N2, en: number, h: number, o: { kubbe?: number; r?: number; revak?: number; renk?: string } = {}) {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), L = k.lod; if (L === 2 && en < 6.2) return; yonlu(k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dx / l, dz / l, () => {
-    govde(k, dikPlan(-l / 2, -en / 2, l / 2, en / 2), h, { renk: o.renk, ara: 4.6 }); if (!o.kubbe) { if (L < 2 || en > 12) kirma(k, 0, h + (L === 2 ? 0 : 0.2), 0, l + 1.3, en + 1.3, en * 0.17, 'kursun', K); } else for (let i = 0; i < o.kubbe; i++) kub(k, ((i + 0.5) / o.kubbe - 0.5) * l, h + 0.45, 0, o.r ?? 3.4, { kh: 1.3, pen: (o.r ?? 3) > 4, alem: 1.2 });
+  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), L = k.lod; if (L === 2 && en < 6.5) return; yonlu(k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, dx / l, dz / l, () => {
+    govde(k, dikPlan(-l / 2, -en / 2, l / 2, en / 2), h, { renk: o.renk, ara: 4.6 }); if (!o.kubbe) { if (L < 2 || en > 13.2) kirma(k, 0, h + (L === 2 ? 0 : 0.2), 0, l + 1.3, en + 1.3, en * 0.17, 'kursun', K); } else for (let i = 0; i < o.kubbe; i++) kub(k, ((i + 0.5) / o.kubbe - 0.5) * l, h + 0.45, 0, o.r ?? 3.4, { kh: 1.3, pen: (o.r ?? 3) > 4, alem: 1.2 });
     if (o.revak && L < 2) k.icinde([0, 0, en / 2 + 5], 0, () => { const n = Math.round(l / (L ? 9 : 4.6)); revak(k, n, l / n, { h: 5.8, ayak: 3.2, derin: 5, renk: T, sutR: 0.3 }); kirma(k, 0, 5.8, -2.2, l + 0.8, 7, 1.3, 'kursun', K); });
     if (!L && !o.kubbe) for (let i = 1; i < l / 14; i++) baca(k, i * 14 - l / 2, h + 1, en * 0.2, 2.6);
   });

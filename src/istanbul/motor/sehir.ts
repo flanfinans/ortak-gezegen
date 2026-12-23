@@ -1,5 +1,6 @@
 /** İstanbul sahnesi: bütün parçaları kurar, her karede sırayla günceller. */
 import * as THREE from 'three';
+import { SEMTLER } from '../../ortak/istanbul/kurallar';
 import { ISIK, pusYukseklik, zamanUygula, type Zaman } from './isik';
 import { D, Veri, resim, resimDokusu, type Paket, type VarlikAl } from './veri';
 import { ZeminDoku } from './doku';
@@ -14,6 +15,7 @@ import { Kamera } from './kamera';
 import { Simgeler } from './simgeler';
 import { Canli } from './canli';
 import { Isaretler } from './isaret';
+import { SAHIP_U } from './sahip';
 import { atlasDizisi, rastgele } from './yardim';
 export type Kalite = { ad: string; oran: number; golge: number; zemin: number; r1: number; r0: number; agac: { yakin: number; orta: number; uzak: number }; bolge: number; bolgeDoku: number; cephe: 128 | 256; insaat: number; paket: number; yogun: [number, number] };
 export const KALITE: Record<'yuksek' | 'telefon', Kalite> = {
@@ -45,12 +47,26 @@ export class Sehir {
     if (!this.agac) return; const d = p.k.d, v: number[] = [], r = rastgele(p.i * 131 + p.j * 7919); let k = 0; for (let c = 0; c < 256; c++) { let x = 0; const cx = (c % 16) * 125, cz = (c >> 4) * 125; for (let i = 0; i < d.agn[c]; i++, k++) { x += d.axx[k]; const X = cx + x / 2 + 0.2, Z = cz + d.azz[k] / 2 + 0.2, t = d.agt[k]; v.push(X, p.yuk(p.x0 + X, p.z0 + Z) - 0.12, Z, (t >> 3) / 2, 0.45 + ((t & 7) / 7) * 0.85 + (r() - 0.5) * 0.1, r() * 6.28); } }
     if (d.orman) for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const o = d.orman[j * 128 + i]; if (!o || r() > 0.8) continue; const X = (i + r()) * 15.6, Z = (j + r()) * 15.6, q = r(), tu = o === 2 ? (q < 0.7 ? 4 : 3) : q < 0.5 ? 2 : q < 0.75 ? 0 : q < 0.93 ? 1 : 4; v.push(X, p.yuk(p.x0 + X, p.z0 + Z) - 0.2, Z, tu + (r() < 0.5 ? 0.5 : 0), 0.72 + r() * 0.45, r() * 6.28); }
     this.agac.karoEkle(`${p.i}-${p.j}`, p.x0, p.z0, Float32Array.from(v)); }
+  // —— Arayüzün kullandığı işlevler
+  private haritaHedef = 0; private vur: { t: number; s: number; bitti?: () => void } | null = null; private v4 = new THREE.Vector4();
+  /** Sahiplik haritası görünümü: şehir sönükleşir, semtler sahibinin rengine boyanır */
+  haritaSec(acik: boolean) { this.haritaHedef = acik ? 1 : 0; }
+  /** Bir semtin (no = 0) ya da tek otelin (no ≥ 1) işaretlerini baştan açar: bayraklar yükselir, ışıklar yanar. semt: sıra no */
+  vurgula(semt: number, no = 0, sure = 3.2, bitti?: () => void) { SAHIP_U.uVurgu.value.set(semt, no, 0, 1); this.vur = { t: 0, s: sure, bitti }; }
+  /** Vurgu başlamadan önce işaretleri kapalı tutar (kamera uçarken) */
+  vurguHazirla(semt: number, no = 0) { this.vur = null; SAHIP_U.uVurgu.value.set(semt, no, 0, 0); }
+  vurguBitir() { this.vur = null; SAHIP_U.uVurgu.value.set(-1, 0, 1, 0); }
+  /** Semt merkezinin dünya yeri (sıra no: genel.b.semt dizisindeki yeri) */
+  semtYer(i: number, o = new THREE.Vector3()) { const s = SEMTLER[i] as unknown as { x: number; z: number }; return o.set(s.x, Math.max(0, this.veri.yukseklik(s.x, s.z)), s.z); }
+  /** Dünya noktası → tuvalde CSS pikseli; z: kameraya uzaklık, görünür değilse null */
+  ekranda(x: number, y: number, z: number) { const c = this.kamera.kam, v = this.v4.set(x, y, z, 1).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix); if (v.w <= 1) return null; const X = v.x / v.w, Y = v.y / v.w; if (Math.abs(X) > 1.1 || Math.abs(Y) > 1.1) return null; return { x: (X * 0.5 + 0.5) * this.tuval.clientWidth, y: (0.5 - Y * 0.5) * this.tuval.clientHeight, u: v.w }; }
   zamanSec(z: Zaman) { if (z === this.zaman) return; this.gecis = { a: this.zaman, b: z, t: 0 }; this.zaman = z; }
   zamanKoy(z: Zaman) { this.gecis = null; this.zaman = z; zamanUygula(z); }
   boyut() { const w = this.tuval.clientWidth || 1, h = this.tuval.clientHeight || 1; this.r.setSize(w, h, false); this.kamera.boyut(w, h); }
   get dolu() { return this.veri.kuyruk.dolu > 0 || this.bina.isVar; }
   kare(dt: number, bol = 1) {
     if (!this.hazir) return; const t0 = performance.now(), k = this.kalite; this.t += dt; ISIK.uSaat.value = this.t; if (this.gecis) { const g = this.gecis; g.t = Math.min(1, g.t + dt / 2.2); zamanUygula(g.a, g.b, g.t * g.t * (3 - 2 * g.t)); if (g.t >= 1) this.gecis = null; }
+    this.ortak.uHarita.value += (this.haritaHedef - this.ortak.uHarita.value) * (1 - Math.exp(-dt * 5)); if (this.vur) { const u = this.vur; u.t = Math.min(1, u.t + dt / u.s); const v = SAHIP_U.uVurgu.value; v.z = Math.min(1, u.t * 1.35); v.w = Math.sin(Math.min(1, u.t) * Math.PI) ** 0.7; if (u.t >= 1) { this.vur = null; v.set(-1, 0, 1, 0); u.bitti?.(); } }
     this.kamera.guncelle(dt); const c = this.kamera.kam, p = c.position, o = this.kamera.odak, uz = this.kamera.su.uz; ISIK.uKam.value.copy(p); pusYukseklik(p.y); const yk = p.y - Math.max(0, this.veri.yukseklik(p.x, p.z)), ileri = Math.min(uz * 0.8, k.r1 * 0.45), dx = o.x - p.x, dz = o.z - p.z, l = Math.hypot(dx, dz) || 1, fx = p.x + (dx / l) * Math.min(l, ileri), fz = p.z + (dz / l) * Math.min(l, ileri);
     this.veri.guncelle(fx, fz, yk < k.r1 * 1.05 ? k.r1 * 0.92 : 0, k.bolge); this.zemin.guncelle(p.x, p.z, dt); this.bina.guncelle(p, k.r1, k.r0, k.insaat * bol); this.su.guncelle(p); this.simge.guncelle(p, k.ad === 'telefon' ? 0.6 : 1); this.canli.guncelle(c, o, this.t, k.ad === 'telefon' ? 0.6 : 1, yk); this.isaret.guncelle(c, this.tuval.clientHeight, yk);
     // zemin dokusunun odağı: yakın katlar bakılan yere, uzak kat ikisinin arasına

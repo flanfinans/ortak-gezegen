@@ -29,13 +29,13 @@ function saatKulesi(k: Kurucu) {
 /** Muayede Salonu: 36 m'ye çıkan orta kütle, dev kemerli pencereler, çift sütunlar */
 function muayede(k: Kurucu) {
   const L = k.lod, on: N2[] = [[-23.4, 20], [-23.4, -14], [-14, -14], [-14, -33], [31.6, -33], [31.6, -14], [39.9, -14], [39.9, 20], [22.4, 20], [22.4, 25.6], [-5.9, 25.6], [-5.9, 20]];
-  const H = kutle(k, on, { ...ort, taban: 1.8, kat: [{ h: 13.6, w: 3, ph: 9.8, y: 1.2, tip: 'kemer' }, { h: 8.4, w: 1.5, ph: 4.8, y: 1.2, tip: 'kemer', adet: 2 }], ara: 7.1, arkaAra: 9, on: denizde(on, 15), sacak: 1.4, plaster: 'cift', uzak: dikPlan(-23.4, -14, 39.9, 22) });
+  const H = kutle(k, on, { ...ort, taban: 1.8, kat: [{ h: 13.6, w: 3, ph: 9.8, y: 1.2, tip: 'kemer' }, { h: 8.4, w: 1.5, ph: 4.8, y: 1.2, tip: 'kemer', adet: 2 }], ara: 7.1, arkaAra: 11, on: denizde(on, 15), sacak: 1.4, plaster: 'cift', uzak: dikPlan(-23.4, -14, 39.9, 22) });
   if (L === 2) k.kutu(45, H, 19, 'mermer', 8.8, 0, -23.4, 0, M);
   // saçak üstü taçlar ve ana kubbeyi gizleyen basık çatı
   if (!L) for (const x of [-14.6, 8.2, 31.2]) k.icinde([x, H + 1.4, x === 8.2 ? 25.4 : 19.8], 0, () => cephe(k, [[-3.4, 0], [3.4, 0], [3, 0.7], [1.6, 0.9], [1.2, 1.9], [0, 2.5], [-1.2, 1.9], [-1.6, 0.9], [-3, 0.7]], [], { mal: 'mermer', renk: A, kalin: 0.5 }));
   cati(k, -12.5, -31, 30, 17, H + 0.9, 7.4, DAM, 5); if (L < 2) { cati(k, -22, -12.5, 38.4, 18.5, H + 0.8, 2.6, DAM); if (!L) { k.kutu(7.6, 1.3, 7.6, 'mermer', 8.75, H + 7.6, -7, 0, A); donel(k, [[0.12, H + 8.9], [0.06, H + 19]], 6, 'metal', { x: 8.75, z: -7, renk: '#e8e5de' }); } }
   // yan bağlantı kütleleri
-  for (const [x0, x1] of [[-41.3, -23.2], [39.7, 53.6]]) { const p = dikPlan(x0, -17.5, x1, 16), h = kutle(k, p, { ...ort, kat: IKI, ara: 4.3, on: (i) => i === 2 }); cati(k, x0, -16.5, x1, 15, h + 0.9, 1.8, DAM); }
+  for (const [x0, x1] of [[-41.3, -23.2], [39.7, 53.6]]) { const p = dikPlan(x0, -17.5, x1, 16), h = kutle(k, p, { ...ort, kat: IKI, ara: 4.8, on: (i) => i === 2 }); cati(k, x0, -16.5, x1, 15, h + 0.9, 1.8, DAM); }
   // deniz merdiveni ve sahanlık
   if (L < 2) { supur(k, dikPlan(-4, 25, 20.5, 32), L ? [[0, -3], [0, 1.8]] : [[2, -3], [2, 0.3], [1.5, 0.3], [1.5, 0.7], [1, 0.7], [1, 1.1], [0.5, 1.1], [0.5, 1.45], [0, 1.45], [0, 1.8]], 'mermer', { renk: '#cfc6b5', kapak: true }); alinlikSutun(k); }
 }
