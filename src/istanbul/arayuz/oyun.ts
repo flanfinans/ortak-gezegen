@@ -1,0 +1,49 @@
+/** Oyunun kayıtlarını köprüden okur, kurallarla hesaplar, hamle gönderir. */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { kopru } from '../../kopru';
+import type { DartMacDTO } from '../../ortak/dart';
+import type { IslemVeri } from '../../ortak/kopruTipleri';
+import { hesapla, type Durum, type Girdi, type Taraf } from '../../ortak/istanbul/kurallar';
+
+export type Oyun = {
+  hazir: boolean; hata: string; ben: Taraf; durum: Durum; girdi: Girdi; maclar: DartMacDTO[];
+  yenile: () => Promise<void>;
+  hamle: (v: IslemVeri['istanbul-hamle']) => Promise<void>;
+};
+const BOS: Girdi = { maclar: [], seriler: [], hamleler: [] };
+export function useOyun(): Oyun {
+  const [mac, setMac] = useState<{ maclar: DartMacDTO[]; seriler: Girdi['seriler'] } | null>(null);
+  const [ist, setIst] = useState<{ hamleler: Girdi['hamleler']; ben: Taraf } | null>(null);
+  const [hata, setHata] = useState('');
+  const surum = useRef({ d: '', i: '' }), suren = useRef<Promise<void> | null>(null), tekrar = useRef(false);
+  const yenile = useCallback((): Promise<void> => {
+    // Süren bir okuma varsa bitince bir kez daha okunur (yazdıktan sonra eski cevapla kalınmasın)
+    if (suren.current) { tekrar.current = true; return suren.current; }
+    const oku = async () => {
+      do {
+        tekrar.current = false;
+        try {
+          const s = surum.current;
+          const [d, i] = await Promise.all([kopru.istek('dart-durum', s.d ? { surum: s.d } : {}), kopru.istek('istanbul-durum', s.i ? { surum: s.i } : {})]);
+          s.d = d.surum; s.i = i.surum;
+          if (!('degismedi' in d)) setMac({ maclar: d.maclar, seriler: d.seriler ?? [] });
+          if (!('degismedi' in i)) setIst({ hamleler: i.hamleler, ben: i.ben });
+          setHata('');
+        } catch (e) { setHata((e as Error).message || 'Oyun kayıtları alınamadı.'); }
+      } while (tekrar.current);
+    };
+    suren.current = oku().finally(() => { suren.current = null; });
+    return suren.current;
+  }, []);
+  useEffect(() => {
+    void yenile();
+    const birak = kopru.durumDinle(() => void yenile());
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void yenile(); }, 6000);
+    return () => { birak(); clearInterval(id); };
+  }, [yenile]);
+  const girdi = useMemo<Girdi>(() => (mac && ist ? { maclar: mac.maclar, seriler: mac.seriler, hamleler: ist.hamleler } : BOS), [mac, ist]);
+  const durum = useMemo(() => hesapla(girdi), [girdi]);
+  const hamle = useCallback(async (v: IslemVeri['istanbul-hamle']) => { await kopru.istek('istanbul-hamle', v); await yenile(); }, [yenile]);
+  return { hazir: !!mac && !!ist, hata, ben: ist?.ben ?? 'ferhat', durum, girdi, maclar: mac?.maclar ?? [], yenile, hamle };
+}
+

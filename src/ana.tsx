@@ -17,6 +17,7 @@ import type { EvBilgi } from './ortak/kopruTipleri';
 import { OrtakKoseHud, useOrtakKose, type SahneDenetim } from './arayuz/Hud';
 import { DartSkor } from './arayuz/DartSkor';
 import { SahneAyarlari } from './arayuz/SahneAyarlari';
+import { Istanbul } from './istanbul/arayuz/Istanbul';
 import './stiller.css';
 
 declare const __SURUM__: string;
@@ -31,6 +32,8 @@ type Motor = {
   denetim: SahneDenetim;
   gezegeneDon(): void;
   yakinda(id: string): void;
+  /** İstanbul açıkken gezegen çizilmez */
+  duraklat(v: boolean): void;
   /** Ayarlar değişince gezegen yeniden kurulur (kamera yerinde kalır) */
   ayarla(A: SahneAyar): void;
   olay: { secildi?: (id: string, x: number, y: number) => void; ipucu?: (m: { metin: string; x: number; y: number } | null) => void; yer?: (y: { aci: number; uzaklik: number }) => void; yapi?: (id: string) => void };
@@ -65,6 +68,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
   let yapilar: Yapi = null!;
   let ates: AtesDunyalari = null!;
   let arac: { tur: OrtakTur; renk: string } | null = null;
+  let bitti = false, duruyor = false;
   const isikAyarla = () => {
     const g = A.gece_gunduz;
     hemi.color.set(g.isikGok); hemi.groundColor.set(g.isikYer);
@@ -106,6 +110,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
     },
     gezegeneDon,
     yakinda: (id) => gezegen.yakinda(id),
+    duraklat(v) { if (duruyor === v) return; duruyor = v; renderer.domElement.style.visibility = v ? 'hidden' : ''; if (!v) { once = performance.now(); requestAnimationFrame(dongu); } },
     ayarla(yeni) { sahne.remove(gezegen.kok, ates.kok); const gece = gezegen.gece(); gezegen.birak(); ates.birak(); A = yeni; kur(); gezegen.geceAyarla(gece > 0.5, true); },
     olay: {},
     birak() { bitti = true; ro.disconnect(); kontrol.dispose(); gezegen.birak(); ates.birak(); renderer.dispose(); renderer.domElement.remove(); },
@@ -140,9 +145,9 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar): Motor {
   el.addEventListener('pointerleave', () => { gezegen.vurgula(null); yapilar.hayaletGoster(arac, null); motor.olay.ipucu?.(null); });
 
   // Çizim döngüsü (sekme gizliyken tarayıcı zaten durdurur)
-  let bitti = false, once = performance.now();
+  let once = performance.now();
   const dongu = (t: number) => {
-    if (bitti) return;
+    if (bitti || duruyor) return;
     const dt = Math.min(0.1, (t - once) / 1000); once = t;
     kontrol.update();
     gezegen.guncelle(t, dt);
@@ -169,6 +174,10 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
   const [dartAcik, setDartAcik] = useState(false);
   const [ayarAcik, setAyarAcik] = useState(false);
   const ayarAnahtar = useRef('');
+  // İstanbul: eski ev sahibi 'istanbul' yeteneğini bildirmez; o zaman yalnız "Panel güncellemesi gerekiyor" yazar
+  const istVar = kopru.yetenek('istanbul') && kopru.yetenek('varlik');
+  const [istanbul, setIstanbul] = useState(() => istVar && yerelBellek.oku('ist-ac') === '1');
+  useEffect(() => { motor.current?.duraklat(istanbul); }, [istanbul]);
 
   useEffect(() => {
     const m = motorKur(kap.current!, ev, ilkAyar);
@@ -202,8 +211,15 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
   return (
     <>
       <div className="og-sahne" ref={kap} />
-      <OrtakKoseHud k={k} gorunur={!dartAcik} onGezegeneDon={() => motor.current?.gezegeneDon()} onDunyayaDon={() => kopru.kapat()} onAyarlar={() => setAyarAcik((a) => !a)} />
-      {ayarAcik && !dartAcik && <SahneAyarlari onKapat={() => setAyarAcik(false)} />}
+      <OrtakKoseHud k={k} gorunur={!dartAcik && !istanbul} onGezegeneDon={() => motor.current?.gezegeneDon()} onDunyayaDon={() => kopru.kapat()} onAyarlar={() => setAyarAcik((a) => !a)} />
+      {!dartAcik && !istanbul && !ayarAcik && (
+        <button type="button" className="og-istanbul" disabled={!istVar} onClick={() => setIstanbul(true)}>
+          <svg viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M3 27h28M9 27V12h8v15M8 12h10l-5-8zM11.5 16h3M11.5 20h3M20 27v-6a4 4 0 0 1 8 0v6M24 17v-3" /></svg>
+          <span>İstanbul<small>{istVar ? 'Maç kazan, semt al' : 'Panel güncellemesi gerekiyor'}</small></span>
+        </button>
+      )}
+      {istanbul && <Istanbul ev={ev} onKapat={() => setIstanbul(false)} />}
+      {ayarAcik && !dartAcik && !istanbul && <SahneAyarlari onKapat={() => setAyarAcik(false)} />}
       {dartAcik && <DartSkor onKapat={() => setDartAcik(false)} onKaydedildi={() => k.tazele()} />}
     </>
   );

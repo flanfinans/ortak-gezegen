@@ -16,6 +16,8 @@ import { Simgeler } from './simgeler';
 import { Canli } from './canli';
 import { Isaretler } from './isaret';
 import { SAHIP_U } from './sahip';
+import { Secim } from './secim';
+import { Senlik } from './senlik';
 import { atlasDizisi, rastgele } from './yardim';
 export type Kalite = { ad: string; oran: number; golge: number; zemin: number; r1: number; r0: number; agac: { yakin: number; orta: number; uzak: number }; bolge: number; bolgeDoku: number; cephe: 128 | 256; insaat: number; paket: number; yogun: [number, number] };
 export const KALITE: Record<'yuksek' | 'telefon', Kalite> = {
@@ -48,13 +50,21 @@ export class Sehir {
     if (d.orman) for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const o = d.orman[j * 128 + i]; if (!o || r() > 0.8) continue; const X = (i + r()) * 15.6, Z = (j + r()) * 15.6, q = r(), tu = o === 2 ? (q < 0.7 ? 4 : 3) : q < 0.5 ? 2 : q < 0.75 ? 0 : q < 0.93 ? 1 : 4; v.push(X, p.yuk(p.x0 + X, p.z0 + Z) - 0.2, Z, tu + (r() < 0.5 ? 0.5 : 0), 0.72 + r() * 0.45, r() * 6.28); }
     this.agac.karoEkle(`${p.i}-${p.j}`, p.x0, p.z0, Float32Array.from(v)); }
   // —— Arayüzün kullandığı işlevler
-  private haritaHedef = 0; private vur: { t: number; s: number; bitti?: () => void } | null = null; private v4 = new THREE.Vector4();
+  /** Akıcılık denetimi: su yansıması ve gölge tazeleme sıklığı */
+  yansima = true; golgeSeyrek = false; private haritaHedef = 0; private vur: { t: number; s: number; bitti?: () => void } | null = null; private v4 = new THREE.Vector4();
   /** Sahiplik haritası görünümü: şehir sönükleşir, semtler sahibinin rengine boyanır */
   haritaSec(acik: boolean) { this.haritaHedef = acik ? 1 : 0; }
   /** Bir semtin (no = 0) ya da tek otelin (no ≥ 1) işaretlerini baştan açar: bayraklar yükselir, ışıklar yanar. semt: sıra no */
-  vurgula(semt: number, no = 0, sure = 3.2, bitti?: () => void) { SAHIP_U.uVurgu.value.set(semt, no, 0, 1); this.vur = { t: 0, s: sure, bitti }; }
+  vurgula(semt: number, no = 0, sure = 3.2, bitti?: () => void, son = no) { SAHIP_U.uVurgu.value.set(semt, no && no + son * 16, 0, 1); this.vur = { t: 0, s: sure, bitti }; }
   /** Vurgu başlamadan önce işaretleri kapalı tutar (kamera uçarken) */
-  vurguHazirla(semt: number, no = 0) { this.vur = null; SAHIP_U.uVurgu.value.set(semt, no, 0, 0); }
+  vurguHazirla(semt: number, no = 0, son = no) { this.vur = null; SAHIP_U.uVurgu.value.set(semt, no && no + son * 16, 0, 0); }
+  /** Semtin otelleri (no 1'den): yer, yükseklik, en, boy */
+  oteller(semt: number) { const o = this.veri.genel.d.ot, l: { no: number; x: number; z: number; y: number; h: number }[] = []; for (let i = 0; i < o.length; i += 9) if (o[i] === semt) l.push({ no: o[i + 1], x: o[i + 2], z: o[i + 3], y: o[i + 4], h: o[i + 5] }); return l.sort((a, b) => a.no - b.no); }
+  private secimC?: Secim; senlik?: Senlik;
+  /** Bir semti beyaz ışıklı çizgiyle seçer (−1: seçim yok) */
+  secimYap(semt: number) { if (!this.secimC) { this.secimC = new Secim(this.veri); this.sahne.add(this.secimC.ag); } this.secimC.sec(semt); }
+  /** Semtin üstünde kâğıt şerit ve ışık şenliği (gece havai fişek gibi parlar) */
+  senlikYap(x: number, z: number, renk: 1 | 2, en = 160) { if (!this.senlik) { this.senlik = new Senlik(); this.sahne.add(this.senlik.ag); } this.senlik.basla(x, Math.max(0, this.veri.yukseklik(x, z)), z, renk, en, this.t); }
   vurguBitir() { this.vur = null; SAHIP_U.uVurgu.value.set(-1, 0, 1, 0); }
   /** Semt merkezinin dünya yeri (sıra no: genel.b.semt dizisindeki yeri) */
   semtYer(i: number, o = new THREE.Vector3()) { const s = SEMTLER[i] as unknown as { x: number; z: number }; return o.set(s.x, Math.max(0, this.veri.yukseklik(s.x, s.z)), s.z); }
@@ -68,7 +78,7 @@ export class Sehir {
     if (!this.hazir) return; const t0 = performance.now(), k = this.kalite; this.t += dt; ISIK.uSaat.value = this.t; if (this.gecis) { const g = this.gecis; g.t = Math.min(1, g.t + dt / 2.2); zamanUygula(g.a, g.b, g.t * g.t * (3 - 2 * g.t)); if (g.t >= 1) this.gecis = null; }
     this.ortak.uHarita.value += (this.haritaHedef - this.ortak.uHarita.value) * (1 - Math.exp(-dt * 5)); if (this.vur) { const u = this.vur; u.t = Math.min(1, u.t + dt / u.s); const v = SAHIP_U.uVurgu.value; v.z = Math.min(1, u.t * 1.35); v.w = Math.sin(Math.min(1, u.t) * Math.PI) ** 0.7; if (u.t >= 1) { this.vur = null; v.set(-1, 0, 1, 0); u.bitti?.(); } }
     this.kamera.guncelle(dt); const c = this.kamera.kam, p = c.position, o = this.kamera.odak, uz = this.kamera.su.uz; ISIK.uKam.value.copy(p); pusYukseklik(p.y); const yk = p.y - Math.max(0, this.veri.yukseklik(p.x, p.z)), ileri = Math.min(uz * 0.8, k.r1 * 0.45), dx = o.x - p.x, dz = o.z - p.z, l = Math.hypot(dx, dz) || 1, fx = p.x + (dx / l) * Math.min(l, ileri), fz = p.z + (dz / l) * Math.min(l, ileri);
-    this.veri.guncelle(fx, fz, yk < k.r1 * 1.05 ? k.r1 * 0.92 : 0, k.bolge); this.zemin.guncelle(p.x, p.z, dt); this.bina.guncelle(p, k.r1, k.r0, k.insaat * bol); this.su.guncelle(p); this.simge.guncelle(p, k.ad === 'telefon' ? 0.6 : 1); this.canli.guncelle(c, o, this.t, k.ad === 'telefon' ? 0.6 : 1, yk); this.isaret.guncelle(c, this.tuval.clientHeight, yk);
+    this.veri.guncelle(fx, fz, yk < k.r1 * 1.05 ? k.r1 * 0.92 : 0, k.bolge); this.zemin.guncelle(p.x, p.z, dt); this.bina.guncelle(p, k.r1, k.r0, k.insaat * bol); this.su.guncelle(p); this.simge.guncelle(p, k.ad === 'telefon' ? 0.6 : 1); this.canli.guncelle(c, o, this.t, k.ad === 'telefon' ? 0.6 : 1, yk); this.isaret.guncelle(c, this.tuval.clientHeight, yk); this.secimC?.guncelle(c, this.tuval.clientHeight, this.t); this.senlik?.guncelle(this.t);
     // zemin dokusunun odağı: yakın katlar bakılan yere, uzak kat ikisinin arasına
     const oz = Math.min(l, 150 + yk * 0.9); this.doku.guncelle(this.r, p.x + (dx / l) * oz, p.z + (dz / l) * oz, yk);
     if (this.agac) this.agac.guncelle(c, k.agac); const go = new THREE.Vector3(p.x + (dx / l) * Math.min(l, uz * 0.9), o.y, p.z + (dz / l) * Math.min(l, uz * 0.9)); this.golge.guncelle(this.r, go, uz, this.t, (yakin) => { this.bina.golgeOncesi(yakin); if (this.agac) { if (this.agac.grup.parent !== this.golge.sahne) this.golge.sahne.add(this.agac.grup); this.agac.golgeyeHazirla(true); this.agacGolgede = true; } });

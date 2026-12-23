@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ISIK, ISIK_GLSL } from './isik';
 import { S, type Paket, type Veri } from './veri';
 import { SAHIP_BOYA, SAHIP_GLSL, SAHIP_U, sinirParcalari } from './sahip';
-const SAHIP_KOSE = `uniform sampler2D uSahipT; uniform vec4 uVurgu; uniform float uIsaret; int kimin(float s,float no){ return int(texelFetch(uSahipT,ivec2(int(no+.5),int(s+.5)),0).r*255.+.5); } bool vurgulu(float s,float no){ return abs(uVurgu.x-s)<.5&&(uVurgu.y<.5||abs(uVurgu.y-no)<.5); }`;
+const SAHIP_KOSE = `uniform sampler2D uSahipT; uniform vec4 uVurgu; uniform float uIsaret; int kimin(float s,float no){ return int(texelFetch(uSahipT,ivec2(int(no+.5),int(s+.5)),0).r*255.+.5); } bool vurgulu(float s,float no){ return abs(uVurgu.x-s)<.5&&(uVurgu.y<.5||(no>mod(uVurgu.y,16.)-.5&&no<floor(uVurgu.y/16.)+.5)); }`;
 const U = () => ({ ...ISIK, ...SAHIP_U, uPx: { value: 0.001 }, uMenzil: { value: 1 } });
 export class Isaretler {
   readonly grup = new THREE.Group(); private bayrakCati: THREE.Mesh; private bayrakOtel: THREE.Mesh; private cerceve: THREE.Mesh; private sinir: THREE.Mesh; private catilar = new Map<Paket, Float32Array>(); private kirli = false; private px = 0;

@@ -24,7 +24,7 @@ let gece: boolean | undefined;
 const yerel = new Map<string, string>();
 const sifirla = () => {
   alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined;
-  yerel.clear(); if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1');
+  yerel.clear(); if (sorgu.get('istanbul') !== '0') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
 };
 
 const durum = (): DurumDTO => ({
@@ -174,8 +174,11 @@ $('duello').onclick = () => {
 };
 $('bastan').onclick = () => { sifirla(); ac(); bildir('Deneme verisi başa alındı.'); };
 $('eski').onclick = () => { eskiPanel = !eskiPanel; ac(); bildir(eskiPanel ? 'Eski panel: İstanbul yeteneği yok; gezegen ve dart aynen çalışmalı.' : 'Yeni panel: İstanbul açık.'); };
-$('gizle').onclick = () => { $('cubuk').hidden = true; $('ac').hidden = false; };
-$('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; };
+// Oyun alanı deneme çubuğunun üstünde kalır (hiçbir şeyi örtmesin)
+const sigdir = () => document.documentElement.style.setProperty('--cubuk', $('cubuk').hidden ? '0px' : `${$('cubuk').offsetHeight}px`);
+new ResizeObserver(sigdir).observe($('cubuk'));
+$('gizle').onclick = () => { $('cubuk').hidden = true; $('ac').hidden = false; sigdir(); };
+$('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; sigdir(); };
 
 sifirla();
 ac();
