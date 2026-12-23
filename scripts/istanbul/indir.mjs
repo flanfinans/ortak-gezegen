@@ -2,6 +2,7 @@
  * İstanbul · ham veri indirme (yalnızca geliştirme sırasında, yerelde çalışır; çıktılar .yerel-veri/ altında kalır, depoya girmez).
  *   node scripts/istanbul/indir.mjs harita   → OpenStreetMap Türkiye özeti (Geofabrik, ODbL)
  *   node scripts/istanbul/indir.mjs yukseklik → AWS Terrain Tiles (terrarium, z12) İstanbul karoları
+ *   node scripts/istanbul/indir.mjs doku      → Poly Haven dokuları (CC0)
  * Kaynaklar ve lisanslar: VARLIKLAR.md
  */
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -41,5 +42,20 @@ async function yukseklik() {
   }));
   console.log('yükseklik karosu', is.length, 'hata', hata);
 }
-const is = { harita, yukseklik }[process.argv[2]];
+export const DOKULAR = ['clay_roof_tiles_02', 'roof_tiles_14', 'clay_roof_tiles', 'asphalt_02', 'aerial_asphalt_01', 'cobblestone_floor_04', 'concrete_pavement', 'herringbone_pavement', 'white_plaster_02', 'grey_plaster', 'large_sandstone_blocks', 'white_sandstone_blocks_02', 'rock_wall_08', 'leafy_grass', 'aerial_grass_rock', 'forest_floor', 'coast_sand_01', 'marble_01'];
+async function doku() {
+  mkdirSync(`${KOK}/doku`, { recursive: true });
+  await Promise.all(DOKULAR.map(async (ad) => {
+    try {
+      const f = await (await fetch(`https://api.polyhaven.com/files/${ad}`, { headers: BASLIK })).json();
+      for (const [k, son] of [['Diffuse', 'renk'], ['nor_gl', 'normal'], ['Rough', 'puruz'], ['AO', 'ao']]) {
+        const u = f[k]?.['1k']?.jpg?.url, yol = `${KOK}/doku/${ad}-${son}.jpg`;
+        if (!u || existsSync(yol)) continue;
+        writeFileSync(yol, Buffer.from(await (await fetch(u, { headers: BASLIK })).arrayBuffer()));
+      }
+      console.log('doku', ad);
+    } catch (e) { console.log('doku hatası', ad, e.message); }
+  }));
+}
+const is = { harita, yukseklik, doku }[process.argv[2]];
 if (is) await is();
