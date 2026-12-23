@@ -2,7 +2,7 @@
 import type { Kurucu, Simge } from '../motor/kurucu';
 import { Ag, cephe, cokgenPlan, dik, dikPlan, diz, donel, kasnak, kemerKusak, kenarlar, kirma, kubbe, minare, PI, sec, silme, supur, yay, type Aciklik, type N2, type N3 } from './yardimci-tarihi';
 
-const SIVA = '#cf9c86', SIVA2 = '#c48f79', TAS = '#c5b69c', KIRMIZI = '#b4532f', KURSUN = '#a3acb1', KOYU = '#5d676d', CAM = '#2b3134', KAF = '#cfc8b8', TUGLA = '#a9644a';
+const SIVA = '#cf9c86', SIVA2 = '#c48f79', TAS = '#c5b69c', KIRMIZI = '#ae5c42', KURSUN = '#a3acb1', KOYU = '#5d676d', CAM = '#2b3134', KAF = '#cfc8b8', TUGLA = '#a9644a';
 const ALT = '#cbb096';
 const SV = { mal: 'siva' as const, renk: SIVA, derin: 0.7, cam: CAM };
 
@@ -56,8 +56,8 @@ export function turbe(k: Kurucu, x: number, z: number, r: number, h: number, n: 
   if (L === 2) { donel(k, [[r, -2], [r, h]], 5, 'mermer', { x, z, renk }); kubbe(k, x, h, z, r * 0.93, r * 0.62, { renk: KURSUN }); return; }
   supur(k, p, L ? [[0, -3], [0, 0.6]] : [[0.3, -3], [0.3, 0.5], [0, 0.9]], 'mermer', { renk }); if (L) supur(k, p, [[0, 0.6], [0, h]], 'mermer', { renk });
   else kenarlar(k, p, 0, (w) => cephe(k, dik(w + 0.02, h), [{ x: 0, y: 1.6, w: Math.min(1.4, w * 0.3), h: 2.1, tip: 'duz', kafes: '#77756c', bol: [2, 3], sove: 0.2 }, { x: 0, y: 5.4, w: Math.min(1.5, w * 0.32), h: 1.9, kafes: KAF, bol: [2, 4], sove: 0.2 }], { mal: 'mermer', renk, derin: 0.4 }));
-  silme(k, p, h - 0.7, 0.55, 0.9, 'mermer', renk, 'sacak', { kapak: true }); donel(k, [[r * 0.93, h], [r * 0.93, h + 1.1], [r * 0.98, h + 1.3]], sec(k, 28, 10, 6), 'mermer', { x, z, renk });
-  kubbe(k, x, h + 1.25, z, r * 0.96, r * 0.62, { renk: KURSUN, n: 28, dilim: 14, alem: L ? 0 : 2.6 });
+  silme(k, p, h - 0.7, 0.55, 0.9, 'mermer', renk, 'sacak', { kapak: true }); if (!L) donel(k, [[r * 0.93, h], [r * 0.93, h + 1.1], [r * 0.98, h + 1.3]], 28, 'mermer', { x, z, renk });
+  kubbe(k, x, L ? h : h + 1.25, z, r * 0.96, r * 0.62 + (L ? 1.25 : 0), { renk: KURSUN, n: 28, dilim: 14, alem: L ? 0 : 2.6 });
 }
 function ayasofya(k: Kurucu) {
   const L = k.lod;
@@ -66,7 +66,7 @@ function ayasofya(k: Kurucu) {
   const gal = dikPlan(-37.4, -39, 37.4, 38.6);
   if (L === 2) supur(k, gal, [[0, -3], [0, 20.5]], 'siva', { renk: ALT, kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN });
   else {
-    kenarlar(k, gal, 0, (w, i) => cephe(k, dik(w, 20.4), i === 2 ? diz(9, w - 6, { y: 13, w: 1.8, h: 2.6, bol: [2, 4], kafes: KAF, sove: 0.25 }).filter((_, j) => j < 3 || j > 5).concat(diz(7, w - 8, { y: 4.5, w: 1.6, h: 2.6, bol: [3, 4], kafes: KAF }).filter((_, j) => j < 2 || j > 4)) : i === 0 ? [] : [...diz(13, w - 5, { y: 8.6, w: 1.6, h: 2.2, bol: [2, 3], kafes: KAF, sove: 0.2 }).filter((_, j) => ![4, 8].includes(j)), ...diz(9, w - 6, { y: 2.2, w: 1.6, h: 2.4, bol: [2, 3], kafes: '#8b8577' }).filter((_, j) => ![3, 5].includes(j))], { ...SV, mal: 'tas', renk: ALT, sove: 0.22, soveRenk: '#d8c4ad' }));
+    kenarlar(k, gal, 0, (w, i) => cephe(k, dik(w, 20.4), i === 2 ? diz(9, w - 6, { y: 13, w: 1.8, h: 2.6, bol: [2, 4], kafes: KAF, sove: 0.25 }).filter((_, j) => j < 3 || j > 5).concat(diz(7, w - 8, { y: 4.5, w: 1.6, h: 2.6, bol: [3, 4], kafes: KAF }).filter((_, j) => j < 2 || j > 4)) : i === 0 ? [] : [...diz(13, w - 5, { y: 8.6, w: 1.6, h: 2.2, bol: [2, 3], kafes: KAF, sove: 0.2 }).filter((_, j) => ![4, 8].includes(j)), ...diz(L ? 0 : 9, w - 6, { y: 2.2, w: 1.6, h: 2.4, bol: [2, 3], kafes: '#8b8577' }).filter((_, j) => ![3, 5].includes(j))], { ...SV, mal: 'tas', renk: ALT, sove: 0.22, soveRenk: '#d8c4ad' }));
     silme(k, gal, 19.7, 0.6, 0.9, 'tas', TAS, 'kat'); const g = new Ag(), a = (x: number, y: number, z: number): N3 => [x, y, z];
     for (const s of [1, -1]) { const q = (p: N3[]) => (s > 0 ? g.dort(p[0], p[1], p[2], p[3]) : g.dort(...([p[1], p[0], p[3], p[2]].map(([x, y, z]) => [-x, y, z]) as [N3, N3, N3, N3]))); q([a(37.8, 20.5, 38.6), a(37.8, 20.5, -39), a(22, 24.2, -39), a(22, 24.2, 38.6)]); }
     g.koy(k, 'kursun', KURSUN); for (const z of [-39, 38.6]) for (const s of [-1, 1]) k.icinde([0, 0, z], z > 0 ? 0 : PI, () => { const u: N2[] = [[22 * s, 20.4], [37.4 * s, 20.4], [22 * s, 24.2]]; cephe(k, u, [], { ...SV, renk: SIVA2 }); });

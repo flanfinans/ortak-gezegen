@@ -66,11 +66,11 @@ const CT = '#e0dbcf', CK = '#8e999f', CF = '#ddd8cb';
 const CAM: Klasik = { R: 17.6, h: 11.2, yk: 52.4, kh: 7.2, kn: 28, a: 18.2, dam: 29, yarim: [true, true, true, true], yr: 14, yy: 37.4, ykh: 4.2, yh: 8, yn: 13, eks: [2, 2, 2, 2], er: 5.8, ekh: 4.2, eh: 3, on: [14.5, 2], kr: 4.6, ky: 53.6, tepe: 52.6, dip: 42, kose: { x: 27.6, z: 27.4, r: 6.6, kh: 4, h: 4.6 }, renk: CT, kursun: CK, koyu: '#7b868d', kasnak: CT, kasnakMal: 'tas', kafes: CF, cam: '#2c363d', alem: 7.7, adim: 6 };
 function camlica(k: Kurucu) {
   const L = k.lod; if (L < 2) supur(k, dikPlan(-58, -134, 58, 52), [[0, -3], [0, 0.2]], 'tas', { renk: '#c2bcae', kapak: true });
-  const dis = dikPlan(-49.5, -42, 49.5, 45); harim(k, dis, 19.5, { renk: CT, kursun: CK, kafes: CF, ara: 9.2, sira: 3, atla: [0], sade: [1, 3] }); if (!L) korkuluk(k, dis, 19.9, 1.3, 'tas', CT, 11);
+  const dis = dikPlan(-49.5, -42, 49.5, 45); harim(k, dis, 19.5, { renk: CT, kursun: CK, kafes: CF, ara: 9.2, sira: 3, atla: [0], sade: [1, 3] }); if (!L) korkuluk(k, dis, 19.9, 1.3, 'tas', CT, 13);
   const ic = dikPlan(-35, -34.6, 35, 34.6); if (L === 2) supur(k, ic, [[0, 19], [0, 29]], 'tas', { renk: CT, kapak: true, kapakMal: 'kursun', kapakRenk: CK });
   else { kenarlar(k, ic, 19.4, (w) => cephe(k, dik(w, 9.6), diz(L ? 5 : 8, w - 3, { y: 1.6, w: 2.8, h: 3.6, bol: [3, 3], kafes: CF, sove: 0.25 }), { renk: CT, derin: 0.5, cam: '#2c363d' })); silme(k, ic, 28.3, 0.7, 1, 'tas', CT); supur(k, ic, [[0.3, 29.2], [0, 29.35]], 'kursun', { renk: CK, kapak: true }); }
   klasikUst(k, L ? { ...CAM, kn: 18 } : CAM);
-  for (const s of [-1, 1]) for (const z of [-24, -8, 8, 24]) if (L < 2) kubbe(k, s * 42.4, 19.8, z, 4.6, 3.2, { n: 14, renk: CK });
+  for (const s of [-1, 1]) for (const z of [-24, -8, 8, 24]) if (L < 2) kubbe(k, s * 42.4, 19.8, z, L ? 3.88 : 4.6, 3.2, { n: 14, renk: CK });
   if (L < 2) for (const s of [-1, 1]) k.icinde([s * 53.3, 0, 1], (s * PI) / 2, () => yanRevak(k, 7, 7.2, 3.9, 8, 6, CT, '#6e787e'));
   k.icinde([0, 0, 45], 0, () => { if (L < 2) { supur(k, dikPlan(-9, -0.5, 9, 3.4), [[0, -3], [0, 23], [0.5, 23.4], [0.5, 24.2]], 'tas', { renk: CT, kapak: true, kapakMal: 'kursun', kapakRenk: CK }); k.icinde([0, 0, 3.42], 0, () => cephe(k, dik(15, 21), diz(5, 14, { y: 11, w: 1.7, h: 5, bol: [2, 4], kafes: CF, sove: 0.2 }), { renk: CT, derin: 0.3 })); } });
   avlu(k, { x: 49.5, z0: -126, z1: -42, der: 12, h: 13.6, nx: 9, nz: 7, r: 3.7, renk: CT, kursun: CK, kafes: CF, sonH: 15 });

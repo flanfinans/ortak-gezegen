@@ -74,7 +74,7 @@ export type Avlu = { x: number; z0: number; z1: number; der: number; h: number; 
 /** Revaklı avlu: dış duvar pencereli, içte dört yanda kubbeli revak, ortada şadırvan */
 export function avlu(k: Kurucu, o: Avlu) {
   const L = k.lod, D = o.der, ic = o.x - D, sv = { mal: 'tas' as const, renk: o.renk, derin: 0.4 }, W = 2 * ic, B = o.z1 - o.z0 - 2 * D;
-  if (L === 2) { for (const [x0, z0, x1, z1] of [[-o.x, o.z0, o.x, o.z0 + D], [-o.x, o.z0 + D, -ic, o.z1], [ic, o.z0 + D, o.x, o.z1]]) supur(k, dikPlan(x0, z0, x1, z1), [[0, -3], [0, o.h + 0.6]], 'tas', { renk: o.renk, kapak: true, kapakMal: 'kursun', kapakRenk: o.kursun }); return; }
+  if (L === 2) { supur(k, [[-o.x, o.z0], [o.x, o.z0], [o.x, o.z1], [ic, o.z1], [ic, o.z0 + D], [-ic, o.z0 + D], [-ic, o.z1], [-o.x, o.z1]], [[0, -3], [0, o.h + 0.6]], 'tas', { renk: o.renk, kapak: true, kapakMal: 'kursun', kapakRenk: o.kursun }); return; }
   const pen = (n: number, w: number): Aciklik[] => [...diz(n, w, { y: 1.6, w: 1.35, h: 2.1, tip: 'duz', kafes: '#8b8472', bol: [2, 2] }), ...(L ? [] : diz(n, w, { y: o.h - 3.9, w: 1.2, h: 1.3, bol: [2, 2], kafes: o.kafes }))];
   k.icinde([0, 0, o.z0], PI, () => cephe(k, dik(2 * o.x, o.h + 3, -3), pen(L ? o.nx : o.nx + 5, 2 * o.x - 3).filter((a) => Math.abs(a.x) > (o.kapi ?? 5)), sv));
   for (const s of [-1, 1]) k.icinde([s * o.x, 0, (o.z0 + o.z1) / 2], (s * PI) / 2, () => cephe(k, dik(o.z1 - o.z0, o.h + 3, -3), pen(L ? o.nz : o.nz + 4, o.z1 - o.z0 - 3).filter((a) => o.kapi === 0 || Math.abs(Math.abs(a.x) - (o.z1 - o.z0) * 0.0) > 4), sv));

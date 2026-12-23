@@ -4,6 +4,7 @@
  * Hücre hazır olunca aynı yerin uzak kutuları kendiliğinden susar; küçük binalar menzil kenarında yerden yükselir (birden belirmesin).
  */
 import * as THREE from 'three';
+import { SAHIP_U } from './sahip';
 import { ISIK, ISIK_GLSL } from './isik';
 import { AYRINTI_GLSL, AyrintiYazici, CATI_EGIM, KORKULUK_MALZEME, type BinaGirdi } from './ayrinti';
 import { CEPHE_GLSL, TARZLAR, cepheRenk, tohumOran, type Renk3 } from './cephe';
@@ -15,7 +16,7 @@ import type { Golge } from './golge';
 import { IsSirasi } from './yardim';
 export const SAHIP_RENK_GLSL = `const vec3 SR[3]=vec3[3](vec3(0.),vec3(1.,.47,.035),vec3(1.,.030,.028));`;
 /** uSahipT: satır semt, sütun 0 semtin sahibi, sütun 1–15 o numaralı otelin sahibi (0 boş, 1 altın, 2 kırmızı) */
-export const BINA_U = { uCepheRenk: { value: null as THREE.Texture | null }, uCepheVeri: { value: null as THREE.Texture | null }, uSahipT: { value: null as THREE.Texture | null }, uYar: { value: 2600 }, uYar0: { value: 300 }, uHucreH: { value: null as THREE.Texture | null }, uYogun: { value: new THREE.Vector2(4200, 15000) }, uBinaAcik: { value: 1 } };
+export const BINA_U = { uCepheRenk: { value: null as THREE.Texture | null }, uCepheVeri: { value: null as THREE.Texture | null }, uSahipT: SAHIP_U.uSahipT, uYar: { value: 2600 }, uYar0: { value: 300 }, uHucreH: { value: null as THREE.Texture | null }, uYogun: { value: new THREE.Vector2(4200, 15000) }, uBinaAcik: { value: 1 } };
 const BUYU = `float buyu(vec2 p,float uzakta){ return uzakta>.5?1.:1.-smoothstep(uYar*.80,uYar*.97,distance(vec3(p.x,uKam.y*.0+20.,p.y),vec3(uKam.x,uKam.y,uKam.z))); }`;
 const DUVAR_ORTAK = /* glsl */ `in vec4 aU,aY,aR; uniform vec3 uKam; uniform float uYar; const float SC=1./${S}.; ${BUYU}
 void duvar(out vec3 d,out vec2 vp,out vec2 ol,out vec2 T){ vec2 k=modelMatrix[3].xz,a=aU.xy*SC+k,b=aU.zw*SC+k,q=b-a; float L=max(length(q),.02),H=aY.y/32.,uz=floor(aY.w/8192.); uz-=2.*floor(uz*.5); T=q/L; float g=buyu(a,uz); int tz=int(aR.w+.5)&15,tu=int(aR.w+.5)>>4; float par=(tu&4)>0?.5:0.; float y=mix(-2.2,(H+par)*g,position.y); d=vec3(a.x+q.x*position.x,aY.x/32.+y,a.y+q.y*position.x); vp=vec2(L*position.x,y); ol=vec2(L,H); }`;

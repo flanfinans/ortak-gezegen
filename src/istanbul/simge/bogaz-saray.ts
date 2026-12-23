@@ -10,7 +10,7 @@ const BM = '#cfc6b5', BA = '#e0d8c8', BD = '#a0a8ac';
 const BEY: N2[] = [[31.4, 14.3], [31.4, 3.5], [36.7, 3.5], [36.7, -17.7], [31.4, -17.7], [31.4, -26.2], [14.5, -26.2], [14.5, -28.9], [5.8, -28.9], [5.8, -26.2], [-6.4, -26.2], [-6.4, -28.9], [-14.7, -28.9], [-14.7, -26.2], [-32, -26.2], [-32, -18], [-37.3, -18], [-37.3, 3.2], [-32, 3.2], [-32, 14.3], [-18.3, 14.3], [-18.3, 17.4], [-6.4, 17.4], [-6.4, 14.3], [5.8, 14.3], [5.8, 17.4], [17.5, 17.4], [17.5, 14.3]];
 function beylerbeyi(k: Kurucu) {
   const L = k.lod, kat: Kat[] = [{ h: 7.6, w: 1.25, ph: 4.4, y: 1.2, orta: 2.1 }, { h: 7.8, w: 1.25, ph: 4.7, y: 1.1, tip: 'kemer', orta: 2.1 }];
-  const H = kutle(k, BEY, { kat, ara: 4.1, arkaAra: 4.4, plaster: 'cift', renk: BM, acik: BA, dam: BD, taban: 2.2, on: one(BEY, 10), sacak: 1, uzak: dikPlan(-34, -27, 34, 15.5) });
+  const H = kutle(k, BEY, { kat, ara: 4.1, arkaAra: 4.4, plaster: 'cift', zengin: true, renk: BM, acik: BA, dam: BD, taban: 2.2, on: one(BEY, 10), sacak: 1, uzak: dikPlan(-34, -27, 34, 15.5) });
   for (const [x0, z0, x1, z1] of [[-31, -25, -12, 13], [-11.5, -25, 11, 13], [11.5, -25, 30.5, 13]]) cati(k, x0, z0, x1, z1, H + 0.85, 1.7, BD, 2);
   if (L < 2) for (const s of [-1, 1]) cati(k, s < 0 ? -36.5 : 30, -17, s < 0 ? -30 : 36, 2.6, H + 0.8, 1, BD);
   if (!L) { // çıkmaların iri kemerli orta pencere tacı ve saçak üstü madalyonlar; ortadaki sütunlu giriş
@@ -35,7 +35,7 @@ const CM = '#d6cab5', CA = '#e8dfcf', CD = '#86b3a0';
 const CIR: N2[] = [[-62.6, 24], [-62.6, -18.6], [59.5, -18.6], [59.5, 24.4], [28.2, 24.4], [28.2, 20.5], [16.7, 20.5], [16.7, 24.2], [-20, 24.2], [-20, 20.2], [-31.6, 20.2], [-31.6, 24]];
 function ciragan(k: Kurucu) {
   const L = k.lod, kat: Kat[] = [{ h: 4, w: 1.1, ph: 1.1, y: 1.4, tip: 'duz' }, { h: 7.2, w: 1.7, ph: 4.2, y: 1 }, { h: 7.4, w: 1.7, ph: 4.5, y: 1, tip: 'kemer' }];
-  const H = kutle(k, CIR, { kat, ara: 3.7, arkaAra: 5.6, renk: CM, acik: CA, dam: '#8fb5a4', taban: 0.8, on: one(CIR, 15), sacak: 1.1, plaster: 'cift', uzak: dikPlan(-62.6, -18.6, 59.5, 23.5) });
+  const H = kutle(k, CIR, { kat, ara: 3.7, arkaAra: 5.6, renk: CM, acik: CA, dam: '#8fb5a4', taban: 0.8, on: one(CIR, 15), sacak: 1.1, plaster: 'cift', zengin: true, uzak: dikPlan(-62.6, -18.6, 59.5, 23.5) });
   for (const [x0, x1, h] of [[-61.5, -32, 3.6], [-20.5, 17, 4.4], [29, 58.5, 3.6]]) cati(k, x0, -17.5, x1, 22.5, H + 0.9, h, CD, 3); for (const [x0, x1] of [[-33, -19.5], [16, 30]]) cati(k, x0, -17, x1, 19, H + 0.8, 1.4, CD);
   if (!L) { // girintilerde somaki sütunlu localar
     for (const x of [-25.8, 22.45]) for (const y of [4.8, 12]) { for (const s of [-4.6, -1.7, 1.7, 4.6]) sutun(k, x + s, y, 23, 6.2, 0.3, 'mermer', { renk: '#b98f7e', n: 8 }); k.kutu(11.4, 0.7, 3.6, 'mermer', x, y + 6.2, 22.2, 0, CA); k.kutu(11.4, 0.9, 0.18, 'mermer', x, y + 0.02, 23.4, 0, CA); }
@@ -43,7 +43,7 @@ function ciragan(k: Kurucu) {
     for (const s of [-1, 1]) for (let i = 0; i < 10; i++) k.kutu(1.05, 4.7 - i * 0.46, 3.2, 'mermer', -1.6 + s * (4.5 + i * 1), 0, 27.4, 0, '#d2c8b7');
   }
   if (L < 2) { k.kutu(8.2, 4.8, 5.4, 'mermer', -1.6, 0, 26.6, 0, CA); k.icinde([-1.6, 0, 29.32], 0, () => cephe(k, dik(3.4, 3.4), [{ x: 0, y: 0, w: 2, h: 1.5, dolgu: 'tas', renk: '#3f3a34' }], { mal: 'mermer', renk: CA, derin: 0.3 })); }
-  if (L < 2) { supur(k, dikPlan(-76, 23, 74, 46), [[0, -3], [0, 0.14]], 'tas', { renk: '#c6bcaa', kapak: true }); if (!L) for (let i = 0; i < 12; i++) { const x = -68 + i * 12; if (Math.abs(x + 1.6) < 8) continue; k.kutu(3, 0.5, 3, 'tas', x, 0.1, 34, 0, '#b8ae9c'); k.kutu(2.5, 0.75, 2.5, 'cim', x, 0.1, 34, 0, '#6f8752'); } }
+  if (L < 2) { supur(k, dikPlan(-76, 23, 74, 46), [[0, -3], [0, 0.14]], 'tas', { renk: '#c6bcaa', kapak: true }); for (const s of [-1, 1]) for (const [a, b] of [[14, 40], [43, 70]]) { const x = -1.6 + (s * (a + b)) / 2, w = b - a; k.kutu(w, 0.42, 8, 'tas', x, 0, 37, 0, '#b8ae9c'); k.kutu(w - 0.8, 0.5, 7.2, 'cim', x, 0, 37, 0, '#7a9360'); if (!L) for (let i = 0; i < 5; i++) for (const z of [34.4, 39.6]) donel(k, [[0.9, 0.4], [1.05, 1.2], [0.6, 2], [0, 2.3]], 7, 'cim', { x: x + ((i + 0.5) / 5 - 0.5) * (w - 1.4), z, renk: '#5d7c48' }); } }
   rihtim(k, -82, 78, 51.5, 46.5, { renk: CA, kapi: [], h: 1.7, dolu: true, bosluk: [[-5, 2]] });
 }
 export const BEYLERBEYI: Simge = { id: 'beylerbeyi-sarayi', yaricap: 118, yukseklik: 21, duzluk: 60, kur: (k) => { k.icinde([0, 0, 0], Math.atan2(-0.6, -0.8), () => beylerbeyi(k)); } };

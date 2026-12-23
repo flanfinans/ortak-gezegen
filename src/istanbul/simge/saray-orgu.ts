@@ -3,7 +3,10 @@ import type { Kurucu, Malzeme } from '../motor/kurucu';
 import { Ag, cephe, dik, dikPlan, diz, donel, kemerKusak, kenarlar, kirma, sec, silme, supur, type Aciklik, type N2 } from './yardimci-tarihi';
 
 export type Kat = { h: number; /** Pencere eni, boyu, tabandan yüksekliği */ w: number; ph: number; y: number; tip?: Aciklik['tip']; /** Bir aralıkta kaç pencere */ adet?: number; /** Üçlü düzende ortadaki pencerenin eni (yanlar düz lentolu kalır) */ orta?: number };
-export type Kutle = { kat: Kat[]; ara: number; /** Süslü (denize bakan) kenarlar */ on?: (i: number) => boolean; renk: string; acik: string; cam?: string; /** Su basmanı */ taban?: number; sacak?: number; korkuluk?: boolean; dam?: string; uzak?: N2[]; mal?: Malzeme; arkaAra?: number; plaster?: 'cift' | 'tek' };
+export type Kutle = { kat: Kat[]; ara: number; /** Süslü (denize bakan) kenarlar */ on?: (i: number) => boolean; renk: string; acik: string; cam?: string; /** Su basmanı */ taban?: number; sacak?: number; korkuluk?: boolean; dam?: string; uzak?: N2[]; mal?: Malzeme; arkaAra?: number; plaster?: 'cift' | 'tek'; /** Pencere taçları, denizlikler, kilit taşları ve daha yuvarlak kemerler */ zengin?: boolean };
+/** İki rengin karışımı (uzak düzeyde pencere kuşağının ortalama tonu) */
+const karis = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const cikinti = (g: Ag, x: number, w: number, a: number, b: number, d: number) => { const X = w / 2; g.dort([x - X, a, d], [x + X, a, d], [x + X, b, d], [x - X, b, d]).dort([x + X, a, d], [x + X, a, 0], [x + X, b, 0], [x + X, b, d]).dort([x - X, a, 0], [x - X, a, d], [x - X, b, d], [x - X, b, 0]).dort([x - X, b, d], [x + X, b, d], [x + X, b, 0], [x - X, b, 0]).dort([x - X, a, 0], [x + X, a, 0], [x + X, a, d], [x - X, a, d]); };
 /** Duvara yapışık plaster ya da yarım sütun dizisi, tek ağda */
 const plasterler = (g: Ag, x: number, y0: number, y1: number, w: number, d: number) => {
   const kut = (a: number, b: number, e: number, t: number) => { const X = w / 2 + e, D = d + e; g.dort([x - X, a, D], [x + X, a, D], [x + X, b, D], [x - X, b, D]).dort([x + X, a, D], [x + X, a, 0], [x + X, b, 0], [x + X, b, D]).dort([x - X, a, 0], [x - X, a, D], [x - X, b, D], [x - X, b, 0]); if (t) g.dort([x - X, b, D], [x + X, b, D], [x + X, b, 0], [x - X, b, 0]); };
@@ -11,7 +14,9 @@ const plasterler = (g: Ag, x: number, y0: number, y1: number, w: number, d: numb
 };
 export function kutle(k: Kurucu, plan: N2[], o: Kutle) {
   const L = k.lod, mal = o.mal ?? 'mermer', tb = o.taban ?? 1.2, H = tb + o.kat.reduce((t, a) => t + a.h, 0), sc = o.sacak ?? 0.9;
-  if (L === 2) { supur(k, o.uzak ?? plan, [[0, -3], [0, H + 1]], mal, { renk: o.renk, kapak: true, kapakMal: 'kursun', kapakRenk: o.dam }); return H; }
+  if (L === 2) { const p = o.uzak ?? plan; let y = tb, a = -3; // pencere kuşakları düz renkle: geçişte cephe tonu değişmesin
+    for (const f of o.kat) { if (f.ph > 2) { supur(k, p, [[0, a], [0, y + f.y]], mal, { renk: o.renk }); a = y + f.y + f.ph; supur(k, p, [[0, y + f.y], [0, a]], mal, { renk: karis(o.renk, '#2a3138', Math.min(0.3, (f.w / o.ara) * (f.adet ?? 1) * 0.6)) }); } y += f.h; }
+    supur(k, p, [[0, a], [0, H + 1]], mal, { renk: o.renk, kapak: true, kapakMal: 'kursun', kapakRenk: o.dam }); return H; }
   kenarlar(k, plan, 0, (w, i) => {
     const on = o.on?.(i) ?? false; if (L && (!on || w < 5) && w < 14) { cephe(k, dik(w, H + 3, -3), [], { mal, renk: o.renk }); return; }
     const ara = (on ? o.ara : o.arkaAra ?? o.ara * 1.4) * (L ? 1.7 : 1), n = w < 2.2 ? 0 : Math.max(1, Math.round((w - 0.6) / ara)), ac: Aciklik[] = [], g = new Ag(); let y = tb;
@@ -19,10 +24,11 @@ export function kutle(k: Kurucu, plan: N2[], o: Kutle) {
       const m = n * (L ? 1 : f.adet ?? 1), gen = Math.min(f.w * (L ? 1.5 : 1), ((w - 0.8) / Math.max(1, m)) * 0.62);
       if (n) ac.push(...diz(m, w - 0.8, { y: y + f.y, w: gen, h: f.ph - (f.tip === 'kemer' ? gen / 2 : 0), tip: on ? f.tip ?? 'basik' : 'duz', bol: on ? [2, 3] : undefined, sove: on ? 0.2 : 0 }));
       if (on && f.orta && m === 3) ac.slice(-3).forEach((a, j) => { if (j === 1) { a.w = f.orta!; a.tip = 'kemer'; a.h = f.ph + 0.5 - f.orta! / 2; } else { a.tip = 'duz'; a.h = f.ph * 0.86; } });
+      if (on && !L && n && o.zengin && f.ph > 2) ac.slice(-m).forEach((a) => { cikinti(g, a.x, a.w + 0.7, a.y - 0.42, a.y - 0.2, 0.36); if (a.tip === 'duz') { cikinti(g, a.x, a.w + 0.75, a.y + a.h + 0.35, a.y + a.h + 0.62, 0.4); cikinti(g, a.x, a.w * 0.6, a.y + a.h + 0.62, a.y + a.h + 0.95, 0.2); } else cikinti(g, a.x, 0.42, a.y + a.h + (a.tip === 'kemer' ? a.w / 2 : a.w * 0.18) - 0.05, a.y + a.h + (a.tip === 'kemer' ? a.w / 2 : a.w * 0.18) + 0.62, 0.32); });
       if (on && !L && n) for (let j = 0; j <= n; j++) { const x = Math.max(-w / 2 + 0.5, Math.min(w / 2 - 0.5, ((j / n) - 0.5) * (w - 0.8))); if (o.plaster === 'cift' && j && j < n) { plasterler(g, x - 0.42, y, y + f.h - 0.45, 0.5, 0.3); plasterler(g, x + 0.42, y, y + f.h - 0.45, 0.5, 0.3); } else plasterler(g, x, y, y + f.h - 0.45, 0.66, 0.26); }
       y += f.h;
     }
-    cephe(k, dik(w, H + 3, -3), ac, { mal, renk: o.renk, derin: on ? 0.42 : 0.28, kemerN: 4, cikma: 0.14, soveRenk: o.acik, cam: o.cam }); g.koy(k, mal, o.acik);
+    cephe(k, dik(w, H + 3, -3), ac, { mal, renk: o.renk, derin: on ? 0.42 : 0.28, kemerN: o.zengin ? 10 : 4, cikma: 0.14, soveRenk: o.acik, cam: o.cam }); g.koy(k, mal, o.acik);
   });
   let y = tb; if (!L) supur(k, plan, [[0.35, -3], [0.35, tb - 0.25], [0, tb]], mal, { renk: o.renk });
   for (const f of o.kat.slice(0, -1)) { y += f.h; silme(k, plan, y - 0.45, 0.42, 0.55, mal, o.acik, 'kat'); }

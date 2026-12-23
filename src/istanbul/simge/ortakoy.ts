@@ -62,7 +62,7 @@ function minareOrtakoy(k: Kurucu, s: number) { // taş külahlı, tek şerefeli 
 function kasir(k: Kurucu) { // hünkâr kasrı: U plan, iki kat, yanlarda sütunlu giriş
   const L = k.lod, U: N2[] = [[-17.65, -29.9], [-7.45, -29.9], [-7.45, -20], [7.45, -20], [7.45, -29.9], [17.65, -29.9], [17.65, -23.4], [15.2, -23.4], [15.2, -10.4], [-15.2, -10.4], [-15.2, -23.4], [-17.65, -23.4]];
   const ust = { y: 5.7, w: 1.2, h: 2.1, tip: 'basik' as const, bol: [2, 4] as N2 }, alt = { y: 1.95, w: 1.25, h: 1.55, tip: 'kemer' as const, kafes: KAFES, bol: [4, 4] as N2 }, S = { mal: 'mermer' as const, renk: TAS, derin: 0.35, sove: 0.17, soveRenk: ACIK, cam: CAM };
-  if (L === 2) { supur(k, [[-17.6, -29.9], [17.6, -29.9], [17.6, -16.3], [15, -10.4], [-15, -10.4], [-17.6, -16.3]], [[0, -3], [0, 9.4]], 'mermer', { renk: TAS, kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN }); return; }
+  if (L === 2) { const u: N2[] = [[-17.6, -29.9], [-7.4, -29.9], [-7.4, -20], [7.4, -20], [7.4, -29.9], [17.6, -29.9], [15.2, -10.4], [-15.2, -10.4]]; supur(k, u, [[0, -3], [0, 5.6]], 'mermer', { renk: '#b9b1a4' }); supur(k, u, [[0, 5.6], [0, 9.4]], 'mermer', { renk: '#b3aca1', kapak: true, kapakMal: 'kursun', kapakRenk: KURSUN }); return; }
   supur(k, U, [[0.2, -3], [0.2, 0.9], [0, 1.15]], 'mermer', { renk: KOYU });
   kenarlar(k, U, 0, (w, i) => {
     if (i === 7 || i === 9) { // sütunlu girişin arkası, camiye bitişen iki pencereli bölüm

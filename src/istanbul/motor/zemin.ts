@@ -5,7 +5,8 @@ import { D, S, resim, resimDokusu, type Bolge, type Paket, type Veri } from './v
 import { SU_GLSL, SU_U } from './su';
 import { AYR_U, yapiMalzeme } from './yapi';
 import { ZEMIN_DOKU_GLSL, type ZeminDoku } from './doku';
-export const SAHIP_GLSL = `const vec3 ALTIN=vec3(1.,.50,.045),KIRMIZI=vec3(1.,.035,.03);`;
+import { SAHIP_GLSL } from './sahip';
+export { SAHIP_GLSL };
 const KOSE = `out vec3 vD,vN; void main(){ vec4 d=modelMatrix*vec4(position,1.); vD=d.xyz; vN=normal; gl_Position=projectionMatrix*viewMatrix*d; }`;
 const PARCA = /* glsl */ `
 uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uKesin,uHarita; uniform sampler2DArray uAyr;
@@ -28,8 +29,9 @@ void main(){
     t=mix(t,kr*derz,kal*(1.-yol)); float bor=smoothstep(-.34-w,-.34+w,d)*(1.-yol)*kent; t=mix(t,vec3(.60,.575,.53),bor*.85); t*=1.-.35*smoothstep(.55,.0,abs(d-.12))*yk*kent;
     vec3 asf=mix(vec3(.088,.089,.094),vec3(.128,.126,.123),n2*.6+n1*.4)*dS*(1.-.10*smoothstep(.55,.9,n3)); t=mix(t,asf,yol); t=mix(t,vec3(.80,.79,.75),clamp(A1.g,0.,1.)*yol*.92); su*=1.-yol;
     float dip=A1.a; t*=1.-dip*.42; a=mix(a,t,min(kap,1.)*mix(1.,.25,smoothstep(2600.,6200.,m))); puruz=mix(.95,.82,yol);
-    vec3 lm=C/kap; vec3 lr=mix(vec3(1.,.66,.33),sr*1.25,sv*.8); isi+=lm*lr*uGece*a*3.4*kap; isi+=lm*lr*uGece*.012;
+    vec3 lm=vec3(C.r/kap); vec3 lr=mix(vec3(1.,.66,.33),sr*1.25,sv*.8); isi+=lm*lr*uGece*a*3.4*kap; isi+=lm*lr*uGece*.012;
     float bl=(1.-smoothstep(.10,.10+w*1.4,abs(d+.17)))*kent*sv; float ns=step(.42,fract((p.x+p.y)/2.6)); isi+=sr*bl*mix(ns,.55,smoothstep(.25,.9,px))*mix(1.15,1.7,uGece)*smoothstep(1400.,300.,m);
+    { float cw=max(px*1.1,.35); vec2 cd=(1.-C.gb/kap)*8.; float gen=min(max(1.3,px*1.7),6.5),so=smoothstep(3400.,2300.,m); vec2 ln=(1.-smoothstep(gen-cw,gen+cw,cd))*step(.02,C.gb),hl=exp(-cd*.55)*step(.02,C.gb); vec3 lc=ln.x>=ln.y?ALTIN:KIRMIZI; float lk=max(ln.x,ln.y)*so*(1.-su); a=mix(a,lc*.6,lk*.85); isi+=lc*lk*mix(1.05,2.,uGece)+(ALTIN*hl.x+KIRMIZI*hl.y)*so*mix(.05,.35,uGece); }
     isikH*=1.-kap*smoothstep(4200.,1800.,m);
   }
   isi+=vec3(1.,.63,.30)*isikH*isikH*uGece*1.05*mix(vec3(1.),sr*1.3,sv*.6);
