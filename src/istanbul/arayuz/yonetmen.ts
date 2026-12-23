@@ -1,15 +1,18 @@
 /** Oyun sahneleri: semt kazanma, otel kapma, düello, simge yapı, kira. Kamerayı uçurur, işaretleri yakar, arayüze hangi aşamada olduğunu söyler. */
 import type { Sehir } from '../motor/sehir';
 import type { Bakis } from '../motor/kamera';
+import { sinirParcalari } from '../motor/sahip';
 import type { Olay } from '../../ortak/istanbul/kurallar';
 import { SIRA, YERLER, simgeBul, tarafNo } from './mantik';
 export type SahneBilgi = { olay: Olay; asama: number; ekSemt?: string } | null;
 const orta = (l: number[]) => { const s = [...l].sort((a, b) => a - b); return s[s.length >> 1]; };
+/** Semt sınırının ortası ve yarıçapı */
+function cevre(S: Sehir, i: number) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const s of sinirParcalari(S.veri)) if (s.sol === i || s.sag === i) for (let k = 0; k < s.p.length; k += 2) { a = Math.min(a, s.p[k]); b = Math.max(b, s.p[k]); c = Math.min(c, s.p[k + 1]); d = Math.max(d, s.p[k + 1]); } return b < a ? { x: YERLER[i].x, z: YERLER[i].z, r: 500 } : { x: (a + b) / 2, z: (c + d) / 2, r: Math.hypot(b - a, d - c) / 2 }; }
 /** Semti güzel gösteren bakış: otelleri çerçeveler, ışığı arkaya, denizi öne alır */
 export function semtBakisi(S: Sehir, i: number, dik = false): Bakis {
   const s = YERLER[i], o = S.oteller(i), x = o.length ? orta(o.map((q) => q.x)) : s.x, z = o.length ? orta(o.map((q) => q.z)) : s.z, u = o.map((q) => Math.hypot(q.x - x, q.z - z)).sort((a, b) => a - b), r = Math.min(620, Math.max(170, (u[Math.floor(u.length * 0.75)] ?? 250) * 1.1));
   let az = 0, en = -9; for (let k = 0; k < 16; k++) { const a = -Math.PI + (k / 16) * Math.PI * 2; let p = 0.75 * Math.cos(a + 0.55); for (const m of [1.6, 2.4, 3.4]) if (S.veri.denizMi(x + Math.sin(a) * r * m, z + Math.cos(a) * r * m)) p += 0.36; const on = S.veri.yukseklik(x + Math.sin(a) * r * 2, z + Math.cos(a) * r * 2) - S.veri.yukseklik(x, z); p -= Math.max(0, on) / 60; if (p > en) { en = p; az = a; } }
-  const dar = S.tuval.clientWidth < S.tuval.clientHeight ? 1.5 : 1; return { x, z, uz: r * (dik ? 3.6 : 2.7) * dar, az, eg: dik ? 0.72 : 0.44 };
+  const dar = S.tuval.clientWidth < S.tuval.clientHeight ? 1.5 : 1; if (dik) { const c = cevre(S, i); return { x: (x + c.x * 2) / 3, z: (z + c.z * 2) / 3, uz: Math.min(5200, Math.max(900, c.r * 2.3)) * dar, az, eg: 0.72 }; } return { x, z, uz: r * 2.7 * dar, az, eg: 0.44 };
 }
 export class Yonetmen {
   private gecme: (() => void) | null = null; private atla = false; donus = 0; suren = false;

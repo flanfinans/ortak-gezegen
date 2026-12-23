@@ -147,6 +147,9 @@ $('kaybet').onclick = () => {
   volkanSimge(); degisti(); bildir(`Volkan 5-${kaybedenSkor()} kazandı.${ek}`);
 };
 $('kap-otel').onclick = () => {
+  // Açık düello varsa ilan eden vazgeçer; yoksa bu maç düello maçı sayılır ve otel kapılamaz
+  const acik = hesapla(alan).duello;
+  if (acik) hamleEkle(alan, 'duello-geri', acik.meydanOkuyan, Date.now());
   const id = macEkle('ferhat', 1); // 5-1: 4. grup, 2 otel
   const d = hesapla(alan), hak = d.haklar.find((h) => h.tur === 'odul' && h.macId === id);
   if (!hak || hak.tur !== 'odul') { degisti(); bildir('Maç kaydedildi; bu bir düello maçıydı, ayrıca otel kapılmaz.'); return; }
