@@ -18,11 +18,11 @@ uniform sampler2D uDalga,uYansima; uniform float uYansimaVar; uniform mat4 uYans
 /** sig: 0 açık deniz … 1 kıyı; ic: iç su (göl, havuz) */
 vec3 suRengi(vec3 p,float sig,float ic,float g){
   vec3 d=uKam-p; float m=length(d); vec3 v=d/m; vec2 q=p.xz; float t=uSaat; float gx=fwidth(q.x)+fwidth(q.y);
-  vec4 a=texture(uDalga,q/61.+vec2(.011,.007)*t),b=texture(uDalga,q.yx/23.+vec2(-.013,.017)*t),c=texture(uDalga,q/8.3+vec2(.03,-.021)*t),e=texture(uDalga,q/410.+vec2(.0016,.0021)*t),f=texture(uDalga,q.yx/1900.-vec2(.0004,.0003)*t);
+  vec4 a=texture(uDalga,q/61.+vec2(.011,.007)*t),b=texture(uDalga,mat2(.79,-.61,.61,.79)*q/23.+vec2(-.013,.017)*t),c=texture(uDalga,mat2(.39,.92,-.92,.39)*q/8.3+vec2(.03,-.021)*t),e=texture(uDalga,q/410.+vec2(.0016,.0021)*t),f=texture(uDalga,q.yx/1900.-vec2(.0004,.0003)*t);
   float yk=exp(-gx*.9),o1=exp(-gx*.09); vec2 s=((a.xy-.5)*.075*mix(.35,1.,o1)+(b.xy-.5)*.075*mix(.12,1.,exp(-gx*.28))+(c.xy-.5)*.07*yk+(e.xy-.5)*.03)*mix(1.,.35,ic); float duz=(f.z*.6+e.z*.4); s*=mix(.7,1.75,smoothstep(.35,.7,duz));
   vec3 n=normalize(vec3(-s.x*2.,1.,-s.y*2.)); float nv=max(dot(n,v),.03); float F=.035+.965*pow(1.-nv,3.9); F=min(F,.88);
   vec3 r=reflect(-v,n); r.y=abs(r.y)+.015; vec3 gk=gokRengi(normalize(r));
-  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(.55,1.25)*clamp(260./m,.16,1.); vec4 y=texture(uYansima,clamp(u,.002,.998),1.); y.rgb=dogrusal(clamp(y.rgb/max(y.a,.02),0.,1.))/uPoz; float ya=min(1.,y.a)*uYansimaVar; gk=mix(gk,y.rgb*.94,ya); F=mix(F,min(.92,F*1.45+.07),ya); }
+  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(.55,1.25)*clamp(260./m,.16,1.); vec4 y=texture(uYansima,clamp(u,.002,.998),1.); y.rgb=dogrusal(clamp(y.rgb/max(y.a,.02),0.,1.))/uPoz; float ya=min(1.,y.a)*uYansimaVar*smoothstep(2.5,.8,p.y); gk=mix(gk,y.rgb*.94,ya); F=mix(F,min(.92,F*1.45+.07),ya); }
   vec3 derin=mix(vec3(.008,.050,.086),vec3(.012,.070,.100),duz),kiyi=vec3(.045,.200,.205); vec3 govde=mix(derin,kiyi,sig*.8)*(1.-ic*.25); float gl=mix(.55,1.,g); vec3 aydin=uGunesRenk*max(uGunes.y,0.)*.30*gl+gokAydinlik(vec3(0,1,0))*.75;
   vec3 x=govde*aydin*1.25; x+=govde*uGunesRenk*pow(max(dot(-v,uGunes)*.5+.5,0.),3.)*.12*gl;
   vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.); float pr=mix(1400.,120.,smoothstep(.2,14.,gx)); float par=pow(nh,pr)*(pr+8.)*.018; // güneş parıltısı
@@ -35,7 +35,7 @@ export class Su {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
     this.deniz = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...ISIK, ...SU_U, ...kiyiU }, side: THREE.DoubleSide, vertexShader: `out vec3 vD; void main(){ vec4 d=modelMatrix*vec4(position,1.); vD=d.xyz; gl_Position=projectionMatrix*viewMatrix*d; }`,
       fragmentShader: `${ISIK_GLSL}${SU_GLSL} uniform sampler2D uGenelV; uniform vec4 uDunya; in vec3 vD; out vec4 o; void main(){ vec2 u=(vD.xz-uDunya.xy)*uDunya.zw; vec2 e=abs(u-.5); float ic=step(max(e.x,e.y),.5); float k=mix(0.,texture(uGenelV,u).r,ic); float uz=(k-.502)*510.*2.; float sig=ic*smoothstep(-190.,-6.,uz); float g=golge(vD,vec3(0,1,0))*bulutGolge(vD); vec3 c=suRengi(vD,sig,0.,g);
-        float kp=texture(uDalga,vD.xz/19.+vec2(.01,.006)*uSaat).a; float kf=ic*smoothstep(-26.,-3.,uz)*smoothstep(.52,.72,kp)*.16*exp(-length(uKam-vD)/2600.); c+=kf*(uGunesRenk*.2*g+gokAydinlik(vec3(0,1,0))*.4); o=cikis(pus(c,vD)); }` }));
+        float kp=texture(uDalga,vD.xz/19.+vec2(.01,.006)*uSaat).a; float kf=ic*smoothstep(-16.,-2.,uz)*smoothstep(.50,.85,kp)*.09*exp(-length(uKam-vD)/2600.); c+=kf*(uGunesRenk*.2*g+gokAydinlik(vec3(0,1,0))*.4); o=cikis(pus(c,vD)); }` }));
     this.deniz.frustumCulled = false; this.deniz.renderOrder = 50;
     this.gok = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...ISIK, ...this.gokU }, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, vertexShader: `out vec3 vV; void main(){ vV=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position=p.xyww; }`,
       fragmentShader: `${ISIK_GLSL} in vec3 vV; out vec4 o; void main(){ vec3 v=normalize(vV); vec3 c=gokRengi(v); float s=dot(v,uGunes);
