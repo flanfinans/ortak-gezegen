@@ -25,7 +25,7 @@ const d = (h: string, g = 1) => { const c = new THREE.Color(h); return new THREE
 export const ZAMANLAR: Record<Zaman, { azimut: number; yukselti: number; gunes: THREE.Vector3; ust: THREE.Vector3; ufuk: THREE.Vector3; yer: THREE.Vector3; pus: THREE.Vector3; gunesPus: THREE.Vector3; poz: number; gece: number; bulut: number; pusEn: number; pusUzak: number }> = {
   gunduz: { azimut: 212, yukselti: 47, gunes: d('#ffeccf', 4.9), ust: d('#4f93df', 0.86), ufuk: d('#c6dff3', 0.86), yer: d('#b3a78f', 0.3), pus: d('#b4d2ec', 0.94), gunesPus: d('#fff1d6', 0.5), poz: 0.94, gece: 0, bulut: 0.3, pusEn: 0.55, pusUzak: 60000 },
   gunbatimi: { azimut: 268, yukselti: 17, gunes: d('#ffb98c', 4.3), ust: d('#8285c4', 0.8), ufuk: d('#ffc3a6', 0.95), yer: d('#a98f86', 0.4), pus: d('#e9b8ac', 0.82), gunesPus: d('#ffa268', 0.95), poz: 1.04, gece: 0.42, bulut: 0.2, pusEn: 0.55, pusUzak: 48000 },
-  gece: { azimut: 150, yukselti: 42, gunes: d('#b4bcff', 0.66), ust: d('#2c2f6e', 0.42), ufuk: d('#5a4f8c', 0.46), yer: d('#5f5872', 0.22), pus: d('#322f5e', 0.44), gunesPus: d('#7c78c0', 0.12), poz: 1.38, gece: 1, bulut: 0.1, pusEn: 0.45, pusUzak: 52000 },
+  gece: { azimut: 150, yukselti: 42, gunes: d('#b4bcff', 0.66), ust: d('#23264f', 0.34), ufuk: d('#6a5688', 0.5), yer: d('#5f5872', 0.22), pus: d('#3b3358', 0.42), gunesPus: d('#7c78c0', 0.12), poz: 1.38, gece: 1, bulut: 0.1, pusEn: 0.45, pusUzak: 52000 },
 };
 /** Azimut: kuzeyden saat yönünde derece */
 export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {

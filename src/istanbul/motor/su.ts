@@ -26,7 +26,7 @@ vec3 suRengi(vec3 p,float sig,float ic,float g){
   vec3 derin=mix(vec3(.008,.050,.086),vec3(.012,.070,.100),duz),kiyi=vec3(.045,.200,.205); vec3 govde=mix(derin,kiyi,sig*.8)*(1.-ic*.25); float gl=mix(.55,1.,g); vec3 aydin=uGunesRenk*max(uGunes.y,0.)*.30*gl+gokAydinlik(vec3(0,1,0))*.75;
   vec3 x=govde*aydin*1.25; x+=govde*uGunesRenk*pow(max(dot(-v,uGunes)*.5+.5,0.),3.)*.12*gl;
   vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.); float pr=mix(1400.,120.,smoothstep(.2,14.,gx)); float par=pow(nh,pr)*(pr+8.)*.018; // güneş parıltısı
-  vec3 y=mix(x,gk,F)+uGunesRenk*min(par,2.2)*F*3.2*g; return y; }
+  vec3 y=mix(x,gk,F)+uGunesRenk*min(par,2.2)*F*mix(2.6,.75,smoothstep(.75,.3,uGunes.y))*g; return y; }
 `;
 export class Su {
   readonly deniz: THREE.Mesh; readonly gok: THREE.Mesh; readonly gokU = { uBulutR: { value: 0 }, uYildiz: { value: 0 } };

@@ -17,7 +17,7 @@ void main(){
   else if(${M('kursun')}){ float s=abs(fract(atan(n.z,n.x)*3.82)-.5); a*=mix(1.,.86+.2*smoothstep(.0,.12,s),yk); puruz=.52; f0=.09; } else if(${M('altin')}){ puruz=.28; f0=.62; a*=.55; }
   else if(${M('cam')}){ puruz=.08; f0=.1; vec2 h=floor(u/vec2(2.2,3.1)); isi=vec3(1.,.72,.38)*step(.42,karma(h+floor(vD.y/3.1)))*uGece*.9; } else if(${M('metal')}){ puruz=.5; f0=.14; }
   else if(${M('ahsap')}){ a*=.86+.22*karma(vec2(floor((abs(n.y)>.7?u.y:u.y)/.16),3.)); } else if(${M('isik')}){ isi=a*mix(.5,3.2,uGece); } else if(${M('cim')}){ a*=mix(vec3(1.),vec3(dot(ayr(u/3.,2.),vec3(.333))),.6); } else if(${M('su')}){ puruz=.1; f0=.05; }
-  if(uIsikla>0.&&uGece>0.) isi+=a*vec3(1.,.74,.42)*uGece*uIsikla*exp(-max(vY,0.)*.018)*(.35+.65*max(0.,1.-abs(n.y)));
+  if(uIsikla>2.){ isi+=a*vec3(1.,.34,.72)*uGece*mix(.35,1.5,smoothstep(20.,70.,vY))*(.4+.6*max(0.,1.-abs(n.y))); } else if(uIsikla>0.&&uGece>0.) isi+=a*vec3(1.,.74,.42)*uGece*uIsikla*exp(-max(vY,0.)*.018)*(.35+.65*max(0.,1.-abs(n.y)));
   float g=golge(vD,n)*bulutGolge(vD); o=cikis(pus(isikla(a,n,V,puruz,f0,ao,g)+isi,vD)); }`;
 const KOSE = `in vec4 nm,renk; out vec3 vD,vN,vR; flat out int vM; out float vY; void main(){ vec4 d=modelMatrix*vec4(position,1.); vD=d.xyz; vN=mat3(modelMatrix)*nm.xyz; vR=renk.rgb; vM=int(nm.w*127.+.5); vY=d.y-modelMatrix[3].y; gl_Position=projectionMatrix*viewMatrix*d; }`;
 /** Örnekli: aYer = x, y, z, ölçek · aDon = yön, yunuslama, yalpa, boya (0xRRGGBB) */
