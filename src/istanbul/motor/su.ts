@@ -19,11 +19,11 @@ uniform sampler2D uDalga,uYansima; uniform float uYansimaVar; uniform mat4 uYans
 vec3 suRengi(vec3 p,float sig,float ic,float g){
   vec3 d=uKam-p; float m=length(d); vec3 v=d/m; vec2 q=p.xz; float t=uSaat; float gx=fwidth(q.x)+fwidth(q.y);
   vec4 a=texture(uDalga,q/61.+vec2(.011,.007)*t),b=texture(uDalga,q.yx/23.+vec2(-.013,.017)*t),c=texture(uDalga,q/8.3+vec2(.03,-.021)*t),e=texture(uDalga,q/410.+vec2(.0016,.0021)*t),f=texture(uDalga,q.yx/1900.-vec2(.0004,.0003)*t);
-  float yk=exp(-gx*.9),o1=exp(-gx*.09); vec2 s=((a.xy-.5)*.075*mix(.35,1.,o1)+(b.xy-.5)*.075*mix(.12,1.,exp(-gx*.28))+(c.xy-.5)*.07*yk+(e.xy-.5)*.03)*mix(1.,.35,ic); float duz=(f.z*.6+e.z*.4); s*=mix(.55,1.35,smoothstep(.35,.7,duz));
-  vec3 n=normalize(vec3(-s.x*2.,1.,-s.y*2.)); float nv=max(dot(n,v),.03); float F=.02+.98*pow(1.-nv,5.); F=min(F,.86);
+  float yk=exp(-gx*.9),o1=exp(-gx*.09); vec2 s=((a.xy-.5)*.075*mix(.35,1.,o1)+(b.xy-.5)*.075*mix(.12,1.,exp(-gx*.28))+(c.xy-.5)*.07*yk+(e.xy-.5)*.03)*mix(1.,.35,ic); float duz=(f.z*.6+e.z*.4); s*=mix(.7,1.75,smoothstep(.35,.7,duz));
+  vec3 n=normalize(vec3(-s.x*2.,1.,-s.y*2.)); float nv=max(dot(n,v),.03); float F=.035+.965*pow(1.-nv,3.9); F=min(F,.88);
   vec3 r=reflect(-v,n); r.y=abs(r.y)+.015; vec3 gk=gokRengi(normalize(r));
-  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(.55,1.25)*clamp(260./m,.16,1.); vec4 y=texture(uYansima,clamp(u,.002,.998),1.); y.rgb=dogrusal(clamp(y.rgb/max(y.a,.02),0.,1.))/uPoz; gk=mix(gk,y.rgb*.94,min(1.,y.a)*uYansimaVar); }
-  vec3 derin=mix(vec3(.010,.066,.104),vec3(.013,.080,.110),duz),kiyi=vec3(.045,.200,.205); vec3 govde=mix(derin,kiyi,sig*.8)*(1.-ic*.25); float gl=mix(.55,1.,g); vec3 aydin=uGunesRenk*max(uGunes.y,0.)*.30*gl+gokAydinlik(vec3(0,1,0))*.75;
+  if(uYansimaVar>.01){ vec4 k=uYansimaM*vec4(p,1.); vec2 u=k.xy/k.w+s*vec2(.55,1.25)*clamp(260./m,.16,1.); vec4 y=texture(uYansima,clamp(u,.002,.998),1.); y.rgb=dogrusal(clamp(y.rgb/max(y.a,.02),0.,1.))/uPoz; float ya=min(1.,y.a)*uYansimaVar; gk=mix(gk,y.rgb*.94,ya); F=mix(F,min(.92,F*1.45+.07),ya); }
+  vec3 derin=mix(vec3(.008,.050,.086),vec3(.012,.070,.100),duz),kiyi=vec3(.045,.200,.205); vec3 govde=mix(derin,kiyi,sig*.8)*(1.-ic*.25); float gl=mix(.55,1.,g); vec3 aydin=uGunesRenk*max(uGunes.y,0.)*.30*gl+gokAydinlik(vec3(0,1,0))*.75;
   vec3 x=govde*aydin*1.25; x+=govde*uGunesRenk*pow(max(dot(-v,uGunes)*.5+.5,0.),3.)*.12*gl;
   vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.); float pr=mix(1400.,120.,smoothstep(.2,14.,gx)); float par=pow(nh,pr)*(pr+8.)*.018; // güneş parıltısı
   vec3 y=mix(x,gk,F)+uGunesRenk*min(par,2.2)*F*3.2*g; return y; }

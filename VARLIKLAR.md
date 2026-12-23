@@ -1,0 +1,17 @@
+# Dış varlıklar ve lisansları
+
+| Varlık | Kaynak | Lisans | Nerede kullanıldı |
+|---|---|---|---|
+| Yollar, binalar, kıyı, parklar, semt ve ilçe sınırları, vapur hatları | OpenStreetMap, Geofabrik Türkiye özeti (`turkey-latest.osm.pbf`) | ODbL 1.0. "Harita verisi © OpenStreetMap katkıcıları" yazısı oyunun içinde hep görünür | `varliklar/` içindeki şehir paketleri, `semtler.json` |
+| Arazi yüksekliği | AWS Terrain Tiles (terrarium, z12) | Açık veri; kaynak veri setlerinin (SRTM ve diğerleri) kaynak gösterme şartı geçerlidir: https://github.com/tilezen/joerd/blob/master/docs/attribution.md | Arazi |
+| Sıva, taş, asfalt, kaldırım, çim, kiremit, mermer dokuları | Poly Haven (polyhaven.com) | CC0 | `ayrinti.webp`, cephe ve ağaç dokuları |
+
+Kullanılan Poly Haven dokuları: aerial_asphalt_01, aerial_grass_rock, asphalt_02, clay_roof_tiles, clay_roof_tiles_02,
+coast_sand_01, cobblestone_floor_04, concrete_pavement, forest_floor, grey_plaster, herringbone_pavement,
+large_sandstone_blocks, leafy_grass, marble_01, rock_wall_08, roof_tiles_14, white_plaster_02, white_sandstone_blocks_02.
+(İndirilenlerin tamamı; bir bölümü son dokuya girmedi.)
+
+Bu projede üretilenler: bütün simge yapılar, köprüler, camiler, taşıtlar, ağaçlar, cephe ve pencere dokuları, bayraklar, simgeler ve arayüz.
+Kütüphaneler: three.js, React (ikisi de MIT). Yazı tipi eklenmedi, cihazın kendi yazı tipleri kullanılır.
+
+ODbL notu: türetilmiş harita verisini (`varliklar/` paketleri) herkese açık yayınlamak, o verinin de ODbL ile sunulmasını gerektirir. Oyunun kodu ve modelleri bundan etkilenmez.

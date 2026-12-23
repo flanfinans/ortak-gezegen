@@ -19,6 +19,7 @@
   {"id": "kapalicarsi", "x": -3939.3, "z": 3811.2, "haric": 130},
   {"id": "yedikule-hisari", "x": -7715.6, "z": 5741.3, "haric": 90},
   {"id": "pierre-loti", "x": -6825.7, "z": -999.5, "haric": 0},
+  {"id": "suada", "x": 2062.8, "z": -1645.7, "haric": 0, "y": 0},
   {"id": "rumeli-feneri", "x": 8026.3, "z": -21055.1, "haric": 14},
   {"id": "sile-feneri", "x": 50584, "z": -14780.8, "haric": 14}
 ]

@@ -7,3 +7,4 @@ export * from '../src/istanbul/simge/hisarlar';
 export * from '../src/istanbul/simge/tasitlar';
 export * from '../src/istanbul/simge/sokak';
 export * from '../src/istanbul/simge/saraylar';
+export * from '../src/istanbul/simge/suada';
