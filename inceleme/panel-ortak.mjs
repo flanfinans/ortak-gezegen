@@ -77,7 +77,7 @@ export async function ortakAlan() {
       const f = (await db.query(`select p.proargnames a, p.proargtypes::regtype[]::text[] t, p.pronargs n, p.pronargdefaults v, p.provolatile o, p.proretset s, p.prorettype::regtype::text r from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1`, [yol.slice(4)])).rows
         .find((x) => { const adlar = (x.a ?? []).slice(0, x.n), g = Object.keys(govde ?? {}); return g.every((k) => adlar.includes(k)) && adlar.slice(0, x.n - x.v).every((k) => g.includes(k)); });
       if (!f) return [404, { code: 'PGRST202', message: 'Could not find the function' }];
-      const g = Object.entries(govde ?? {}), arg = g.map(([k], i) => `${ad(k)} => $${i + 1}::${f.t[f.a.indexOf(k)]}`), deger = g.map(([k, v]) => (v !== null && /json/.test(f.t[f.a.indexOf(k)]) ? JSON.stringify(v) : v === null ? null : String(v)));
+      const g = Object.entries(govde ?? {}), arg = g.map(([k], i) => `${ad(k)} => $${i + 1}::${f.t[f.a.indexOf(k)]}`), deger = g.map(([k, v]) => (v !== null && /json/.test(f.t[f.a.indexOf(k)]) ? JSON.stringify(v) : v === null || typeof v === 'boolean' ? v : String(v)));
       const r = await calistir(uid, (t) => t.query(f.s ? `select to_jsonb(x) j from public.${ad(yol.slice(4))}(${arg}) x` : `select to_jsonb(public.${ad(yol.slice(4))}(${arg})) j`, deger), f.o !== 'v');
       return f.r === 'void' ? [204, undefined] : [200, f.s ? r.rows.map((x) => x.j) : r.rows[0].j];
     }
