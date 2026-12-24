@@ -192,7 +192,8 @@ const yeniMi = (r: OtoRef) => r.kalan[0] === 501 && r.kalan[1] === 501 && r.once
 export class Izci {
   ref: OtoRef | null = null; calisiyor = false; private anahtar = ''; private ayni = 0; private ilk = 0; private okundu = 0; private bekle = 0; private son: Gozlem | null = null; private sonOk = ''; private uymaz = { a: '', t: 0 }; /** hesabın tutmadığı ilk an; tutunca sıfırlanır */ private suphe = 0; private yarim = 0; private soruAcik = ''; /** kopma ya da ara: arada tur kaçmış olabilir */ private bosluk = true;
   /** oyun sayısı bu düzende bir kez okunduysa hep okunmalı; kaybolduysa başka bir ekran açılmıştır */ private oyunlu = false; /** ok simgeleri bu ekranda görülüyor; görülmüyorsa atılan ok sayısına güvenilmez */ private simge = false;
-  constructor(private yay: (o: OtoOlayIcerik) => void, basla: number) { this.okundu = basla; }
+  private yay: (o: OtoOlayIcerik) => void;
+  constructor(yay: (o: OtoOlayIcerik) => void, basla: number) { this.yay = yay; this.okundu = basla; }
   /** Oyunun bildiği skor (her değişiklikte). ara: elle giriş vardı, baştan karşılaştır */
   refKoy(r: OtoRef, ara = false) { if (!this.ref || ara || r.imza !== this.ref.imza) { this.bekle = 0; this.son = null; this.uymaz.a = ''; this.sonOk = ''; this.suphe = 0; } this.ref = r; if (ara) this.bosluk = true; }
   /** Pencere kapandı ya da görüntü durdu */

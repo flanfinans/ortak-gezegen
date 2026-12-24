@@ -68,7 +68,7 @@ function Sayfa({ kod }: { kod: string }) {
   useEffect(() => {
     let bitti = false, z = 0, surum = 0, hata = 0, suren = false;
     const tur = async () => { clearTimeout(z); if (bitti || suren) return; suren = true; let ara = 1600;
-      try { const c = await iste<Bakis | { surum: number; degismedi: true }>('bak', { k: kod, b: kimlik, s: surum }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (sonBitti.current) ara = 15_000; }
+      try { const c = await iste<(Bakis | { surum: number; degismedi: true }) & { ara?: number }>('bak', { k: kod, b: kimlik, s: surum }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (sonBitti.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
       catch (e) { if (e instanceof Hata && e.kod === 404) { bitti = true; setKapandi(true); return; } hata++; if (hata > 1) setKopuk(true); ara = Math.min(15_000, 2000 * hata); } finally { suren = false; }
       if (!bitti && document.visibilityState === 'visible') z = window.setTimeout(() => void tur(), ara); };
     const gorun = () => { if (document.visibilityState === 'visible') void tur(); }; hemen.current = () => { surum = 0; void tur(); }; void tur(); document.addEventListener('visibilitychange', gorun); return () => { bitti = true; clearTimeout(z); document.removeEventListener('visibilitychange', gorun); };

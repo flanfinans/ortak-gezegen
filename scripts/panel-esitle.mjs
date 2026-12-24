@@ -2,8 +2,9 @@
  * Bir panel deposundaki kopyaları bu depodan yeniler (panelde TypeScript derleyicisi yok):
  *   node scripts/panel-esitle.mjs <panel klasörü>            → yazar
  *   node scripts/panel-esitle.mjs <panel klasörü> --denetle  → yalnız karşılaştırır (farklıysa hata)
- * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, kopruTipleri.js} (ve static/ eşleri),
- * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json}. Başka hiçbir dosyaya dokunmaz.
+ * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, ekran-oku.js, kopruTipleri.js} (ve static/ eşleri),
+ * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json}, izle/{izle.js, izle.css} (dist/ klasöründen: önce npm run derle).
+ * İzleyici sayfası panelin adresinde çalıştığı için kodu dışarıdan indirilmez, panele bu kopyayla girer. Başka hiçbir dosyaya dokunmaz.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -28,14 +29,17 @@ async function yaz(yol, icerik) {
 }
 const js = async (kaynak) => stripTypeScriptTypes(await readFile(kaynak, 'utf8'), { mode: 'strip' })
   .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n')
-  .replace(/from '\.\/(kopruTipleri|cerceve)'/g, "from './$1.js'");
+  .replace(/from '\.\/(kopruTipleri|cerceve|ekran-oku)'/g, "from './$1.js'");
 
 const kopyalar = [
   ['kopru-ev.js', `// ortak-gezegen deposundan (ev-sahibi/kopru-ev.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('ev-sahibi/kopru-ev.ts')}`],
+  ['ekran-oku.js', `// ortak-gezegen deposundan (ev-sahibi/ekran-oku.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('ev-sahibi/ekran-oku.ts')}`],
   ['kopruTipleri.js', `// ortak-gezegen deposundan (src/ortak/kopruTipleri.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('src/ortak/kopruTipleri.ts')}`],
 ];
 for (const [ad, icerik] of kopyalar) for (const kok of ['ek', 'static']) await yaz(`${panel}/${kok}/ortak-gezegen/${ad}`, icerik);
-if (!denetle) await mkdir(`${panel}/istanbul_veri`, { recursive: true });
+if (!existsSync('dist/izle.js') || !existsSync('dist/izle.css')) { console.error('dist/izle.js yok: önce npm run derle'); process.exit(2); }
+if (!denetle) for (const k of ['istanbul_veri', 'ek/izle', 'static/izle']) await mkdir(`${panel}/${k}`, { recursive: true });
+for (const ad of ['izle.js', 'izle.css']) for (const kok of ['ek', 'static']) await yaz(`${panel}/${kok}/izle/${ad}`, await readFile(`dist/${ad}`, 'utf8'));
 await yaz(`${panel}/istanbul_kurallar.py`, await readFile('ev-sahibi/istanbul_kurallar.py', 'utf8'));
 for (const ad of ['oranlar.json', 'semtler.json']) await yaz(`${panel}/istanbul_veri/${ad}`, await readFile(`src/ortak/istanbul/${ad}`, 'utf8'));
 if (denetle && farkli) process.exit(1);

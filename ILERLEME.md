@@ -171,6 +171,7 @@ Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Gö
 - [x] Teslim dosyaları (`teslim/`, depoya girmez)
 - [ ] Gerçek iPhone denemesi
 - [ ] Yayın (Ferhat'ın onayı bekleniyor)
+- [ ] Dördüncü görevden kalan (24.12.2026, Ferhat işi kısa kesti): yayın kartı, tarayıcıyla uçtan uca ve üç ara durum sınaması, boyut ve ilk açılış ölçümü, ek görüntüler, `ORTAK_ALAN.md`/`schema.sql`/`KOPRU.md`/`KARARLAR.md` güncellemesi yapılmadı.
 
 ## Komutlar
 - Tip denetimi `npm run denetle` · test `npm test` · derleme `npm run derle`
