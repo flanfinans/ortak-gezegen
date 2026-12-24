@@ -5,7 +5,7 @@
  *  - sunucu reddederse ekrandaki tahmin silinir, gerçek skor görünür
  * Ekrana ve React'e bağlı değildir; sınamalar iki istemciyi kopan bir ağda birbirine karşı oynatır.
  */
-import { CANLI_METNI, acikMi, burada, canliDuzelt, canliHesap, okuyor, type CanliCevap, type CanliIs, type CanliKip, type CanliMacDTO, type CanliOlay } from '../../ortak/istanbul/canli';
+import { CANLI_METNI, acikMi, type KapananDavet, burada, canliDuzelt, canliHesap, okuyor, type CanliCevap, type CanliIs, type CanliKip, type CanliMacDTO, type CanliOlay } from '../../ortak/istanbul/canli';
 import { BASLANGIC_PUANI, macAc, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 import type { Taraf } from '../../ortak/istanbul/kurallar';
 
@@ -25,7 +25,7 @@ export function tahminEt(ba: No, e: readonly CanliOlay[], o: CanliIs): CanliOlay
 export const ortakOlaylar = (m: CanliMacDTO, e: readonly CanliOlay[], ad: [string, string]): MacOlayi[] | null => macAc({ s: 1, b: m.b, z: m.z, ad, ba: m.ba, p: BASLANGIC_PUANI, k: '', e, g: [], u: m.u });
 
 export class OrtakIstemci {
-  mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false;
+  mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false; /** ortak alanın sürümü (1: istanbul-2.sql çalışmamış) */ s = 1; ben: Taraf | null = null; kapanan: KapananDavet[] = []; panel: Record<Taraf, number> | null = null;
   /** bu cihaz maç ekranında ve puan girebilir; yalnız izleyen ekran için false */ gor = false; /** maç ekranı açık (sık yokla) */ ekranda = false; arkada = false;
   /** yeni iş geldi: beklemeden gönder */ uyandir: () => void = () => {};
   private kuyruk: Sira[] = []; private no = 0; private kay = 0; private hata = 0; private zincir: Promise<unknown> = Promise.resolve(); private imza = '';
@@ -37,10 +37,10 @@ export class OrtakIstemci {
   get bekleyen() { return this.kuyruk.length; }
   acik() { return !!this.mac && acikMi(this.mac); }
   private bildir() {
-    const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kuyruk.map((s) => s.k).join(), this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
+    const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kapanan.map((x) => x.id).join(), this.panel && [this.panel.ferhat > 0, this.panel.volkan > 0].join(), this.kuyruk.map((s) => s.k).join(), this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
   }
   private al(c: CanliCevap, t0: number) {
-    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0;
+    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0; if (c.panel) this.panel = c.panel; if (c.s) { this.s = c.s; this.ben = c.ben ?? this.ben; this.kapanan = c.kapanan ?? []; }
     if (c.degismedi) { if (this.mac && c.gorulme) this.mac = { ...this.mac, gorulme: c.gorulme }; return; }
     if (this.kuyruk.length && c.mac?.id !== this.kuyruk[0].mac) this.bosalt(); this.mac = c.mac;
   }
@@ -57,7 +57,7 @@ export class OrtakIstemci {
         if (s) {
           const c = await this.sureli(this.a.istek('canli-yaz', { mac: s.mac, n: s.n, k: s.k, o: s.o })); if (this.kuyruk[0] === s) this.kuyruk.shift(); this.al(c, t0); s.coz(c);
           if (!c.ok) { this.bosalt(); if (s.o.t !== 'oner' && s.o.t !== 'kaydedildi') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
-        } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.mac ? { surum: this.mac.surum } : {}), gor: this.gor })), t0); this.bildir(); }
+        } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.acik() ? { surum: this.mac!.surum } : {}) /* kapanmış maçın sürümü sorulmaz: yeni davetinkiyle çakışabilir */, gor: this.gor })), t0); this.bildir(); }
         return this.ekranda ? ARA.mac : this.arkada ? ARA.arka : this.acik() ? ARA.var : ARA.yok;
       } catch { this.hata++; if (this.hata > 1 || s) this.bagli = false; this.bildir(); return Math.min(4000, 500 * 1.6 ** this.hata); }
     });

@@ -26,6 +26,8 @@ export class Ses {
   private salon(t: number, guc: number, sn: number) { for (const [f, q, g] of [[420, 1.2, 1], [900, 1.6, 0.7], [1700, 1.1, 0.32]]) { this.hisir(t + Math.random() * 0.08, guc * g, sn * 0.22, sn * 0.78, 'bandpass', f, q, f * 1.25); this.hisir(t + sn * 0.2, guc * g * 0.6, sn * 0.2, sn * 0.6, 'bandpass', f * 1.15, q * 2, f * 0.9); } }
   private akor(l: number[], t: number, guc: number, gir: number, cik: number) { for (const f of l) { this.ton(f, t, guc, gir, cik, 'sawtooth', 0, 2600); this.ton(f * 1.004, t, guc * 0.7, gir, cik, 'sawtooth', 0, 2200); } }
   private patla(t: number, guc: number) { this.ton(92, t, guc, 0.004, 0.75, 'sine', 34); this.hisir(t, guc * 0.5, 0.004, 0.5, 'lowpass', 900, 0.5, 160); for (let i = 0; i < 9; i++) this.hisir(t + 0.25 + Math.random() * 0.8, guc * 0.1, 0.002, 0.05, 'highpass', 3800); }
+  /** Davet geldi: iki kısa çan */
+  davet() { const c = this.hazir; if (!c) return; const t = c.currentTime + 0.03; for (const [f, x] of [[659.25, 0], [987.77, 0.16]]) { this.ton(f, t + x, 0.13, 0.006, 0.7, 'triangle'); this.ton(f * 2, t + x, 0.03, 0.006, 0.4); } }
   /** Her tur: tahtaya saplanan ok */
   tur() { const c = this.hazir; if (!c) return; const t = c.currentTime; this.ton(150, t, 0.16, 0.002, 0.07, 'sine', 62); this.hisir(t, 0.09, 0.001, 0.04, 'lowpass', 1400); }
   yuz() { const c = this.hazir; if (!c) return; const t = c.currentTime + 0.03; for (const [f, g] of [[587.33, 0.12], [880, 0.09], [1174.66, 0.045]]) this.ton(f, t, g, 0.008, 1, 'triangle'); this.salon(t, 0.035, 1.3); }

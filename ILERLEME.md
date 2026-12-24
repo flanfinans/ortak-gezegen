@@ -180,3 +180,7 @@ Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Gö
 - Akıcılık `node inceleme/hareket.mjs akis 1512 945 2` · titreme `node inceleme/hareket.mjs titreme 1512 945 2` · oyun kaydı `node inceleme/kayit.mjs <cikti.mp4>`
 - Hata ayıklama: `node inceleme/dene.mjs '<js>'`
 - `semtler.json`, `oranlar.json` ya da `kurallar.ts` değişince `node scripts/panel-esitle.mjs <panel>`; **şu an gerekiyor**, yayın onayıyla yapılacak.
+
+## Beşinci görev (GOREV-5, 25.12.2026 başladı; yayın ve push yok)
+Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 2 → 7i → 7j → 3 → 4.
+- [x] **7 Davetler.** Kaybolmanın sınamayla üretilen iki nedeni: (1) atış yokken "Maçı bırak" daveti sormadan ve iz bırakmadan kapatıyordu; (2) kapanan maçın sürüm numarası yeni davetinkiyle çakışınca öbür panele "değişmedi" gidiyor, yeni davet hiç görünmüyordu. Ayrıca kart yalnız İstanbul açıkken yoklanıyordu. Artık yoklama `ana.tsx`te, liste her iki ekranda; sürüm maçtan maça artar; kapanış nedeni bir gün durur. Sınama: `testler/istanbul-davet.test.ts`, `node inceleme/davet-cek.mjs [klasör] [telefon]`. SQL: `yayin/istanbul-2.sql`.

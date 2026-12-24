@@ -217,3 +217,25 @@ html, body { margin: 0; height: 100%; background: #03050f; overflow: hidden; fon
 .og-bulut-yazi > i > i { display: block; height: 100%; background: currentColor; transform-origin: 0 0; transition: transform 0.3s; }
 .og-bulut-yazi span { font-size: 15px; opacity: 0.82; }
 @keyframes og-bulut-yazi { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---- Davetler: Ortak Köşe'de ve İstanbul'da aynı kart ---- */
+.dv, .dv-kart { box-sizing: border-box; background: #fbf8f0; color: #14303f; border-radius: 14px; box-shadow: 0 2px 4px rgba(8, 16, 30, 0.3), 0 14px 40px rgba(8, 16, 30, 0.34); font: 400 15px/1.4 var(--font-anthropic-sans); text-align: left; }
+.dv { width: min(380px, calc(100vw - 20px)); max-height: min(560px, calc(100vh - 140px)); overflow: auto; padding: 14px 16px 16px; outline: none; }
+.dv header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.dv h2 { margin: 0; font: 500 22px/1.2 ui-serif, "New York", Palatino, Georgia, serif; }
+.dv ul { list-style: none; margin: 0; padding: 0; }
+.dv li { display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; padding: 12px 0; border-top: 1px solid #ddd5c0; }
+.dv li > p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.dv li.is-kapali { color: #66747a; } .dv li.is-kapali .ist-isaret { opacity: 0.45; }
+.dv b, .dv-kart b { display: block; font-weight: 650; } .dv small, .dv-kart small { display: block; font-size: 13.5px; color: #52646d; } .dv .dv-durum { color: #14303f; } .dv .is-kapali .dv-durum { color: #66747a; }
+.dv .dv-bos, .dv .dv-uyari { margin: 8px 0 2px; color: #52646d; } .dv .dv-uyari { color: #9c2f22; }
+.dv button, .dv-kart button { appearance: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #b9ae95; background: none; color: inherit; font: 600 14px/1 var(--font-anthropic-sans); cursor: pointer; white-space: nowrap; }
+.dv button:hover, .dv-kart button:hover { background: #efe8d8; } .dv button.is-ana, .dv-kart button.is-ana { background: #14303f; border-color: #14303f; color: #fff; } .dv button.is-tehlike { background: #9c2f22; border-color: #9c2f22; color: #fff; }
+.dv button:focus-visible, .dv-kart button:focus-visible { outline: 3px solid #d08a1e; outline-offset: 2px; }
+.dv-kart { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; max-width: calc(100vw - 20px); } .dv-kart > span { flex: 1 1 auto; margin-right: 8px; }
+.og-davet { position: absolute; z-index: 5; right: 10px; top: calc(96px + env(safe-area-inset-top)); } .og-davet-ac { min-height: 36px; background: rgba(14, 16, 32, 0.84); }
+.og-davet-ac em, .ist-araclar button em.is-sayi { font: 700 12px/18px var(--font-anthropic-sans); min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #d9412b; color: #fff; text-align: center; } .og-davet-ac em { display: inline-block; margin-left: 7px; }
+.og-davet > .dv { position: absolute; right: 0; top: 44px; } .og-davet-kart { position: absolute; z-index: 5; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); }
+@media (pointer: coarse) { .og-davet { top: calc(104px + env(safe-area-inset-top)); } .og-davet-ac { min-height: 44px; } .dv button, .dv-kart button { min-height: 44px; } }
+@media (max-width: 620px) { .dv-kart { width: calc(100vw - 20px); flex-wrap: wrap; } .dv-kart > span { flex: 1 1 calc(100% - 60px); } .dv-kart > button { flex: 1 1 28%; padding: 0 8px; } }
+.dv, .dv-kart { --altin: #e0a11b; --kirmizi: #c3212b; }

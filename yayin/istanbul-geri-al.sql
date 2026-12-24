@@ -1,7 +1,7 @@
 -- İstanbul oyununu ortak alanda kapatır. HİÇBİR KAYIT SİLİNMEZ: tablolar yeniden adlandırılır ve erişime kapatılır.
 -- Sonrasında paneller tabloyu okuyamaz; modül "Panel güncellemesi gerekiyor" der, gezegen ve dart aynen çalışır
 -- (panel en geç 1 dakikada fark eder). Açık izleyici davetleri de hemen kapanır. Dart tablolarına dokunmaz.
--- Yeniden açmak: kapatılan tabloların adından "_kapali_..." ekini kaldır ve yayin/istanbul.sql'i çalıştır (izinleri kurar).
+-- Yeniden açmak: kapatılan tabloların adından "_kapali_..." ekini kaldır ve yayin/istanbul.sql'i, ardından yayin/istanbul-2.sql'i çalıştır (izinleri kurar).
 --
 -- Yalnız izleyici sayfasını kapatmak (oyun sürsün) için bu dosya yerine şu iki satır yeter:
 --   update public.ortak_istanbul_davetler set iptal = true where not iptal;
@@ -19,8 +19,7 @@ begin
             where s.nspname = 'public' and p.proname like 'ortak\_istanbul\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.ad);
   end loop;
-  foreach t in array array['ortak_istanbul_hamleler', 'ortak_istanbul_davetler', 'ortak_istanbul_izleyiciler', 'ortak_istanbul_olaylar', 'ortak_istanbul_hava', 'ortak_istanbul_canli'] loop
-    if to_regclass('public.' || t) is null then continue; end if;
+  for t in select c.tablename from pg_tables c where c.schemaname = 'public' and c.tablename like 'ortak\_istanbul\_%' and c.tablename not like '%\_kapali\_%' order by 1 loop
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     execute format('alter table public.%I rename to %I', t, t || ek);
     n := n + 1; raise notice 'Tablo % adıyla saklandı.', t || ek;
