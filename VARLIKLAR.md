@@ -3,6 +3,7 @@
 | Varlık | Kaynak | Lisans | Nerede kullanıldı |
 |---|---|---|---|
 | Yollar, binalar, kıyı, parklar, semt ve ilçe sınırları, vapur hatları | OpenStreetMap, Geofabrik Türkiye özeti (`turkey-latest.osm.pbf`) | ODbL 1.0. "Harita verisi © OpenStreetMap katkıcıları" yazısı oyunun içinde hep görünür | `varliklar/` içindeki şehir paketleri, `semtler.json` |
+| Ortak sahnedeki İstanbul maketi (`dunya.bin`, `dunya-renk.webp`) | Yukarıdaki harita ve yükseklik verisinin küçültülmüş hali, simgeler bu projenin modelleri | ODbL 1.0; sahnede "Harita © OpenStreetMap katkıcıları" yazar | Ortak gezegenin arkasındaki İstanbul dünyası |
 | Sokak çizgileri ve adları (`y-*.bin`) | OpenStreetMap, aynı özet | ODbL 1.0, aynı kaynak yazısı | Çift tıklayınca çıkan sokak kartı |
 | Saatlik hava (varlık değil, günlük veri) | Open-Meteo (api.open-meteo.com), anahtarsız | CC BY 4.0; ücretsiz uç yalnız ticari olmayan kullanım için, günlük istek sınırı var. Oyunda "Hava: Open-Meteo" yazar. **Bu şart bu turda sitesinden yeniden okunmadı, canlıya almadan önce bak: https://open-meteo.com/en/terms** | Haritadaki hava, hava kaynaklı olaylar |
 | Arazi yüksekliği | AWS Terrain Tiles (terrarium, z12) | Açık veri; kaynak veri setlerinin (SRTM ve diğerleri) kaynak gösterme şartı geçerlidir: https://github.com/tilezen/joerd/blob/master/docs/attribution.md | Arazi |

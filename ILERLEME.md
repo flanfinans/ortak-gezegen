@@ -7,9 +7,41 @@ Görev metni: `istanbul-oyunu-ornek/GOREV-3.md`. Yerel dal `istanbul-oyunu`, hi�
 
 - [x] 5c görüntü kırılması
 - [x] 5b küçük düzeltmeler, 5d deneme çubuğu
-- [ ] 5g ortak canlı maç, 5e ve 5f ekrandan okuma
-- [ ] 1–5 ortak sahnede İstanbul dünyası
+- [x] 5g ortak canlı maç, 5e ve 5f ekrandan okuma
+- [x] 1–5 ortak sahnede İstanbul dünyası
 - [ ] 6 teslim
+
+### 1–5 · Ortak sahnede İstanbul dünyası
+- Ortak gezegenin arkasında, ondan büyük, üstü düz bir maket. Kıyı, tepeler, bina yoğunluğu, semt sınırları, simgeler ve vapur hatları oyunun gerçek harita verisinden küçültüldü (`node scripts/istanbul/dunya.mjs` → `varliklar/dunya.bin` 450 KB, `dunya-renk.webp` 79 KB).
+- Ferhat'ın semtleri altın ve yuvarlak bayraklı, Volkan'ınkiler kırmızı ve baklava bayraklı. Semt el değiştirince makette de değişir. Üstünde "İstanbul", altında "Ferhat 21 · Volkan 19", varsa ayın başkanı.
+- Dokununca uçuş (2,6 sn), bulut, gerçek şehir. Dönüşte aynı yol tersinden; kamera bırakılan yere döner. Büyük düğme sağ üstte küçük kısayol oldu, aynı uçuşu başlatır. "Hareketi azalt" açıksa uçuş yerine kısa geçiş.
+- Sahne İstanbul varken geniş açılır (arkada İstanbul, önde gezegen, yanlarda ateş dünyaları). "Gezegene dön" eskisi gibi yakına gelir.
+- 'istanbul' yeteneği olmayan panelde dünya hiç çizilmez, eski düğme durur.
+- Dört görüntü turu yapıldı: gündüz, gece, 5120×1440, telefon dik. Baştan sona sınama: `node inceleme/dunya-cek.mjs dene` (dokunma, sürükleme, klavye, dönüş, sahiplik değişimi, yapı kurma, ayardan kapatıp açma, eski panel, hareketi azalt, telefon): hepsi tamam.
+
+Hız (bu Mac, Chrome; aynı bakış, `node inceleme/dunya-cek.mjs hiz`):
+
+| Ekran | Kare aralığı, önce → sonra | Bir karenin çizimi, orta değer | Çizim çağrısı | Üçgen |
+|---|---|---|---|---|
+| 5120×1440, oran 1 | 16,7 → 16,7 ms (en uzun 16,8) | 1,9 → 2,6 ms | 278 → 298 | 294 bin → 534 bin |
+| 1512×945, oran 2 | 16,7 → 16,7 ms (en uzun 16,8) | 1,8 → 2,4 ms | 278 → 298 | 294 bin → 534 bin |
+| 390×844, oran 3 (Mac'te telefon boyu) | 16,7 → 16,7 ms (en uzun 16,8) | 1,5 → 1,7 ms | 264 → 284 | 271 bin → 343 bin |
+
+- İlk açılış: sahne 352–391 ms'de hazır (İstanbul yokken), 355–356 ms (varken). Dünya yarım saniye sonra yüklenir; o sırada en çok bir-iki kare 33 ms sürüyor.
+- Giriş ve çıkış uçuşu 59,6–59,8 kare/sn. Dokunuştan 3 saniye sonra şehir hazır, 4,4 saniyede bulutlar tamamen kalkıyor (yerel sunucuda; internetten ilk giriş daha uzun sürer, o sırada bulutların üstünde ilerleme çizgisi durur).
+- Gerçek telefonda ölçülmedi.
+- Yolda bulunan üç kusur düzeldi: sahne ayarlarında hiç kayıt yokken yapılan ilk değişiklik sayfa yenilenene kadar görünmüyordu; simülatör maçında düello teklifi ara sıra hiç açılmıyordu (araya atış giriyordu); deneme çubuğu dizüstü genişliğinde iki satıra taşıp oyunun altını örtüyordu.
+- Son kontrol (24.12.2026): 191 birim testi, Python kural vektörleri, SQL, iki panelli maç (masaüstü ve telefon), ekrandan okuma, deneme çubuğu (üç boy), izleyici, hava ve olay, ev ağı: hepsi tamam. İki panelli maç testi 6 koşudan birinde ekran görüntüsü alırken zaman aşımına uğradı; o sırada Mac'te başka bir iş video işliyordu, sonraki 4 koşu temiz.
+
+### 5e ve 5f · Skoru ekrandan okuma
+- Hazırlık ekranında "Ekrandan oku" seçeneği var. Ferhat skor penceresini kendisi seçer, okuyucu puan kutularını kendi bulur, Ferhat gördüğünü onaylayıp başlatır. "Autodarts: izin bekleniyor" satırı durur, seçilemez.
+- Okuyucu puanı ve sırayı bu bilgisayarda okur. Görüntü cihazdan çıkmaz, diske yazılmaz, yalnız puan ve oklar saklanır.
+- Emin olmadığı turu yazmaz, sorar. Pencere kapanırsa maç durmaz, tuşla girişe döner; yeniden bağlanınca kaldığı yerden sürer.
+- Sahte skor ekranıyla 48 tam maç, 4985 tur (kopma, düzeltme, geri alma karışık): **yanlış yazılan tur 0**, 148 kez sordu. Komut: `node inceleme/ekran-mac.mjs 48`.
+- Örnek gerçek ekran görüntüleri: 4 maç ekranının 8'er değişik hali 32/32 doğru. İstatistik sayfasını skor sanmadı.
+- Gerçek pencere paylaşımıyla uçtan uca bir tam maç: iki panel aynı skoru gösterdi, en uzun fark 1,7 saniye, 0 soru, sonuç aynı, tek kayıt. Komut: `node inceleme/okuma-cek.mjs`.
+- **Denenmeyen:** gerçek Autodarts penceresiyle canlı maç. Autodarts'a bağlanma izni yoktu; ilk gerçek deneme Ferhat'ta. Ekran düzeni örneklerden çok farklıysa "Kendin bul" ya da elle kutu çizme gerekir.
+- Kendin denemek için: Deneme → Canlı maç → "Sahte skor ekranı".
 
 ### 5g · Ortak canlı maç: iki panel, bir maç
 - Bir panel maçı başlatır, öbüründe "Maça katıl" çıkar. Sıra kimdeyse yalnız onun tuşları açık; öbüründe "Sıra Volkan’da" yazar. Üçüncü ekran "Yalnız izle" ile girer.

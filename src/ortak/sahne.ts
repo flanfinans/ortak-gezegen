@@ -38,10 +38,16 @@ export type SahneAyar = {
     alevTopu: boolean; topAralik: number; topSure: number;
     liste: { id: string; ad: string; taraf: string; adRenk: string; kabuk: string; kor: string; parlak: string; alevAlt: string; alevUst: string; duman: string; atmosfer: string; led: string; pervaz: string }[];
   };
+  /** İstanbul dünyası: ortak gezegenin arkasında. Uzunluklar iç birimle; olcek: ortak gezegene göre büyüklük; konum: sağa (+) sola (−);
+   *  geri: arkaya; yukseklik: yukarı; egim: öne eğiklik (radyan); donme: gövdenin dönüşü; bina ve hareket: 0–1 çarpan */
+  istanbul_dunyasi: {
+    goster: boolean; ad: string; adRenk: string; adYukseklik: number; olcek: number; konum: number; geri: number; yukseklik: number; egim: number; donme: number; bina: number; hareket: number;
+    led: string; pervaz: string; govdeKoyu: string; govdeAcik: string; damar: string; atmosfer: string; suDerin: string; suSig: string; ferhat: string; volkan: string;
+  };
   gece_gunduz: { geceTon: string; gecisHizi: number; gunesYon: [number, number, number]; gunesRenk: string; gunesGuc: number; isikGok: string; isikYer: string; isikGuc: number; ortam: number; arkaPlanGunduz: string; arkaPlanGece: string; yildiz: boolean };
 };
 export type SahneAnahtar = keyof SahneAyar;
-export const SAHNE_ANAHTARLARI: SahneAnahtar[] = ['gezegen', 'renkler', 'ana_adalar', 'kulubeler', 'kucuk_adalar', 'dart_adasi', 'iskeleler', 'kayiklar', 'palmiyeler', 'kamp_atesleri', 'ates_dunyalari', 'gece_gunduz'];
+export const SAHNE_ANAHTARLARI: SahneAnahtar[] = ['gezegen', 'renkler', 'ana_adalar', 'kulubeler', 'kucuk_adalar', 'dart_adasi', 'iskeleler', 'kayiklar', 'palmiyeler', 'kamp_atesleri', 'ates_dunyalari', 'istanbul_dunyasi', 'gece_gunduz'];
 
 /** Yedek değerler (tablo okunamazsa). Şekil ve yerleşim tablodaki ilk kurulumla aynıdır; adlar geneldir. */
 export const VARSAYILAN: SahneAyar = {
@@ -83,6 +89,10 @@ export const VARSAYILAN: SahneAyar = {
       { id: 'volkan', ad: 'Volkan', taraf: 'sag', adRenk: '#ff3b2f', kabuk: '#5a0805', kor: '#ff2a0a', parlak: '#ffb36b', alevAlt: '#ff2a00', alevUst: '#ffd08a', duman: '#3a2a28', atmosfer: '#ff2a12', led: '#ff3b2f', pervaz: '#3b2320' },
       { id: 'ferhat', ad: 'Ferhat', taraf: 'sol', adRenk: '#ffd60a', kabuk: '#b88a00', kor: '#ffd500', parlak: '#fff6c2', alevAlt: '#ffb000', alevUst: '#fffbe6', duman: '#5a5040', atmosfer: '#ffd000', led: '#ffe14d', pervaz: '#6b5420' },
     ],
+  },
+  istanbul_dunyasi: {
+    goster: true, ad: 'İstanbul', adRenk: '#ffd98a', adYukseklik: 58, olcek: 1.9, konum: 0, geri: 300, yukseklik: 116, egim: 0.3, donme: 0.012, bina: 1, hareket: 1,
+    led: '#ffe3ab', pervaz: '#e9d9b6', govdeKoyu: '#071433', govdeAcik: '#143a72', damar: '#ffbe4d', atmosfer: '#ffdca6', suDerin: '#06305c', suSig: '#1d8a9c', ferhat: '#ffb81c', volkan: '#e01b2c',
   },
   gece_gunduz: { geceTon: '#95a0c5', gecisHizi: 3, gunesYon: [0.4, 0.8, 0.3], gunesRenk: '#fff3e0', gunesGuc: 2.4, isikGok: '#cfe0ff', isikYer: '#767b84', isikGuc: 0.9, ortam: 0.45, arkaPlanGunduz: '#0b1030', arkaPlanGece: '#03050f', yildiz: true },
 };
@@ -147,6 +157,7 @@ export function sahneOku(satirlar: Record<string, unknown> | null | undefined): 
   for (const a of s.kucuk_adalar.liste) a.palmiye = Math.round(sinirla(a.palmiye, 0, 60));
   s.dart_adasi.palmiye = Math.round(sinirla(s.dart_adasi.palmiye, 0, 60));
   { const d = s.ates_dunyalari; d.olcek = sinirla(d.olcek, 0.2, 1.5); d.uzaklik = sinirla(d.uzaklik, 0, 600); d.geri = sinirla(d.geri, -300, 300); d.yukseklik = sinirla(d.yukseklik, -200, 200); d.alev = sinirla(d.alev, 0, 2); d.duman = sinirla(d.duman, 0, 2); d.donmeHizi = sinirla(d.donmeHizi, -1, 1); d.topAralik = sinirla(d.topAralik, 2, 120); d.topSure = sinirla(d.topSure, 0.8, 8); }
+  { const d = s.istanbul_dunyasi; d.olcek = sinirla(d.olcek, 0.5, 3); d.konum = sinirla(d.konum, -600, 600); d.geri = sinirla(d.geri, -600, 900); d.yukseklik = sinirla(d.yukseklik, -400, 500); d.egim = sinirla(d.egim, -0.6, 0.9); d.donme = sinirla(d.donme, -1, 1); d.bina = sinirla(d.bina, 0, 1); d.hareket = sinirla(d.hareket, 0, 4); d.adYukseklik = sinirla(d.adYukseklik, 0, 300); }
   return s;
 }
 const sinirla = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));

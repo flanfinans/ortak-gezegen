@@ -1052,7 +1052,7 @@ function geceGogu(R: number) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const yildizM = new THREE.PointsMaterial({ color: '#dfe8ff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false });
-  const yildiz = new THREE.Points(g, yildizM); yildiz.visible = false;
+  const yildiz = new THREE.Points(g, yildizM); yildiz.visible = false; yildiz.name = 'GeceYildizlari';
   const ayDoku = tuval(256, 256, (c, w, h) => {
     const gr = c.createRadialGradient(w / 2, h / 2, w * 0.22, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(230,236,255,0.55)'); gr.addColorStop(1, 'rgba(120,150,255,0)');
     c.fillStyle = gr; c.fillRect(0, 0, w, h);

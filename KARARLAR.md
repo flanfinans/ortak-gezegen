@@ -136,3 +136,45 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yoklama aralığı maçta 0,9 saniye. Ayrı bir canlı bağlantı kurulmadı: paneller zaten böyle çalışıyor, gecikme 1,3 saniyeyi geçmedi.
 - SQL semt adının yalnız biçimine bakar; var olan semt mi, onu modül ve maç dökümü denetler.
 - Bu Mac'teki boş veritabanı tek bağlantılıdır: aynı anda basma denemesi iki tarayıcı penceresiyle ve deneme sunucusuyla yapıldı, gerçek veritabanı kilitleri denenmedi.
+
+## Skoru ekrandan okuma (24.12.2026, üçüncü görev 5e ve 5f)
+- **Okuyucu tarayıcının içinde.** Mac'in kendi yazı tanımasını kullanan yerel yardımcı da düşünüldü; gerek kalmadı: tarayıcıdaki tanıma örnek ekranlarda hatasız çalıştı, ayrı program, kurulum ve izin istemiyor. Tanıyan küçük ağ yalnız Mac'teki yazı tiplerinden üretilen rakamlarla eğitildi (`scripts/rakam-egit.py`); ağırlıkları dosyanın içinde, dışarıdan bir şey inmez.
+- **Tek dosya, tek anahtar:** `ev-sahibi/ekran-oku.ts`, `EKRAN_OKU_ACIK`. Autodarts olumsuz cevap verirse `false` yapmak yeter.
+- Yalnız seçilen pencerenin görüntüsüne bakar. Autodarts'a istek, tıklama, tuş, eklenti yok. Paylaşım boyunca tarayıcının kendi "paylaşılıyor" uyarısı görünür; gizlenmez.
+- Yalnız canlı maçta çalışır; maç bitince, çıkınca ya da sayfa kapanınca paylaşım biter.
+- Skorun yerini önce kendisi arar; bulamazsa kutular sürüklenir. Yer bir sonraki maçta hatırlanır.
+- Bir değer en az 3 karede ve 0,42 saniye aynı kalmadan sayılmaz. Her tur "önceki kalan − toplam = yeni kalan" ile denetlenir; tutmuyorsa yazılmaz. Olmayan puan (179 gibi) hiç yazılmaz.
+- Emin olunmayan her şey sorudur. Doğru görünen bir öneri varsa "Evet" ile yazılır, yoksa "Tuşla düzelt" çıkar.
+- Kopukken atılan tur kendiliğinden yazılmaz: dönünce skor karşılaştırılır, fark sorulur.
+- Oyunun kaçıncı okla bittiği ekrandan kesin anlaşılmıyorsa oyun eskisi gibi sorar.
+- İlk oyuna ekranda öbür oyuncu başlıyorsa, tur atılmadan önce oyundaki başlayan düzeltilir. Bunun için ortak maçta açan kişi, henüz atış yokken başlayanı değiştirebilir (SQL'de de aynı).
+- Ortak maçta iki oyuncunun puanını okuyan bilgisayar yazar. Okuma koparsa herkes kendi turunu tuşla girer.
+- "Tuşla gir" her an açık. Ekrandan okurken klavyeden basılan rakam yazılmaz, yanlışlıkla çift giriş olmasın diye.
+
+**Bilinen sınırlar**
+- Okuyan sekme arkada kalırsa tarayıcı onu yavaşlatır; oyun ve skor penceresi aynı anda görünür olmalı.
+- Sıra yarım saniyeden kısa sürede değişirse tur kaçabilir; o zaman yazmaz, sorar.
+- Sonraki oyunlara başlayanın sırayla değiştiği varsayılır.
+- Süslü ya da tırnaklı yazı tiplerinde "okunamadı" der, yanlış okumaz.
+- Örnek ekranlarda oyunun bittiği an (kalan 0), patlayan tur yazısı, boşa giden ok ve bull yoktu; bunlar yalnız sahte ekranla denendi.
+
+**Autodarts'tan izin gelince yapılacaklar**
+1. İzin yazısını ve şartlarını oku; hangi verinin hangi yolla alınabileceğini buraya yaz.
+2. Bağlantı bilgisi panel sunucusunda dursun; modüle ve depoya hiç girmesin.
+3. `src/istanbul/mac/kaynak.ts` içindeki `autodarts` için bir `OtoKaynak` yaz: gelen kayıt → `OtoOlay`. Başka yere dokunma, gerisini `otomatik.ts` yapar.
+4. `testler/istanbul-otomatik.test.ts` içindeki sahte kaynak maçlarını yeni kaynağın örnek kayıtlarıyla çoğalt.
+5. `acik: true` yap, bir gerçek maçta ekrandan okumayla yan yana dene.
+6. Çalışıyorsa ekrandan okumayı kapat (`EKRAN_OKU_ACIK = false`).
+
+## Ortak sahnedeki İstanbul dünyası (24.12.2026, üçüncü görev 1–5)
+- **Küre değil, basık bir kâse:** haritanın büyük görünmesi için üstü geniş kesildi, altı basıklaştırıldı; ortak gezegenden 1,9 kat geniş. Örnek çizimdeki yerleşim korundu.
+- **Gerçek harita, büyütülmüş simgeler:** kıyı, tepe ve semt sınırları gerçek yerinde. Tepeler üç kat abartıldı; Galata Kulesi, Kız Kulesi, camiler ve köprüler uzaktan seçilsin diye büyütüldü, iç içe girenler birkaç yüz metre kaydırıldı.
+- **Açılış geniş:** İstanbul arkada ve yukarıda olduğu için eski yakın bakışta görünmüyor. İstanbul'u olan panelde sahne artık bütün dünyaları gösterecek kadar uzaktan açılır; uzaklık ekranın biçimine göre hesaplanır. "Gezegene dön" eski yakın bakıştır.
+- **Arkaya geçince silinir:** kamera gezegenin arkasına döndürülürse İstanbul araya girerdi; o sırada yumuşakça silinir, dönünce gelir.
+- **Uçuşta vakit eşitlenir:** ortak sahne geceyse şehir de gece açılır. Şehirde seçilen gün batımı korunur.
+- **Şehir bulutlar tamamen kapanınca kurulur**, uçuş sırasında değil; kurulum uçuşu takmasın diye. Yüklenemezse bulutlar açılır, hata yazısı ve "Gezegene dön" görünür.
+- **Sahiplik yarım dakikada bir** ve ortak alandan haber geldikçe yenilenir; şehirdeki gibi 6 saniyede bir sormaya gerek yok.
+- **Telefonda** 1000 ev grubu ve 4 vapur çizilir (Mac'te 2866 ve 9).
+- **Ortak gezegende tek değişiklik:** gece yıldızları artık dünyaların arkasında çiziliyor; yoksa İstanbul'un denizine noktalanıyordu.
+- **Ayar:** sahne ayarlarında `istanbul_dunyasi`. Satır eklemek gerekmez; `goster: false` dünyayı kapatır, eski düğme geri gelir.
+- **Harita kaynağı** yazısı sağ altta küçük durur (lisans şartı).

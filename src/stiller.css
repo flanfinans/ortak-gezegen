@@ -190,3 +190,30 @@ html, body { margin: 0; height: 100%; background: #03050f; overflow: hidden; fon
 .dk-sonuc-kart small { color: #a5adcf; }
 .dk-sonuc-kart .dk-dugme { margin-top: 8px; min-width: 140px; }
 @keyframes dk-sonuc-gir { from { transform: scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+/* İstanbul kısayolu: dünya sahnede görünürken küçülür, etiketini örtmesin diye sağ üstte durur */
+.og-istanbul.is-kisa { left: auto; right: 10px; top: calc(52px + env(safe-area-inset-top)); transform: none; width: auto; gap: 8px; min-height: 36px; padding: 4px 13px 4px 9px; border-radius: 10px; font-size: 15px; line-height: 1.1; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+.og-istanbul.is-kisa svg { width: 22px; height: 22px; }
+.og-istanbul:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+@media (pointer: coarse) { .og-istanbul.is-kisa { min-height: 44px; } }
+.og-kaynak { position: absolute; z-index: 3; right: 10px; bottom: 8px; font-size: 11px; color: rgba(190, 200, 235, 0.62); pointer-events: none; }
+/* Bulut perdesi: İstanbul'a giriş ve çıkış */
+.og-bulut { position: fixed; inset: 0; z-index: 60; overflow: hidden; --zemin: radial-gradient(120% 90% at 50% 38%, #fffaf0, #e4edf7 46%, #b9cde4); }
+.og-bulut.is-gece { --zemin: radial-gradient(120% 90% at 50% 42%, #6b6f9c, #2c3664 48%, #101a3c); }
+.og-bulut-zemin { position: absolute; inset: 0; background: var(--zemin); opacity: 0; transition: opacity 0.6s ease-in 0.32s; will-change: opacity; }
+.og-bulut.is-kapali .og-bulut-zemin { opacity: 1; }
+.og-bulut:not(.is-kapali) .og-bulut-zemin { transition: opacity 0.8s ease-out; }
+.og-bulut > span { position: absolute; transition: transform 1s cubic-bezier(0.22, 0.7, 0.3, 1), opacity 0.7s ease-out; opacity: 0; will-change: transform, opacity; }
+.og-bulut:not(.is-kapali) > span { transition: transform 1.4s cubic-bezier(0.5, 0, 0.75, 0.4), opacity 1.2s ease-in; }
+.og-bulut.is-kapali > span { opacity: 1; }
+.og-bulut canvas { width: 100%; height: 100%; display: block; }
+.og-bulut.is-kapali > span:nth-of-type(odd) { animation: og-bulut-suz 9s ease-in-out 1.1s infinite alternate; }
+@keyframes og-bulut-suz { to { translate: 3vmax -1.2vmax; } }
+.og-bulut.is-az .og-bulut-zemin { transition: opacity 0.24s linear; }
+.og-bulut-yazi { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; color: #14304a; animation: og-bulut-yazi 0.35s ease-out both; }
+.og-bulut.is-gece .og-bulut-yazi { color: #fdf3dc; }
+.og-bulut-yazi b { font: 500 clamp(44px, 8vw, 84px)/1 ui-serif, "New York", Palatino, Georgia, serif; letter-spacing: -0.02em; }
+.og-bulut-yazi > i { width: min(260px, 60vw); height: 4px; border-radius: 4px; background: rgba(20, 48, 74, 0.2); overflow: hidden; }
+.og-bulut.is-gece .og-bulut-yazi > i { background: rgba(253, 243, 220, 0.25); }
+.og-bulut-yazi > i > i { display: block; height: 100%; background: currentColor; transform-origin: 0 0; transition: transform 0.3s; }
+.og-bulut-yazi span { font-size: 15px; opacity: 0.82; }
+@keyframes og-bulut-yazi { from { opacity: 0; transform: translateY(8px); } }
