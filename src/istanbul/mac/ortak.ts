@@ -56,7 +56,7 @@ export class OrtakIstemci {
       try {
         if (s) {
           const c = await this.sureli(this.a.istek('canli-yaz', { mac: s.mac, n: s.n, k: s.k, o: s.o })); if (this.kuyruk[0] === s) this.kuyruk.shift(); this.al(c, t0); s.coz(c);
-          if (!c.ok) { this.bosalt(); if (s.o.t !== 'oner' && s.o.t !== 'kaydedildi') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
+          if (!c.ok) { this.bosalt(); if (s.o.t !== 'oner' && s.o.t !== 'kaydedildi' && s.o.t !== 'gordu') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
         } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.acik() ? { surum: this.mac!.surum } : {}) /* kapanmış maçın sürümü sorulmaz: yeni davetinkiyle çakışabilir */, gor: this.gor })), t0); this.bildir(); }
         return this.ekranda ? ARA.mac : this.arkada ? ARA.arka : this.acik() ? ARA.var : ARA.yok;
       } catch { this.hata++; if (this.hata > 1 || s) this.bagli = false; this.bildir(); return Math.min(4000, 500 * 1.6 ** this.hata); }

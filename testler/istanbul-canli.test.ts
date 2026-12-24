@@ -34,12 +34,13 @@ test('aynı anda basma: aynı oyuncunun iki cihazından yalnız biri yazılır, 
 test('cevap yolda kaybolursa aynı istek yeniden gelir, ikinci kez yazılmaz', () => {
   const o = kur(); o.ac(1); tamam(o.f.yaz({ t: 'atis', p: 100 }, 0, 'ffff.900')); tamam(o.f.yaz({ t: 'atis', p: 100 }, 0, 'ffff.900')); tamam(o.v.yaz({ t: 'atis', p: 41 })); tamam(o.f.yaz({ t: 'atis', p: 100 }, 0, 'ffff.900')); assert.deepEqual(o.f.bak().mac!.e, [100, 41]);
 });
-test('düzeltme: kendi son turu hemen, rakip attıysa onayla; başkasınınki hiç', () => {
+test('düzeltme: kendi son turu hemen, rakip attıysa da hemen ve ona bildirilir; başkasınınki hiç', () => {
   const o = kur(); o.ac(1); tamam(o.f.yaz({ t: 'atis', p: 60 })); red(o.v.yaz({ t: 'geri' }), 'yetki'); tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 45 })); assert.deepEqual(o.f.bak().mac!.e, [45]); tamam(o.f.yaz({ t: 'geri' })); assert.deepEqual(o.f.bak().mac!.e, []);
   tamam(o.f.yaz({ t: 'atis', p: 60 })); tamam(o.v.yaz({ t: 'atis', p: 100 })); red(o.f.yaz({ t: 'geri' }), 'yetki'); red(o.v.yaz({ t: 'duzelt', i: 0, p: 1 }), 'yetki');
-  let m = tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 85 })); assert.equal(m.bek?.tur, 'duzelt'); assert.deepEqual(m.e, [60, 100], 'onaya kadar skor değişmez'); red(o.f.yaz({ t: 'oy', kabul: true }), 'yetki'); m = tamam(o.v.yaz({ t: 'oy', kabul: true })); assert.deepEqual(m.e, [85, 100]); assert.equal(m.bek, null);
-  tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 41 }).mac && o.v.yaz({ t: 'oy', kabul: false })); assert.deepEqual(o.f.bak().mac!.e, [85, 100]);
-  tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 41 })); o.s.t += CANLI.soru + 1; assert.equal(o.f.bak().mac!.bek, null, 'cevapsız soru kendiliğinden düşer');
+  let m = tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 85 })); assert.equal(m.bek, null, 'sorulmaz'); assert.deepEqual(m.e, [85, 100]); assert.deepEqual([m.duz?.kim, m.duz?.eski, m.duz?.yeni], ['ferhat', 60, 85]);
+  red(o.f.yaz({ t: 'duzelt-geri' }), 'yetki'); m = tamam(o.v.yaz({ t: 'duzelt-geri' })); assert.deepEqual(m.e, [60, 100]); assert.equal(m.duz, null); red(o.v.yaz({ t: 'duzelt-geri' }), 'geride');
+  tamam(o.f.yaz({ t: 'duzelt', i: 0, p: 41 })); tamam(o.f.yaz({ t: 'atis', p: 30 })); m = tamam(o.v.yaz({ t: 'duzelt-geri' })); assert.deepEqual(m.e, [60, 100, 30], 'üstüne atış geldiyse yalnız o tur eski haline döner'); tamam(o.v.yaz({ t: 'atis', p: 26 })); tamam(o.f.yaz({ t: 'atis', p: 45 }));
+  tamam(o.v.yaz({ t: 'duzelt', i: 3, p: 60 })); assert.ok(o.f.bak().mac!.duz); tamam(o.v.yaz({ t: 'atis', p: 1 })); assert.ok(o.f.bak().mac!.duz, 'düzelten atınca bildirim durur'); m = tamam(o.f.yaz({ t: 'atis', p: 1 })); assert.equal(m.duz, null, 'karşı taraf atınca kapanır');
 });
 test('düzeltme oyunu bitiriyorsa rakibin sonraki atışı düşer; bitişi bozuyorsa sonraki oyun düşer', () => {
   const bas = [100, 60, 100, 60, 100, 60, 100, 60]; // Ferhat 101 kaldı
@@ -52,12 +53,13 @@ test('bitiriş: üç ok şartsa sorulmaz, değilse yalnız bitiren cevaplar; son
 });
 /** 3-3'e kadar hızlı oyunlar */
 const oyunAl = (o: ReturnType<typeof kur>, k: Taraf) => { for (;;) { const m = o.oda.bak('ferhat').mac!, d = canliHesap(m.ba, m.e)!, c = d.sira === 1 ? o.f : o.v, x = d.oyun; const y = tamam(c.yaz({ t: 'atis', p: KISI[d.sira - 1] === k ? (d.kalan[d.sira] === 141 ? 141 : 180) : 26 })); if (canliHesap(y.ba, y.e)!.oyun !== x || canliHesap(y.ba, y.e)!.kazanan) return y; } };
-test('maç içi düello: yalnız 3-3’te açılır, iki taraf da kendi panelinden onaylar, iki kez açılmaz', () => {
+test('maç içi düello: sorulmadan başlar, ilk ok atılana kadar iki taraf da itiraz edebilir, iki kez açılmaz', () => {
   const o = kur(); o.ac(1); const a = SEMTLER[0].id, b = SEMTLER[1].id, f = (n: number) => ({ t: 'oner' as const, f: { o: n, t: 'duello' as const, a, b } }); red(o.f.yaz(f(0)), 'geride'); oyunAl(o, 'ferhat'); red(o.f.yaz(f(1)), 'gecersiz'); for (const k of ['volkan', 'ferhat', 'volkan', 'ferhat', 'volkan'] as Taraf[]) oyunAl(o, k);
-  red(o.f.yaz({ t: 'oner', f: { o: 6, t: 'duello', a: '<b>', b } }), 'gecersiz'); tamam(o.f.yaz(f(6))); red(o.v.yaz(f(6)), 'beklemede'); let m = tamam(o.f.yaz({ t: 'oy', kabul: true })); assert.equal(m.bek?.tur === 'firsat' && m.bek.oy.length, 1); m = tamam(o.f.yaz({ t: 'oy', kabul: true, kim: 'volkan' })); assert.ok(m.bek, 'Ferhat Volkan adına onaylayamaz'); m = tamam(o.v.yaz({ t: 'oy', kabul: true })); assert.equal(m.bek, null); assert.deepEqual(m.e.at(-1), { o: 6, t: 'duello', a, b }); red(o.f.yaz(f(6)), 'geride');
+  red(o.f.yaz({ t: 'oner', f: { o: 6, t: 'duello', a: '<b>', b } }), 'gecersiz'); let m = tamam(o.f.yaz(f(6))); assert.deepEqual([m.bek, m.e.at(-1)], [null, { o: 6, t: 'duello', a, b }]); red(o.v.yaz(f(6)), 'geride'); m = tamam(o.v.yaz({ t: 'itiraz', kim: 'ferhat' })); assert.deepEqual(m.itiraz, { o: 6, kim: 'volkan' }, 'kimin itiraz ettiği oturumdan gelir'); assert.equal(typeof m.e.at(-1), 'number'); red(o.f.yaz(f(6)), 'geride'); red(o.f.yaz({ t: 'itiraz' }), 'geride');
+  oyunAl(o, 'ferhat'); oyunAl(o, 'volkan'); tamam(o.v.yaz(f(8))); const n = o.f.bak().mac!.e.length; tamam(o.f.yaz({ t: 'atis', p: 60 }, n)); red(o.v.yaz({ t: 'itiraz' }, n), 'geride'); assert.equal((o.f.bak().mac!.e.at(-2) as { t: string }).t, 'duello', 'ilk ok önce ulaştıysa düello geçerlidir');
 });
-test('teklif: "geç" ya da üçüncü tur düşürür; kira riski fark 2 iken', () => {
-  const o = kur(); o.ac(1); oyunAl(o, 'ferhat'); oyunAl(o, 'ferhat'); const k = { t: 'oner' as const, f: { o: 2, t: 'kira' as const } }; tamam(o.v.yaz(k)); tamam(o.f.yaz({ t: 'atis', p: 60 })); tamam(o.v.yaz({ t: 'atis', p: 60 })); assert.ok(o.f.bak().mac!.bek); tamam(o.f.yaz({ t: 'atis', p: 60 })); assert.equal(o.f.bak().mac!.bek, null);
+test('süre yok: teklif saatlerce bekler; kira riski fark 2 iken', () => {
+  const o = kur(); o.ac(1); oyunAl(o, 'ferhat'); oyunAl(o, 'ferhat'); tamam(o.v.yaz({ t: 'oner', f: { o: 2, t: 'kira' } })); red(o.v.yaz({ t: 'itiraz' }), 'geride'); for (const k of ['volkan', 'volkan', 'ferhat', 'volkan'] as Taraf[]) oyunAl(o, k); tamam(o.f.yaz({ t: 'oner', f: { o: 6, t: 'duello', a: SEMTLER[0].id, b: SEMTLER[1].id } })); o.s.t += 3 * 3_600_000; assert.equal(typeof o.v.bak().mac!.e.at(-1), 'object'); tamam(o.v.yaz({ t: 'itiraz' }));
 });
 test('maç sonu: kayıt izni tek cihazda; kayıt görününce iki panelde de kapanır, ikinci kayıt yapılamaz', () => {
   const o = kur(); o.ac(1); red(o.f.yaz({ t: 'kaydet' }), 'bitmedi'); let m = o.f.bak().mac!; for (let i = 0; i < 5; i++) m = oyunAl(o, 'ferhat'); assert.equal(m.durum, 'bitti');

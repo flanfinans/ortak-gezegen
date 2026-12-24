@@ -14,6 +14,9 @@ end $$;
 -- gordu: davet o tarafın ekranında ilk ne zaman göründü · kapanis: neden, kim, ne zaman kapandı (bir gün listede soluk durur)
 alter table public.ortak_istanbul_canli add column if not exists gordu jsonb not null default '{"ferhat":0,"volkan":0}';
 alter table public.ortak_istanbul_canli add column if not exists kapanis jsonb;
+-- duz: rakip attıktan sonra düzeltilen tur (öbür ekran tek dokunuşla geri alır) · itiraz: düelloya kim itiraz etti
+alter table public.ortak_istanbul_canli add column if not exists duz jsonb;
+alter table public.ortak_istanbul_canli add column if not exists itiraz jsonb;
 -- Panelin canlı maçı en son sorduğu an: hiç sormadıysa o taraf eski panel kullanıyor olabilir
 create table if not exists public.ortak_istanbul_panel (kim text primary key check (kim in ('ferhat','volkan')), an bigint not null);
 alter table public.ortak_istanbul_panel enable row level security;
@@ -46,7 +49,7 @@ end $$;
 create or replace function public.ortak_istanbul_canli_cevap(m public.ortak_istanbul_canli) returns jsonb language sql volatile set search_path = ''
 as $$ select jsonb_build_object('simdi', t.an, 's', 2, 'ben', lower(public.ortak_istanbul_ben()), 'panel', public.ortak_istanbul_paneller(), 'mac', case when m.id is null then null else
   jsonb_build_object('id', m.id, 'surum', m.surum, 'b', m.baslangic, 'z', m.son_bitis, 'ba', m.baslayan, 'u', m.deger, 'acan', m.acan, 'kip', m.kip, 'yazan', m.yazan,
-                     'okuma', m.okuma, 'e', m.e, 'g', m.g, 'bek', m.bek, 'durum', m.durum, 'gorulme', m.gorulme, 'gordu', m.gordu, 'kapanis', m.kapanis) end,
+                     'okuma', m.okuma, 'e', m.e, 'g', m.g, 'bek', m.bek, 'durum', m.durum, 'gorulme', m.gorulme, 'gordu', m.gordu, 'kapanis', m.kapanis, 'duz', m.duz, 'itiraz', m.itiraz) end,
   'kapanan', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'b', x.baslangic, 'acan', x.acan, 'skor', jsonb_build_array((x.h->>'s1')::int, (x.h->>'s2')::int), 'kapanis', x.kapanis) order by x.id desc), '[]'::jsonb)
                 from (select c.id, c.baslangic, c.acan, c.kapanis, public.ortak_istanbul_canli_hesap(c.baslayan, c.e) as h from public.ortak_istanbul_canli c
                        where c.kapanis is not null and t.an - (c.kapanis->>'an')::bigint < 86400000 order by c.id desc limit 5) x))
@@ -94,7 +97,7 @@ create or replace function public.ortak_istanbul_canli_yaz(p_mac bigint, p_n int
 as $$
 declare ben text := lower(public.ortak_istanbul_ben()); rakip text; m public.ortak_istanbul_canli; an bigint; c text; t text := p_o->>'t';
         d jsonb; sira int; bo int; be int; kz int; oyun int; tur int; l1 int; l2 int; no int; son_tur int; ben_son int; kim_yazar text; hepsi boolean;
-        neden text; izin boolean; yeni jsonb; y jsonb; p int; i int; f jsonb; oy jsonb; kim text; fark int; en int;
+        neden text; izin boolean; yeni jsonb; y jsonb; p int; i int; f jsonb; fark int; en int;
 begin
   if ben is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
   perform pg_advisory_xact_lock(hashtext('ortak_istanbul_canli')); m := public.ortak_istanbul_canli_son(); an := public.ortak_istanbul_simdi();
@@ -116,15 +119,16 @@ begin
   p := case when jsonb_typeof(p_o->'p') = 'number' and p_o->>'p' ~ '^\d{1,3}$' then (p_o->>'p')::int end;
   i := case when jsonb_typeof(p_o->'i') = 'number' and p_o->>'i' ~ '^\d{1,4}$' then (p_o->>'i')::int end;
 
+  if m.durum in ('suruyor','bitti','kaydediliyor') and m.bek is not null and m.bek->>'tur' <> 'birak' then m.bek := null; end if;   -- eski sürümün sorusu
   if m.durum not in ('suruyor','bitti','kaydediliyor') then neden := 'kapali';
-  elsif t in ('atis','bitti','geri','duzelt','oner') and m.durum = 'kaydediliyor' then neden := 'kapali';
-  elsif t in ('atis','bitti','geri','duzelt','oner') and p_n is distinct from jsonb_array_length(m.e) then neden := 'geride';
+  elsif t in ('atis','bitti','geri','duzelt','oner','itiraz','duzelt-geri') and m.durum = 'kaydediliyor' then neden := 'kapali';
+  elsif t in ('atis','bitti','geri','duzelt','oner','itiraz','duzelt-geri') and p_n is distinct from jsonb_array_length(m.e) then neden := 'geride';
   elsif t = 'atis' then
     if kz > 0 or bo > 0 then neden := 'geride';
     elsif coalesce(kim_yazar, case sira when 1 then 'ferhat' else 'volkan' end) <> ben then neden := 'sira-degil';
     elsif not public.ortak_istanbul_tur_puani(p) then neden := 'puan';
     elsif jsonb_array_length(m.e) >= 900 then neden := 'gecersiz';
-    else yeni := m.e || to_jsonb(p); end if;
+    else yeni := m.e || to_jsonb(p); if m.duz->>'kim' <> (case sira when 1 then 'ferhat' else 'volkan' end) then m.duz := null; end if; end if;
   elsif t = 'bitti' then
     en := case when jsonb_typeof(p_o->'ok') = 'number' and p_o->>'ok' ~ '^[1-3]$' then (p_o->>'ok')::int end;
     if bo = 0 then neden := 'geride';
@@ -133,14 +137,27 @@ begin
     else m.son_bitis := an; yeni := m.e || to_jsonb(-en); end if;
   elsif t = 'geri' then
     if son_tur < 0 then neden := 'gecersiz'; elsif not hepsi and son_tur <> ben_son then neden := 'yetki';
-    else yeni := public.ortak_istanbul_dilim(m.e, son_tur); end if;
+    else yeni := public.ortak_istanbul_dilim(m.e, son_tur); m.duz := null; end if;
   elsif t = 'duzelt' then
     if i is null or i > jsonb_array_length(m.e) - 1 or not (case when hepsi then i in (l1, l2) else i = ben_son end) then neden := 'yetki';
     elsif not public.ortak_istanbul_tur_puani(p) then neden := 'puan';
-    elsif not hepsi and i <> son_tur then
-      if m.bek is not null then neden := 'beklemede';
-      else m.bek := jsonb_build_object('tur', 'duzelt', 'kim', ben, 'i', i, 'eski', m.e->i, 'yeni', p, 'son', an + 90000); end if;   -- rakip sonradan attı: onayı gerekir
-    else yeni := public.ortak_istanbul_canli_duzelt(m.baslayan, m.e, i, p); if yeni is null then neden := 'gecersiz'; end if; end if;
+    else
+      yeni := public.ortak_istanbul_canli_duzelt(m.baslayan, m.e, i, p);
+      if yeni is null then neden := 'gecersiz';
+      elsif i <> son_tur and (m.e->>i)::int <> p then                                                  -- rakip sonradan attı: hemen işler, ona bildirilir
+        m.duz := jsonb_build_object('kim', case when i = l1 then 'ferhat' else 'volkan' end, 'i', i, 'eski', m.e->i, 'yeni', p, 'once', m.e, 'n', -1);
+      else m.duz := null; end if;
+    end if;
+  elsif t = 'itiraz' then                                        -- ilk ok atılana kadar; atıldıysa onaylanmıştır
+    f := m.e->-1;
+    if jsonb_typeof(f) is distinct from 'object' or f->>'t' <> 'duello' or (f->>'o')::int <> oyun or tur > 0 or kz > 0 then neden := 'geride';
+    else m.e := m.e - (jsonb_array_length(m.e) - 1); m.itiraz := jsonb_build_object('o', oyun, 'kim', case when hepsi and p_o->>'kim' in ('ferhat','volkan') then p_o->>'kim' else ben end); end if;
+  elsif t = 'duzelt-geri' then
+    if m.duz is null then neden := 'geride'; elsif m.duz->>'kim' = ben and not hepsi then neden := 'yetki';
+    else
+      yeni := case when jsonb_array_length(m.e) = (m.duz->>'n')::int then m.duz->'once' else public.ortak_istanbul_canli_duzelt(m.baslayan, m.e, (m.duz->>'i')::int, (m.duz->>'eski')::int) end;
+      if yeni is null then neden := 'gecersiz'; else m.duz := null; end if;
+    end if;
   elsif t = 'oner' then
     f := p_o->'f'; fark := abs((d->>'s1')::int - (d->>'s2')::int);
     if jsonb_typeof(f) is distinct from 'object' or coalesce(f->>'o', '') !~ '^[0-8]$' or coalesce(f->>'t', '') not in ('kira','duello') then neden := 'gecersiz';
@@ -151,24 +168,13 @@ begin
        or (f->>'t' = 'kira' and (fark < 2 or m.g @> jsonb_build_array(jsonb_build_object('o', oyun - 1)) or (select count(*) from jsonb_array_elements(m.g) q(v) where q.v->>'t' = 'kira') >= 2)) then neden := 'gecersiz';
     else
       f := case f->>'t' when 'kira' then jsonb_build_object('o', oyun, 't', 'kira') else jsonb_build_object('o', oyun, 't', 'duello', 'a', f->>'a', 'b', f->>'b') end;
-      m.g := m.g || jsonb_build_array(jsonb_build_object('o', oyun, 't', f->>'t')); m.bek := jsonb_build_object('tur', 'firsat', 'f', f, 'oy', '[]'::jsonb, 'son', an + 25000);
+      m.g := m.g || jsonb_build_array(jsonb_build_object('o', oyun, 't', f->>'t')); m.itiraz := null; m.e := m.e || jsonb_build_array(f);   -- sorulmaz: itiraz edilmezse geçerlidir
     end if;
   elsif t = 'oy' then
     if m.bek is null or jsonb_typeof(p_o->'kabul') is distinct from 'boolean' then neden := 'gecersiz';
     elsif not (p_o->>'kabul')::boolean then m.bek := null;
-    elsif m.bek->>'tur' = 'firsat' then
-      kim := case when m.kip = 'tek' and ben = m.yazan and p_o->>'kim' in ('ferhat','volkan') then p_o->>'kim' else ben end;
-      oy := case when m.bek->'oy' ? kim then m.bek->'oy' else m.bek->'oy' || to_jsonb(kim) end;
-      if jsonb_array_length(oy) < 2 then m.bek := m.bek || jsonb_build_object('oy', oy);
-      else y := m.e || jsonb_build_array(m.bek->'f'); m.bek := null; if public.ortak_istanbul_canli_hesap(m.baslayan, y) is not null then m.e := y; end if; end if;
     elsif m.bek->>'kim' = ben then neden := 'yetki';
-    else
-      f := m.bek; m.bek := null;
-      if f->>'tur' = 'birak' then m.durum := 'birakildi'; m.kapanis := jsonb_build_object('ne', 'birakildi', 'kim', f->>'kim', 'an', an);
-      elsif m.durum = 'kaydediliyor' then neden := 'kapali'; elsif m.e->(f->>'i')::int is distinct from f->'eski' then neden := 'geride';
-      else yeni := public.ortak_istanbul_canli_duzelt(m.baslayan, m.e, (f->>'i')::int, (f->>'yeni')::int); if yeni is null then neden := 'gecersiz'; end if; end if;
-      if neden is not null then update public.ortak_istanbul_canli set bek = null, surum = surum + 1 where id = m.id; end if;   -- soru kapandı, öbür panel de görsün
-    end if;
+    else m.durum := 'birakildi'; m.kapanis := jsonb_build_object('ne', 'birakildi', 'kim', m.bek->>'kim', 'an', an); m.bek := null; end if;
   elsif t = 'kip' then
     if p_o->>'kip' = 'telefon' then m.kip := 'telefon'; m.yazan := null; m.okuma := false;
     elsif p_o->>'kip' = 'ekran' then m.kip := 'ekran'; m.yazan := ben; m.okuma := true;
@@ -197,11 +203,12 @@ begin
   if yeni is not null then
     y := public.ortak_istanbul_canli_hesap(m.baslayan, yeni); if (y->>'be')::int = 3 then yeni := yeni || to_jsonb(-3); m.son_bitis := an; y := public.ortak_istanbul_canli_hesap(m.baslayan, yeni); end if;   -- üç ok şart: sorulmaz
     m.e := yeni; m.durum := case when (y->>'kz')::int > 0 then 'bitti' else 'suruyor' end;
-    if m.bek->>'tur' = 'firsat' and (y->>'oyun' is distinct from m.bek->'f'->>'o' or (y->>'tur')::int > 2 or (y->>'bo')::int > 0 or (y->>'kz')::int > 0) then m.bek := null; end if;
+    if m.itiraz is not null and m.itiraz->>'o' is distinct from y->>'oyun' then m.itiraz := null; end if;
+    if m.duz->>'n' = '-1' then m.duz := m.duz || jsonb_build_object('n', jsonb_array_length(m.e)); end if;
   end if;
   m.k := m.k || to_jsonb(p_k); if jsonb_array_length(m.k) > 16 then m.k := m.k - 0; end if;
   m.surum := m.surum + 1; m.guncel := an;
-  update public.ortak_istanbul_canli set surum = m.surum, son_bitis = m.son_bitis, kip = m.kip, yazan = m.yazan, okuma = m.okuma, e = m.e, g = m.g, bek = m.bek, durum = m.durum, gordu = m.gordu, kapanis = m.kapanis,
+  update public.ortak_istanbul_canli set surum = m.surum, son_bitis = m.son_bitis, kip = m.kip, yazan = m.yazan, okuma = m.okuma, e = m.e, g = m.g, bek = m.bek, durum = m.durum, gordu = m.gordu, kapanis = m.kapanis, duz = m.duz, itiraz = m.itiraz,
          k = m.k, izin_c = m.izin_c, izin_an = m.izin_an, guncel = m.guncel where id = m.id;
   return public.ortak_istanbul_canli_cevap(m) || '{"ok":true}' || case when izin is null then '{}'::jsonb else jsonb_build_object('izin', izin) end;
 end $$;

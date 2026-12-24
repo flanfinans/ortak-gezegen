@@ -17,8 +17,7 @@
     "duelloSkorlari": [3, 4],
     "kiraFarki": 2,
     "kiraKazanirsa": 50,
-    "kiraKaybederse": 150,
-    "beklemeSaniye": 25
+    "kiraKaybederse": 150
   },
   "ev": { "kira": 5, "deger": 100, "semtSiniri": 8, "izleyici": 1 },
   "sehirDegeri": {

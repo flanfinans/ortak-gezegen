@@ -29,7 +29,7 @@ export type Oranlar = {
   farkGrubu: Record<string, number>; farkOtel: Record<string, number>; kapmaPayi: number;
   grupOtel: Record<string, number>; grupKira: Record<string, number>; macKilidiSaat: number;
   macKiraTavani: number;
-  firsatlar: { macBasinaEnFazla: number; duelloSkorlari: number[]; kiraFarki: number; kiraKazanirsa: number; kiraKaybederse: number; beklemeSaniye: number };
+  firsatlar: { macBasinaEnFazla: number; duelloSkorlari: number[]; kiraFarki: number; kiraKazanirsa: number; kiraKaybederse: number };
   ev: { kira: number; deger: number; semtSiniri: number; izleyici: number };
   sehirDegeri: { semt: Record<string, number>; otel: Record<string, number>; simge: number };
   baskanlik: { vergi: number };

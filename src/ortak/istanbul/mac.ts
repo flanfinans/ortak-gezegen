@@ -16,8 +16,9 @@ export type MacOlayi =
   | { tur: 'mac-bitti'; zaman: number; oyuncu: No }
   /** son atış turunu geri alır */
   | { tur: 'duzeltme'; zaman: number }
-  /** iki taraf da kabul etti (kaynaktan değil, maç ekranından gelir) */
-  | { tur: 'firsat'; zaman: number; firsat: Firsat };
+  /** kendiliğinden başlar (kaynaktan değil, maç ekranından gelir); ilk oktan önceki itiraz onu siler */
+  | { tur: 'firsat'; zaman: number; firsat: Firsat }
+  | { tur: 'itiraz'; zaman: number };
 
 export type Istatistik = { puan: number; ok: number; yuz: number; yuzKirk: number; yuzSeksen: number; bitisler: number[]; tekOk: number };
 export type Oyun = { baslayan: No; ok: 0 | 1 | 2 | 3; turlar: [No, number][]; kazanan: No | null };
@@ -27,12 +28,15 @@ export type MacDurumu = {
   sira: No; oyunlar: Oyun[]; /** bitiren tur girildi, kaçıncı okla bittiği bekleniyor */ bekleyen: { oyuncu: No; puan: number; enAz: 1 | 2 | 3 } | null;
   kazanan: No | null; ist: [Istatistik, Istatistik, Istatistik]; sonAtis: { oyuncu: No; puan: number; patladi: boolean; oklar?: string[]; no: number } | null; firsatlar: Firsat[];
 };
+/** Süren oyunda ilk ok atılmadan itiraz edilebilecek düello */
+export function acikDuello(d: MacDurumu): Extract<Firsat, { t: 'duello' }> | null { const f = d.firsatlar.at(-1); return f?.t === 'duello' && !d.kazanan && f.o === d.oyunlar.length - 1 && !d.oyunlar[f.o].turlar.length ? f : null; }
 export const digerNo = (n: No) => (3 - n) as No;
 const bosIst = (): Istatistik => ({ puan: 0, ok: 0, yuz: 0, yuzKirk: 0, yuzSeksen: 0, bitisler: [], tekOk: 0 });
 /** Düzeltmeler uygulanmış olay listesi */
 export function etkinOlaylar(l: readonly MacOlayi[]): MacOlayi[] {
   const y: MacOlayi[] = [];
   for (const o of l) {
+    if (o.tur === 'itiraz') { if (y[y.length - 1]?.tur === 'firsat') y.pop(); continue; }
     if (o.tur !== 'duzeltme') { y.push(o); continue; }
     while (y.length && y[y.length - 1].tur !== 'mac-basladi') if (y.pop()!.tur === 'atis') break;
   }
