@@ -1,0 +1,82 @@
+/**
+ * İzleyici sayfasının herkese açık sunucu parçası (çerçeveden bağımsız: Request → Response). Panel bunu oturum denetiminin
+ * DIŞINDA, yalnız /izle altında çalıştırır. Bu yolun panelin hiçbir verisine erişimi yoktur: yalnız verilen depoyla konuşur.
+ *
+ *   GET  /izle            sayfa (davet kodu adreste "#" sonrasındadır; sunucu kayıtlarına ve başka sitelere gitmez)
+ *   GET  /izle/izle.js    /izle/izle.css
+ *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
+ *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
+ *
+ * Çerez kullanmaz, oturum okumaz. Kurallar src/ortak/istanbul/izleyici.ts'de; depo aynı kuralları uygular ve son söz onundur.
+ */
+import { ORANLAR } from '../src/ortak/istanbul/kurallar';
+import { KOD, SEC_METNI, adDenetle, type Bakis, type SecNeden } from '../src/ortak/istanbul/izleyici';
+
+export type IzleyiciDeposu = {
+  bak(kod: string, kimlik: string | null): Promise<Bakis | null>;
+  sec(kod: string, kimlik: string, ad: string, taraf: string): Promise<{ ok: true } | { ok: false; neden: SecNeden }>;
+};
+export type IzleyiciAyar = {
+  depo: IzleyiciDeposu;
+  /** Derlenmiş sayfa dosyası (izle.js, izle.css): panel, modülün yayın adresinden aynı sürümle alır */
+  dosya: (ad: 'izle.js' | 'izle.css') => Promise<string>;
+  saat?: () => number;
+};
+export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec'];
+const GOVDE_AZAMI = 1024;
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
+export const IZLE_HTML = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05080c"><meta name="robots" content="noindex"><title>Canlı maç · İstanbul</title><link rel="stylesheet" href="/izle/izle.css"></head><body><div id="kok"></div><script src="/izle/izle.js"></script></body></html>`;
+
+/** Kayan pencere sayacı: anahtar başına süre içinde en çok n istek; bellek sınırlı */
+export class Sinir {
+  private m = new Map<string, number[]>();
+  constructor(private saat: () => number, private enFazlaAnahtar = 5000) {}
+  gec(anahtar: string, n: number, sureMs: number) {
+    const t = this.saat(), l = (this.m.get(anahtar) ?? []).filter((x) => t - x < sureMs); if (l.length >= n) { this.m.set(anahtar, l); return false; }
+    l.push(t); this.m.delete(anahtar); this.m.set(anahtar, l); if (this.m.size > this.enFazlaAnahtar) this.m.delete(this.m.keys().next().value!); return true;
+  }
+  /** Saymadan sorar */
+  dolu(anahtar: string, n: number, sureMs: number) { const t = this.saat(); return (this.m.get(anahtar) ?? []).filter((x) => t - x < sureMs).length >= n; }
+}
+export const SINIR = { kisi: ORANLAR.izleyici.dakikadaIstek, adres: 1500, yanlisKod: 20, secKisi: 8, secAdres: 40, dakika: 60_000 };
+
+export function izleyiciSunucusu(a: IzleyiciAyar) {
+  const saat = a.saat ?? Date.now, sinir = new Sinir(saat), json = (kod: number, v: unknown) => new Response(JSON.stringify(v), { status: kod, headers: { ...ORTAK, 'Content-Type': 'application/json; charset=utf-8' } });
+  // Aynı davetin aynı izleyiciye cevabı 0,8 sn saklanır: çok izleyicide veritabanı yorulmaz
+  const sakli = new Map<string, { t: number; v: Promise<Bakis | null> }>();
+  const bak = (k: string, b: string | null) => { const o = `${k}|${b ?? ''}`, s = sakli.get(o); if (s && saat() - s.t < 800) return s.v; const v = a.depo.bak(k, b); sakli.set(o, { t: saat(), v }); v.catch(() => sakli.delete(o)); if (sakli.size > 2000) sakli.delete(sakli.keys().next().value!); return v; };
+  const govde = async (i: Request): Promise<Record<string, unknown> | null> => {
+    if (!/^application\/json\b/i.test(i.headers.get('content-type') ?? '') || Number(i.headers.get('content-length') ?? 0) > GOVDE_AZAMI || !i.body) return null;
+    const r = i.body.getReader(), p: Uint8Array[] = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.byteLength; if (n > GOVDE_AZAMI) { void r.cancel(); return null; } p.push(value); }
+    const h = new Uint8Array(n); let y = 0; for (const x of p) { h.set(x, y); y += x.byteLength; }
+    try { const v = JSON.parse(new TextDecoder().decode(h)) as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null; } catch { return null; }
+  };
+  /** adres: isteğin geldiği IP (panel, güvendiği vekilin başlığından verir) */
+  return async function isle(i: Request, adres: string): Promise<Response | null> {
+    const yol = new URL(i.url).pathname.replace(/\/$/, ''); if (!IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
+    if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+    if (yol === '/izle/bak' || yol === '/izle/sec') {
+      if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
+      // Başka bir site izleyicinin tarayıcısından istek atamasın
+      const kay = i.headers.get('sec-fetch-site'); if (kay && kay !== 'same-origin') return json(403, { hata: 'yasak' });
+      const v = await govde(i); if (!v) return json(400, { hata: SEC_METNI.gecersiz });
+      if (sinir.dolu(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+      const k = typeof v.k === 'string' && KOD.test(v.k) ? v.k : null, b = typeof v.b === 'string' && KOD.test(v.b) ? v.b : null; if (!k) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
+      if (!sinir.gec(`k|${adres}|${b ?? ''}`, SINIR.kisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+      if (yol === '/izle/bak') {
+        const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
+        return json(200, d.surum === v.s ? { surum: d.surum, degismedi: true } : d);
+      }
+      if (!b) return json(400, { hata: SEC_METNI.gecersiz });
+      if (!sinir.gec(`s|${b}`, SINIR.secKisi, SINIR.dakika) || !sinir.gec(`t|${adres}`, SINIR.secAdres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+      const ad = adDenetle(v.ad); if ('neden' in ad) return json(422, { hata: SEC_METNI[ad.neden] }); if (v.taraf !== 'ferhat' && v.taraf !== 'volkan') return json(400, { hata: SEC_METNI.gecersiz });
+      const s = await a.depo.sec(k, b, ad.ad, v.taraf); for (const o of sakli.keys()) if (o.startsWith(`${k}|`)) sakli.delete(o);
+      if (!s.ok) { if (s.neden === 'davet-yok') sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(s.neden === 'davet-yok' ? 404 : 409, { hata: SEC_METNI[s.neden] ?? SEC_METNI.gecersiz }); } return json(200, { ok: true });
+    }
+    if (i.method !== 'GET' && i.method !== 'HEAD') return json(405, { hata: 'yöntem' });
+    if (yol === '/izle') return new Response(IZLE_HTML, { headers: { ...ORTAK, 'Content-Type': 'text/html; charset=utf-8' } });
+    const ad = yol.endsWith('.js') ? 'izle.js' : 'izle.css';
+    try { return new Response(await a.dosya(ad), { headers: { ...ORTAK, 'Content-Type': ad === 'izle.js' ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8' } }); } catch { return json(503, { hata: 'Sayfa hazır değil.' }); }
+  };
+}

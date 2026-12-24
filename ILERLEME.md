@@ -8,7 +8,7 @@
 - [x] 3 Fırsat ve şans kartı ekranları
 - [x] 4 Şehir görseli (20'den fazla semt, 5 tur; Mac'te 3024×1890'da 60 kare/sn)
 - [x] 5 Rozet vitrini, başkanlık töreni, Defter
-- [ ] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri)
+- [x] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri; `node inceleme/izle-cek.mjs` baştan sona dener)
 - [ ] 7 Hava, olaylar, haber bandı, sokak görüntüsü
 - [ ] 8 Telefon denemesi (ev ağı), akıcılık, hata kontrolü
 - [ ] 9 Teslim: deneme çubuğu, teslim-2, YAYIN.md, SQL, rapor

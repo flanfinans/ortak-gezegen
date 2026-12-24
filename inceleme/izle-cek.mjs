@@ -1,0 +1,41 @@
+/**
+ * İzleyici sayfasını baştan sona dener: davet, QR'ın okunması, üç telefondan seçim, canlı skor, kilit, maç sonu, ev, iptal.
+ *   node inceleme/izle-cek.mjs   → .yerel-arac/inceleme/izle/*.png
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright');
+const PORT = 3219, K = '.yerel-arac/inceleme/izle'; mkdirSync(K, { recursive: true });
+const s = spawn('node', ['deneme/sunucu.mjs'], { env: { ...process.env, DENEME_PORT: PORT }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((r) => s.stdout.on('data', (d) => String(d).includes('Deneme:') && r()));
+const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const hata = [], izle = (p, ad) => { p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text()) && hata.push(`${ad}: ${m.text()}`)); p.on('pageerror', (e) => hata.push(`${ad}: ${e.message}`)); };
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms)), olc = (ad, v, h) => console.log(JSON.stringify(v) === JSON.stringify(h) ? 'TAMAM' : 'YANLIŞ', ad, JSON.stringify(v));
+try {
+  const c = await b.newContext({ viewport: { width: 1512, height: 982 }, deviceScaleFactor: 1 }), p = await c.newPage(); izle(p, 'oyun'); await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForFunction(() => document.documentElement.dataset.durum === 'hazir', null, { timeout: 60000 }); await p.evaluate(() => document.getElementById('gizle').click()); await bekle(6500);
+  const f = p.frames().find((x) => x !== p.mainFrame()), tikla = (m) => f.evaluate((x) => { const d = [...document.querySelectorAll('button')].find((q) => q.textContent.trim().startsWith(x)); d?.click(); return !!d; }, m), cek = (ad, q = p) => q.screenshot({ path: `${K}/${ad}.png` });
+  if (await tikla('Geç')) await bekle(500);
+  await tikla('Canlı maç'); await bekle(600); olc('hazırlıkta davet düğmesi', await tikla('İzleyici davet et'), true); await f.waitForSelector('.iz-qr'); await bekle(600); await cek('1-davet');
+  // QR'ı gerçekten oku (Chrome'un kendi okuyucusu; yoksa yalnız bildirilir)
+  const svg = await f.evaluate(() => new XMLSerializer().serializeToString(document.querySelector('.iz-qr')));
+  const q = await c.newPage(); await q.goto(`http://127.0.0.1:${PORT}/izle/yok`); writeFileSync(`${K}/qr.svg`, svg);
+  const okunan = await q.evaluate(async (s) => { if (!('BarcodeDetector' in window)) return 'okuyucu yok'; const i = new Image(); i.src = `data:image/svg+xml,${encodeURIComponent(s.replace('<svg', '<svg width="600" height="600"'))}`; await i.decode(); const t = document.createElement('canvas'); t.width = t.height = 600; t.getContext('2d').drawImage(i, 0, 0, 600, 600); return (await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(t)).map((x) => x.rawValue); }, svg).catch((e) => e.message); await q.close();
+  const baglanti = await p.evaluate(() => window.__davet?.()); console.log('QR okundu mu:', JSON.stringify(okunan) === JSON.stringify([baglanti]) ? 'TAMAM, bağlantıyla aynı' : okunan);
+  const telefon = async (ad) => { const t = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), s = await t.newPage(); izle(s, ad); await s.goto(baglanti); await s.waitForSelector('.iz-secim, .iz-bos, .iz-bilgi'); return s; };
+  const sec = async (s, ad, t) => { await s.click(`.iz-secim .${t}`); await s.fill('.iz-secim input', ad); await s.click('.iz-ana'); await bekle(700); return s.evaluate(() => document.querySelector('.iz-hata')?.textContent ?? document.querySelector('.iz-tarafim')?.innerText.replace(/\n/g, ' ') ?? ''); };
+  const ada = await telefon('ada'), mert = await telefon('mert'), can = await telefon('can'); await cek('2-bekleme', ada);
+  olc('uygunsuz ad', await sec(ada, 'siktir', 'ferhat'), 'Bu ad uygun değil, başka bir ad yaz.'); await cek('3-red', ada); olc('Ada', await sec(ada, 'Ada', 'ferhat'), 'Ada, Ferhat tribünündesin. Değiştir'); olc('aynı ad', await sec(mert, 'ada', 'volkan'), 'Bu ad alınmış, başka bir ad yaz.'); olc('Mert', await sec(mert, 'Mert', 'volkan'), 'Mert, Volkan tribünündesin. Değiştir');
+  await tikla('Maçı başlat'); await bekle(3500); await p.mouse.click(700, 300); const yaz = async (...l) => { for (const x of l) for (const h of String(x)) await p.keyboard.press(h); }, tur = async (n) => { await yaz(n); if (n < 19) await p.keyboard.press('Enter'); await bekle(250); };
+  await tur(100); await tur(60); await bekle(2300); await cek('4-canli', ada); olc('skor izleyicide', await ada.evaluate(() => [...document.querySelectorAll('.iz-kalan')].map((e) => +e.textContent)), await f.evaluate(() => [...document.querySelectorAll('.mc-kalan')].map((e) => +e.textContent)));
+  await tur(180); await bekle(1900); await cek('5-180', ada); await bekle(4500); await p.keyboard.press(' '); await tur(45); await tur(140); await tur(26); await bekle(300); const son = await f.evaluate(() => +document.querySelector('.is-sira .mc-kalan').textContent); await tur(son); await bekle(500); await p.keyboard.press('3'); await bekle(2500);
+  await p.keyboard.press(' '); olc('ilk oyundan sonra seçim kapalı', await can.evaluate(() => document.querySelector('.iz-bilgi')?.textContent), 'İlk oyun bitti, taraf seçimi kapandı.'); await cek('6-kilit', can); await cek('7-mac-ekrani');
+  await tikla('İzleyiciler'); await bekle(500); await cek('8-mac-davet'); await p.keyboard.press('Escape');
+  // Ferhat kalan 4 oyunu alır
+  const kim = () => f.evaluate(() => document.querySelector('.is-sira h2')?.textContent), kalan = () => f.evaluate(() => +(document.querySelector('.is-sira .mc-kalan')?.textContent ?? 0)); for (let i = 0; i < 160; i++) { if (await f.$('.mc-son')) break; if (await f.$('.mc-firsat')) await p.keyboard.press('r'); if (await f.$('.mc-kacinci')) { await p.keyboard.press('3'); await bekle(250); await p.keyboard.press(' '); await bekle(400); continue; } await p.keyboard.press(' '); const k = await kalan(), w = await kim(); if (!w) { await bekle(200); continue; } await tur(w.startsWith('Volkan') ? 0 : k > 230 ? 180 : k > 170 ? k - 120 : k); }
+  await bekle(2600); await cek('9-son'); await cek('10-izleyici-son', ada); console.log('izleyicide:', (await ada.evaluate(() => document.querySelector('.iz-kazanan')?.innerText ?? '')).replace(/\n+/g, ' / '));
+  const evOnce = await f.evaluate(() => document.querySelector('.mc-sehirde')?.innerText.replace(/\n+/g, ' / ')); console.log('oyunda:', evOnce); await p.keyboard.press('Enter'); await bekle(4500); await cek('11-kayit'); console.log('kayıtta:', JSON.stringify(await p.evaluate(() => window.__sonDokum?.())));
+  await bekle(1500); olc('maçtan sonra bağlantı açık', await can.evaluate(() => !!document.querySelector('.iz-kazanan')), true);
+  // yeni davet eskisini kapatır; iptal
+  for (let i = 0; i < 20 && !(await f.$('.is-mac-ac:not([inert] *)')); i++) await bekle(500); await tikla('Canlı maç'); await bekle(500); await tikla('İzleyici davet et'); await bekle(1200); const yeni = await p.evaluate(() => window.__davet?.()); olc('yeni bağlantı farklı', yeni !== baglanti, true); await can.reload(); await bekle(1500); olc('eski bağlantı kapandı', await can.evaluate(() => document.querySelector('h1')?.textContent), 'Bu davet kapandı'); await cek('12-kapandi', can);
+  await can.goto(yeni).catch(() => null); await bekle(2500); olc('yeni bağlantı açıldı', await can.evaluate(() => !!document.querySelector('.iz-secim')), true); for (let i = 0; i < 60 && (await f.$('.ist-haber, .ist-perde, .is-sahne')); i++) await bekle(500); if (!(await f.$('.iz-qr'))) { await tikla('Canlı maç'); await bekle(600); } olc('iptal düğmesi', await tikla('Daveti iptal et'), true); await bekle(2600); await cek('13-iptal'); olc('iptal izleyicide işledi', await can.evaluate(() => document.querySelector('h1')?.textContent), 'Bu davet kapandı');
+} catch (e) { console.log('HATA', e.message); } finally { console.log(hata.length ? hata.slice(0, 12).join('\n') : 'konsol temiz'); await b.close(); s.kill(); }

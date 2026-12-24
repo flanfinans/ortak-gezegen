@@ -1,0 +1,135 @@
+/**
+ * İzleyici odası: maç için açılan davet, canlı yayın kaydı ve izleyicilerin taraf seçimi. Kuralların tek yeri burasıdır;
+ * deneme sunucusu bu sınıfı doğrudan kullanır, ortak alandaki SQL (yayin/istanbul.sql, "izleme" bölümü) aynı kuralları uygular.
+ *
+ *  - Davet kodu 128 bit rastgeledir; yalnız özeti (SHA-256) saklanır. Aynı anda tek davet geçerlidir.
+ *  - Davet ilk yayınla bir maça bağlanır, başka maçta kullanılamaz. Maç bitince 2 saat, en geç 12 saat sonra kapanır; iptal edilebilir.
+ *  - İzleyici yalnız Yayin'daki alanları görür: skor, tur puanları, semtlerin kimde olduğu. Para, ödül, e-posta, başka maç yoktur.
+ *  - Seçim ilk oyun bitene kadar yapılır ve değiştirilir; sonra kilitlenir. Kilit geri açılmaz.
+ */
+import { ORANLAR, SEMTLER, taraf, type Taraf } from './kurallar';
+import type { Firsat } from './dokum';
+import { macAc, macHesapla, type MacDurumu, type No } from './mac';
+
+export const KOD = /^[A-Za-z0-9_-]{22}$/;
+export const IZLEYICI = { azamiSaat: 12, yayinAzami: 14_000, olayAzami: 900 };
+
+/** İzleyicinin gördüğü her şey */
+export type Yayin = {
+  s: 1; /** maçın başlangıcı ve son oyunun bitişi (ms) */ b: number; z: number; ad: [string, string]; ba: No; p: number;
+  /** tur puanı ≥ 0 · bitiren ok −1…−3 · kabul edilen fırsat */ e: (number | Firsat)[];
+  /** SEMTLER sırasıyla her semt için bir harf: f, v ya da nokta */ sahip: string;
+  /** düelloda ortadaki semtler */ d?: [string, string]; /** maç sonunda ev eklenen semt */ ev?: string;
+};
+export type Sayi = Record<Taraf, number>;
+export type Adlar = Record<Taraf, string[]>;
+export type Bakis = { surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null };
+
+const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
+const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v);
+
+/** Oyuncudan gelen yayını denetler; yalnız bilinen alanlardan yeni bir nesne kurar */
+export function yayinDenetle(v: unknown): { yayin: Yayin; mac: MacDurumu } | null {
+  const y = v as Partial<Yayin> | null;
+  if (!y || typeof y !== 'object' || y.s !== 1 || !tam(y.b, 1e12, 1e13) || !tam(y.z, y.b, y.b + 48 * 3_600_000)) return null;
+  if (!Array.isArray(y.ad) || y.ad.length !== 2 || y.ad.some((a) => typeof a !== 'string' || a.length > 20) || !taraf(y.ad[0]) || !taraf(y.ad[1]) || taraf(y.ad[0]) === taraf(y.ad[1])) return null;
+  if ((y.ba !== 1 && y.ba !== 2) || y.p !== 501 || !Array.isArray(y.e) || y.e.length > IZLEYICI.olayAzami) return null;
+  if (typeof y.sahip !== 'string' || y.sahip.length !== SEMTLER.length || !/^[fv.]*$/.test(y.sahip)) return null;
+  const e: (number | Firsat)[] = [];
+  for (const x of y.e) {
+    if (tam(x, -3, 180) && !Object.is(x, -0)) { e.push(x); continue; }
+    const f = x as Firsat | null; if (!f || typeof f !== 'object' || !tam(f.o, 0, 8)) return null;
+    if (f.t === 'kira') e.push({ o: f.o, t: 'kira' }); else if (f.t === 'duello' && semtMi(f.a) && semtMi(f.b)) e.push({ o: f.o, t: 'duello', a: f.a, b: f.b }); else return null;
+  }
+  const yayin: Yayin = { s: 1, b: y.b, z: y.z, ad: [ORANLAR.oyuncular[taraf(y.ad[0])!], ORANLAR.oyuncular[taraf(y.ad[1])!]], ba: y.ba, p: 501, e, sahip: y.sahip };
+  if (y.d !== undefined) { if (!Array.isArray(y.d) || y.d.length !== 2 || !semtMi(y.d[0]) || !semtMi(y.d[1])) return null; yayin.d = [y.d[0], y.d[1]]; }
+  if (y.ev !== undefined) { if (!semtMi(y.ev)) return null; yayin.ev = y.ev; }
+  if (JSON.stringify(yayin).length > IZLEYICI.yayinAzami) return null;
+  const mac = yayinMaci(yayin); return mac ? { yayin, mac } : null;
+}
+/** Yayından skor (izleyici sayfası ve sunucu aynı işlevi kullanır) */
+export function yayinMaci(y: Yayin): MacDurumu | null {
+  const l = macAc({ s: 1, b: y.b, z: y.z, ad: y.ad, ba: y.ba, p: y.p, k: '', e: y.e, g: [], u: 0 }); if (!l) return null;
+  const d = macHesapla(l); return d.basladi ? d : null;
+}
+
+// ---------------------------------------------------------------- takma ad
+const HARF: Record<string, string> = { ı: 'i', ş: 's', ğ: 'g', ü: 'u', ö: 'o', ç: 'c', â: 'a', î: 'i', û: 'u', '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't' };
+const duz = (s: string) => [...s.toLocaleLowerCase('tr-TR').normalize('NFC')].map((c) => HARF[c] ?? c).join('').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(.)\1+/g, '$1');
+const liste = (s: string) => s.split(' ').map(duz);
+/** Adın içinde nerede geçerse geçsin reddedilen kökler; kısa olanlar yalnız tek başına kelimeyse (Cam, Klasik, Müzik serbest) */
+const KOK = liste('orospu yarrak amcik siktir sikis sikem sikey gotveren gotun pezevenk ibne kahpe kaltak surtuk gavat serefsiz hastir fuck bitch nigger hitler porno vajina penis fasist terorist');
+const KELIME = new Set(liste('am amk aq amq mk sik sikik got gotu oc pic bok sg pust dalyarak nazi pkk isid feto'));
+const AYRILMIS = new Set(liste('ferhat volkan admin yonetici sistem hakem sunucu'));
+export type AdNeden = 'ad-kisa' | 'ad-uzun' | 'ad-harf' | 'ad-uygunsuz' | 'ad-ayrilmis';
+/** Takma ad: 2–16 harf ya da rakam; bağlantı, telefon, küfür ve oyuncu adı olamaz */
+export function adDenetle(v: unknown, enUzun = ORANLAR.izleyici.adUzunlugu): { ad: string } | { neden: AdNeden } {
+  if (typeof v !== 'string' || v.length > 200) return { neden: 'ad-harf' };
+  const ad = v.normalize('NFKC').replace(/\s+/g, ' ').trim(), n = [...ad].length;
+  if (n < 2) return { neden: 'ad-kisa' }; if (n > enUzun) return { neden: 'ad-uzun' };
+  if (!/^[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû0-9 .'_-]+$/.test(ad) || !/[A-Za-zÇĞİÖŞÜçğıöşü]{2}/.test(ad) || /(www|http|\.(com|net|org|tr|io|me)\b)/i.test(ad) || ad.replace(/\D/g, '').length > 4) return { neden: 'ad-harf' };
+  const kel = duz(ad).split(/[ .'_-]+/).filter(Boolean), bitisik = kel.join('');
+  if (kel.some((k) => KELIME.has(k)) || KELIME.has(bitisik) || KOK.some((k) => bitisik.includes(k))) return { neden: 'ad-uygunsuz' };
+  if (AYRILMIS.has(bitisik)) return { neden: 'ad-ayrilmis' };
+  return { ad };
+}
+export type SecNeden = AdNeden | 'ad-alinmis' | 'davet-yok' | 'kilitli' | 'dolu' | 'gecersiz';
+export const SEC_METNI: Record<SecNeden, string> = {
+  'ad-kisa': 'En az 2 harf yaz.', 'ad-uzun': `En çok ${ORANLAR.izleyici.adUzunlugu} harf olabilir.`, 'ad-harf': 'Yalnız harf ve birkaç rakam kullan.', 'ad-uygunsuz': 'Bu ad uygun değil, başka bir ad yaz.',
+  'ad-ayrilmis': 'Oyuncuların adı kullanılamaz.', 'ad-alinmis': 'Bu ad alınmış, başka bir ad yaz.', 'davet-yok': 'Bu davet kapandı.', kilitli: 'İlk oyun bitti, seçim kapandı.', dolu: 'Tribün doldu; maçı izlemeye devam edebilirsin.', gecersiz: 'İstek geçersiz.',
+};
+
+// ---------------------------------------------------------------- oda
+type Izleyici = { kimlik: string; ad: string; anahtar: string; taraf: Taraf };
+type Davet = { ozet: string; acan: Taraf; acildi: number; kapanir: number; b: number | null; yayin: Yayin | null; kilit: boolean; bitti: boolean; iptal: boolean; surum: number; izleyici: Izleyici[] };
+export type OdaAyar = { saat: () => number; rastgele: () => string; ozet: (s: string) => Promise<string> };
+/** Bellekte duran oda (deneme sunucusu ve testler) */
+export class IzleyiciOdasi {
+  private l: Davet[] = [];
+  constructor(private a: OdaAyar) {}
+  private acik(d: Davet) { return !d.iptal && this.a.saat() < d.kapanir; }
+  private son() { const d = this.l.at(-1); return d && this.acik(d) ? d : null; }
+  private bul = async (kod: unknown) => { if (typeof kod !== 'string' || !KOD.test(kod)) return null; const o = await this.a.ozet(kod); return this.l.find((d) => d.ozet === o && this.acik(d)) ?? null; };
+  private sayi(d: Davet): Sayi { const n = { ferhat: 0, volkan: 0 }; for (const i of d.izleyici) n[i.taraf]++; return n; }
+  private adlar(d: Davet): Adlar { const y: Adlar = { ferhat: [], volkan: [] }; for (const i of d.izleyici) y[i.taraf].push(i.ad); return y; }
+
+  // —— oyuncu tarafı: çağıran, oturumu açık iki oyuncudan biri olmalı
+  /** Yeni davet açar; önceki davet kapanır */
+  async ac(acan: Taraf) {
+    for (const d of this.l) d.iptal = true;
+    const kod = this.a.rastgele(); if (!KOD.test(kod)) throw new Error('kod üretilemedi'); const t = this.a.saat();
+    this.l.push({ ozet: await this.a.ozet(kod), acan, acildi: t, kapanir: t + IZLEYICI.azamiSaat * 3_600_000, b: null, yayin: null, kilit: false, bitti: false, iptal: false, surum: 1, izleyici: [] }); if (this.l.length > 20) this.l.shift();
+    return { kod, kapanir: this.l.at(-1)!.kapanir };
+  }
+  iptal() { const d = this.son(); if (d) d.iptal = true; return !!d; }
+  /** Canlı skoru yazar (yayin yoksa yalnız sorar) */
+  yay(v?: unknown): { acik: boolean; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number } | { acik: false } {
+    const d = this.son(); if (!d) return { acik: false };
+    if (v !== undefined && v !== null) {
+      const y = yayinDenetle(v); if (!y) throw new Error('Yayın geçersiz.');
+      if (d.b === null) d.b = y.yayin.b; if (d.b !== y.yayin.b) return { acik: false }; // davet başka maçın
+      if (y.mac.skor[1] + y.mac.skor[2] > 0) d.kilit = true;
+      const bitti = !!y.mac.kazanan, t = this.a.saat(); if (bitti && !d.bitti) d.kapanir = Math.min(d.acildi + IZLEYICI.azamiSaat * 3_600_000, t + ORANLAR.izleyici.sureSaat * 3_600_000); else if (!bitti && d.bitti) d.kapanir = d.acildi + IZLEYICI.azamiSaat * 3_600_000;
+      d.bitti = bitti; if (JSON.stringify(d.yayin) !== JSON.stringify(y.yayin)) { d.yayin = y.yayin; d.surum++; }
+    }
+    return { acik: true, sayi: this.sayi(d), adlar: this.adlar(d), kilit: d.kilit, kapanir: d.kapanir };
+  }
+  /** Maçın dökümüne yazılacak seçimler: yalnız o maça bağlı, iptal edilmemiş davetten */
+  secimler(baslangic: number): { i: Sayi; a: Adlar } | null { const d = this.l.find((x) => x.b === baslangic && !x.iptal); return d && d.izleyici.length ? { i: this.sayi(d), a: this.adlar(d) } : null; }
+
+  // —— herkese açık taraf: yalnız kodu bilen
+  async bak(kod: unknown, kimlik?: unknown): Promise<Bakis | null> {
+    const d = await this.bul(kod); if (!d) return null; const o = typeof kimlik === 'string' && KOD.test(kimlik) ? await this.a.ozet(kimlik) : null, i = o ? d.izleyici.find((x) => x.kimlik === o) : null;
+    return { surum: d.surum, yayin: d.yayin, kilit: d.kilit, bitti: d.bitti, kapanir: d.kapanir, sayi: this.sayi(d), adlar: d.bitti ? this.adlar(d) : null, ben: i ? { ad: i.ad, taraf: i.taraf } : null };
+  }
+  async sec(kod: unknown, kimlik: unknown, ad: unknown, t: unknown): Promise<{ ok: true } | { ok: false; neden: SecNeden }> {
+    const d = await this.bul(kod); if (!d) return { ok: false, neden: 'davet-yok' };
+    if (typeof kimlik !== 'string' || !KOD.test(kimlik) || (t !== 'ferhat' && t !== 'volkan')) return { ok: false, neden: 'gecersiz' };
+    const a = adDenetle(ad); if ('neden' in a) return { ok: false, neden: a.neden };
+    const o = await this.a.ozet(kimlik); if (d.kilit || d.bitti) return { ok: false, neden: 'kilitli' }; // özet beklenirken oyun bitmiş olabilir: denetim en sonda
+    const anahtar = duz(a.ad).replace(/[ .'_-]/g, ''), ben = d.izleyici.find((x) => x.kimlik === o);
+    if (d.izleyici.some((x) => x !== ben && x.anahtar === anahtar)) return { ok: false, neden: 'ad-alinmis' };
+    if (ben) { ben.ad = a.ad; ben.anahtar = anahtar; ben.taraf = t; } else { if (d.izleyici.length >= ORANLAR.izleyici.enFazla) return { ok: false, neden: 'dolu' }; d.izleyici.push({ kimlik: o, ad: a.ad, anahtar, taraf: t }); }
+    d.surum++; return { ok: true };
+  }
+}

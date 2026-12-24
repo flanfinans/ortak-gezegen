@@ -47,7 +47,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'izleyici-paylas' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -71,6 +71,16 @@ export const VARLIK = {
 type VarlikListesi = Map<string, { h: string; b: number }>;
 /** Hatası sürümü düşürmeyen, zararsız tarayıcı uyarıları */
 const ZARARSIZ = /ResizeObserver loop/i;
+/** İstanbul'un sınır kutusu (derece): bunun dışındaki nokta için sokak görüntüsü açılmaz */
+export const ISTANBUL = { enlemAz: 40.75, enlemCok: 41.65, boylamAz: 27.9, boylamCok: 30.0 };
+/** Google Sokak Görünümü'nün anahtarsız resmî bağlantısı; sayılar geçersizse null */
+export function sokakAdresi(enlem: unknown, boylam: unknown): string | null {
+  if (typeof enlem !== 'number' || typeof boylam !== 'number' || !Number.isFinite(enlem) || !Number.isFinite(boylam)) return null;
+  if (enlem < ISTANBUL.enlemAz || enlem > ISTANBUL.enlemCok || boylam < ISTANBUL.boylamAz || boylam > ISTANBUL.boylamCok) return null;
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${enlem.toFixed(6)},${boylam.toFixed(6)}`;
+}
+/** Davet bağlantısı: yalnız bu biçim paylaşılır */
+const DAVET_BAGLANTISI = /^https?:\/\/[a-z0-9.:-]{1,120}\/izle#[A-Za-z0-9_-]{22}$/i;
 
 async function metin(url: string) {
   const r = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -212,6 +222,24 @@ export function ortakGezegenAc(a: EvAyar) {
     return { tam: tamMi(), uyanik: !!uyku };
   };
 
+  // --- davet bağlantısı ve sokak görüntüsü: modül adres veremez, ikisini de ev sahibi bilir ya da kurar
+  let sonDavet: string | null = null, sokakKarti: HTMLElement | null = null;
+  const paylas = async () => {
+    if (!sonDavet) return { yol: 'olmadi' };
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Canlı maç', url: sonDavet }); return { yol: 'paylasildi' }; } } catch (e) { if ((e as Error).name === 'AbortError') return { yol: 'olmadi' }; }
+    try { await navigator.clipboard.writeText(sonDavet); return { yol: 'kopyalandi' }; } catch { return { yol: 'olmadi' }; }
+  };
+  /** Dokunma izni çerçeveden panele geçmediyse (bazı tarayıcılar) panelin kendi düğmesi gösterilir; ona dokunan açar */
+  const sokakAc = (v: Record<string, unknown>) => {
+    const adres = sokakAdresi(v.enlem, v.boylam); if (!adres) throw new Error('Bu nokta İstanbul sınırının dışında.');
+    sokakKarti?.remove(); sokakKarti = null;
+    const b = document.createElement('a'); b.href = adres; b.target = '_blank'; b.rel = 'noopener noreferrer';
+    if (navigator.userActivation?.isActive) { b.click(); return { acildi: true }; }
+    const k = document.createElement('div'), x = document.createElement('button');
+    k.style.cssText = 'position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;gap:8px;padding:10px;border-radius:14px;background:#15242f;font:600 16px system-ui,sans-serif'; b.textContent = 'Sokak görüntüsünü aç'; b.style.cssText = 'padding:12px 16px;border-radius:9px;background:#e0a11b;color:#15242f;text-decoration:none'; x.type = 'button'; x.textContent = 'Vazgeç'; x.style.cssText = 'padding:12px;border:0;background:none;color:#fff;font:inherit';
+    const kapa = () => { k.remove(); if (sokakKarti === k) sokakKarti = null; }; b.addEventListener('click', () => setTimeout(kapa, 0)); x.addEventListener('click', kapa); k.append(b, x); a.kap.appendChild(k); sokakKarti = k; return { acildi: false };
+  };
+
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
@@ -296,7 +324,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -344,6 +372,8 @@ export function ortakGezegenAc(a: EvAyar) {
       return;
     }
     if (islem === 'ekran') { cevap(id, true, await ekranIsle(m.veri)); return; }
+    if (islem === 'izleyici-paylas') { cevap(id, true, await paylas()); return; }
+    if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
       try {
@@ -354,7 +384,11 @@ export function ortakGezegenAc(a: EvAyar) {
       } catch (err) { cevap(id, false, (err as Error)?.message || 'Dosya alınamadı.'); }
       return;
     }
-    try { cevap(id, true, await a.islem(islem, m.veri)); } catch (err) { cevap(id, false, (err as Error)?.message || 'İşlem yapılamadı.'); }
+    try {
+      const c = await a.islem(islem, m.veri);
+      if (islem === 'izleyici-davet') { const b = (c as { baglanti?: unknown })?.baglanti; if (typeof b !== 'string' || !DAVET_BAGLANTISI.test(b)) throw new Error('Davet bağlantısı geçersiz.'); sonDavet = b; }
+      cevap(id, true, c);
+    } catch (err) { cevap(id, false, (err as Error)?.message || 'İşlem yapılamadı.'); }
   };
   addEventListener('message', dinle);
 
@@ -367,7 +401,7 @@ export function ortakGezegenAc(a: EvAyar) {
     surum: () => (hazir ? surum : ''),
     /** Yeniden dene (hata ekranından) */
     yeniden() { surum = ''; void adaylar(a).then((l) => { sira = l; sonraki('yeniden'); }); },
-    birak() { bitti = true; removeEventListener('message', dinle); document.removeEventListener('visibilitychange', gorunum); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
+    birak() { bitti = true; removeEventListener('message', dinle); document.removeEventListener('visibilitychange', gorunum); sokakKarti?.remove(); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
   };
 }
 export type OrtakGezegenEv = ReturnType<typeof ortakGezegenAc>;

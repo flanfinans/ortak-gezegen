@@ -71,3 +71,12 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Gökdelenlerin cephe düzeni, cam rengi ve tepe ışığı tahmindir; gerçek kulelerin birebir kopyası değildir.
 - Otel çerçevesi tel kutu değil, saçak ve köşelerde ışık şerididir; yakında duvardaki ince çizgiye döner.
 - Gece gökyüzü koyu lacivert, sokak lambaları sıcak sarı; ışık yoğunluğu merkezde artar.
+
+## İzleyiciler (24.12.2026)
+- Davet maçtan önce ya da maç sırasında açılır. Aynı anda tek davet geçerlidir; yenisi eskisini kapatır.
+- Maç bitmezse davet en geç 12 saat sonra kapanır (maç biterse 2 saat).
+- Takma ad 2–16 harf. Seçim ilk oyun bitene kadar değiştirilebilir; sonra gelen yalnız izler.
+- En çok 60 taraftar. Taraftar adları maç bitince görünür, maç sürerken yalnız sayılar.
+- İptal edilen davetin seçimleri sayılmaz. Evin konacağı semt maçın başlangıç anından hesaplanır, kimse seçemez.
+- Simülatör maçı gerçek panelde izleyiciye açılmaz (denemede açılır).
+- Sayfayı Ferhat'ın paneli sunar; davet kodu adreste "#" sonrasındadır, sunucu kayıtlarına düşmez.

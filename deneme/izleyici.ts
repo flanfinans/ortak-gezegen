@@ -1,0 +1,35 @@
+/**
+ * Deneme sunucusunun izleyici kısmı: oda bellekte durur, pencere kapanınca silinir. Oyuncu yolu (/deneme/izleyici) yalnız bu
+ * bilgisayardan ve sayfaya verilen anahtarla çalışır; izleyici yolu (/izle) gerçek paneldekiyle aynı koddur.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { izleyiciSunucusu, type IzleyiciAyar } from '../ev-sahibi/izleyici-sunucu';
+import { IzleyiciOdasi } from '../src/ortak/istanbul/izleyici';
+
+export const ANAHTAR = randomBytes(24).toString('base64url');
+export const yerelMi = (i: IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(i.socket.remoteAddress ?? '');
+export function izleyiciKur(a: { taban: () => string; dosya: IzleyiciAyar['dosya'] }) {
+  const oda = new IzleyiciOdasi({ saat: Date.now, rastgele: () => randomBytes(16).toString('base64url'), ozet: async (s) => createHash('sha256').update(s).digest('hex') });
+  const isle = izleyiciSunucusu({ depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t) }, dosya: a.dosya });
+  const anahtarli = (v: unknown) => { const x = Buffer.from(String(v ?? '')), y = Buffer.from(ANAHTAR); return x.length === y.length && timingSafeEqual(x, y); };
+  return {
+    /** Node isteğini Request'e çevirip açık yola verir */
+    async acik(i: IncomingMessage, govde: Buffer | null) {
+      const h = new Headers(); for (const k of ['content-type', 'sec-fetch-site']) { const v = i.headers[k]; if (typeof v === 'string') h.set(k, v); }
+      return isle(new Request(new URL(i.url ?? '/', a.taban()), { method: i.method, headers: h, ...(i.method === 'POST' ? { body: new Uint8Array(govde ?? Buffer.alloc(0)) } : {}) }), i.socket.remoteAddress ?? '');
+    },
+    /** Oyuncu yolu: { ne: 'ac' | 'yay' | 'kapat' | 'secim' } */
+    async oyuncu(i: IncomingMessage, govde: Buffer): Promise<{ kod: number; veri: unknown }> {
+      if (!yerelMi(i) || !anahtarli(i.headers['x-deneme'])) return { kod: 403, veri: { hata: 'Bu işlem yalnız deneme bilgisayarında.' } };
+      try {
+        const v = JSON.parse(govde.toString('utf8')) as { ne?: string; yayin?: unknown; baslangic?: unknown };
+        if (v.ne === 'ac') { const d = await oda.ac('ferhat'); return { kod: 200, veri: { baglanti: `${a.taban()}izle#${d.kod}`, kapanir: d.kapanir } }; }
+        if (v.ne === 'yay') return { kod: 200, veri: oda.yay(v.yayin) };
+        if (v.ne === 'kapat') return { kod: 200, veri: { kapandi: oda.iptal() } };
+        if (v.ne === 'secim') return { kod: 200, veri: oda.secimler(Number(v.baslangic)) };
+        return { kod: 400, veri: { hata: 'İstek geçersiz.' } };
+      } catch (e) { return { kod: 400, veri: { hata: (e as Error).message } }; }
+    },
+  };
+}

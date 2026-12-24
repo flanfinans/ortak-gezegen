@@ -1,0 +1,105 @@
+/**
+ * İzleyici sayfası (/izle#<davet kodu>): telefonda canlı skor, kutlamalar, küçük harita ve taraf seçimi. Yalnız /izle/bak ve
+ * /izle/sec yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
+ */
+import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ORANLAR, SEMTLER, taraf, type Taraf } from '../ortak/istanbul/kurallar';
+import { MAC_HEDEF, bitisYolu, digerNo, ortalama, type MacDurumu, type No } from '../ortak/istanbul/mac';
+import { KOD, yayinMaci, type Bakis, type Yayin } from '../ortak/istanbul/izleyici';
+import { adi, semtBul } from '../istanbul/arayuz/mantik';
+import { Isaret } from '../istanbul/arayuz/parca';
+import { KutlamaKatmani, type Gosteri } from '../istanbul/mac/Kutlama';
+import harita from './harita.json';
+import '../istanbul/mac/mac.css';
+import './izle.css';
+
+const TARAF: Taraf[] = ['ferhat', 'volkan'], SURE: Record<Gosteri['tur'], number> = { yuz: 1500, yuzkirk: 2500, yuzseksen: 5600, bitis: 4000, oyun: 2100, mac: 6200 };
+const ondalik = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const rastgele = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/** Bu telefonun bu davetteki gizli kimliği; sayfa yenilenince seçim kaybolmasın */
+function kimlikAl(kod: string) { try { const v = JSON.parse(localStorage.getItem('izle') ?? 'null') as { k?: string; b?: string } | null; if (v?.k === kod && KOD.test(v.b ?? '')) return v.b!; const b = rastgele(); localStorage.setItem('izle', JSON.stringify({ k: kod, b })); return b; } catch { return rastgele(); } }
+class Hata extends Error { constructor(readonly kod: number, m: string) { super(m); } }
+async function iste<T>(yol: 'bak' | 'sec', v: unknown): Promise<T> {
+  const r = await fetch(`/izle/${yol}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) }), c = (await r.json().catch(() => ({}))) as T & { hata?: string };
+  if (!r.ok) throw new Hata(r.status, c.hata || 'Bağlantı kurulamadı.'); return c;
+}
+/** İki yayın arasında olanın kutlaması; aradaki turlar kaçmış olabilir, en büyüğü gösterilir */
+function kutlama(a: MacDurumu, b: MacDurumu, kim: (n: No) => Taraf): Omit<Gosteri, 'no'>[] {
+  const l: Omit<Gosteri, 'no'>[] = [], skor = `${b.skor[1]}–${b.skor[2]}`; if (b.skor[1] + b.skor[2] < a.skor[1] + a.skor[2]) return l;
+  for (const n of [1, 2] as No[]) { const x = a.ist[n], y = b.ist[n]; if (y.yuzSeksen > x.yuzSeksen) l.push({ tur: 'yuzseksen', kim: kim(n), yazi: '180' }); else if (!l.length && y.yuzKirk > x.yuzKirk && b.sonAtis?.oyuncu === n && b.sonAtis.puan >= 140) l.push({ tur: 'yuzkirk', kim: kim(n), yazi: String(b.sonAtis.puan) }); else if (!l.length && y.yuz > x.yuz && b.sonAtis?.oyuncu === n && b.sonAtis.puan >= 100) l.push({ tur: 'yuz', kim: kim(n), yazi: String(b.sonAtis.puan) }); }
+  if (b.kazanan && !a.kazanan) return [...l.filter((g) => g.tur === 'yuzseksen'), { tur: 'mac', kim: kim(b.kazanan), yazi: `${b.skor[b.kazanan]}–${b.skor[digerNo(b.kazanan)]}` }];
+  for (const n of [1, 2] as No[]) if (b.skor[n] > a.skor[n]) { const p = b.ist[n].bitisler.at(-1) ?? 0; l.push(p >= 100 ? { tur: 'bitis', kim: kim(n), yazi: String(p), alt: skor } : { tur: 'oyun', kim: kim(n), yazi: skor, alt: `${p} bitirdi` }); }
+  return l;
+}
+
+function Harita({ y }: { y: Yayin }) {
+  const orta = new Set(y.d ?? []), say = (h: string) => [...y.sahip].filter((x) => x === h).length;
+  return (
+    <figure className="iz-harita">
+      <svg viewBox={`0 0 ${harita.en} ${harita.boy}`} role="img" aria-label={`Ferhat ${say('f')} semt, Volkan ${say('v')} semt`}>
+        {harita.yol.map((d, i) => d && <path key={i} d={d} className={y.sahip[i] === 'f' ? 'f' : y.sahip[i] === 'v' ? 'v' : ''} />)}
+        {SEMTLER.map((s, i) => (orta.has(s.id) || y.ev === s.id) && harita.yol[i] && <path key={s.id} d={harita.yol[i]} className="orta" />)}
+      </svg>
+      <figcaption><span><Isaret kim="ferhat" />{say('f')} semt</span><span><Isaret kim="volkan" />{say('v')} semt</span>{y.d && <span>Bu maçta ortada: <b>{semtBul(y.d[0]).ad}</b> ve <b>{semtBul(y.d[1]).ad}</b></span>}<small>Harita © OpenStreetMap katkıcıları</small></figcaption>
+    </figure>
+  );
+}
+
+function Secim({ v, kod, kimlik, onSecti }: { v: Bakis; kod: string; kimlik: string; onSecti: () => void }) {
+  const [ad, setAd] = useState(v.ben?.ad ?? ''), [t, setT] = useState<Taraf | null>(v.ben?.taraf ?? null), [acik, setAcik] = useState(false), [hata, setHata] = useState(''), [mesgul, setMesgul] = useState(false);
+  if (v.kilit || v.bitti) return v.ben ? <p className={`iz-tarafim ${v.ben.taraf}`}><Isaret kim={v.ben.taraf} />{v.ben.ad}, {adi(v.ben.taraf)} tribünündesin.</p> : <p className="iz-bilgi">İlk oyun bitti, taraf seçimi kapandı.</p>;
+  if (v.ben && !acik) return <p className={`iz-tarafim ${v.ben.taraf}`}><Isaret kim={v.ben.taraf} />{v.ben.ad}, {adi(v.ben.taraf)} tribünündesin.<button type="button" onClick={() => setAcik(true)}>Değiştir</button></p>;
+  const gonder = async (e: FormEvent) => { e.preventDefault(); if (!t || mesgul) return; setMesgul(true); setHata(''); try { await iste('sec', { k: kod, b: kimlik, ad, taraf: t }); setAcik(false); onSecti(); } catch (x) { setHata((x as Error).message); } finally { setMesgul(false); } };
+  return (
+    <form className="iz-secim" onSubmit={(e) => void gonder(e)}>
+      <h2>Kimi tutuyorsun?</h2>
+      <div role="radiogroup" aria-label="Taraf">{TARAF.map((k) => <button key={k} type="button" role="radio" aria-checked={t === k} className={k} onClick={() => setT(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
+      <label><span>Takma adın</span><input value={ad} maxLength={ORANLAR.izleyici.adUzunlugu} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => setAd(e.target.value)} /></label>
+      {hata && <p className="iz-hata" role="alert">{hata}</p>}
+      <button type="submit" className="iz-ana" disabled={!t || ad.trim().length < 2 || mesgul}>{mesgul ? 'Gönderiliyor' : 'Tribüne geç'}</button>
+      <p className="iz-bilgi">Seçim ilk oyun bitene kadar değişebilir. Tuttuğun taraf kazanırsa bir semtine ev eklenir.</p>
+    </form>
+  );
+}
+
+function Sayfa({ kod }: { kod: string }) {
+  const kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  useEffect(() => {
+    let bitti = false, z = 0, surum = 0, hata = 0, suren = false;
+    const tur = async () => { clearTimeout(z); if (bitti || suren) return; suren = true; let ara = 1600;
+      try { const c = await iste<Bakis | { surum: number; degismedi: true }>('bak', { k: kod, b: kimlik, s: surum }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (sonBitti.current) ara = 15_000; }
+      catch (e) { if (e instanceof Hata && e.kod === 404) { bitti = true; setKapandi(true); return; } hata++; if (hata > 1) setKopuk(true); ara = Math.min(15_000, 2000 * hata); } finally { suren = false; }
+      if (!bitti && document.visibilityState === 'visible') z = window.setTimeout(() => void tur(), ara); };
+    const gorun = () => { if (document.visibilityState === 'visible') void tur(); }; hemen.current = () => { surum = 0; void tur(); }; void tur(); document.addEventListener('visibilitychange', gorun); return () => { bitti = true; clearTimeout(z); document.removeEventListener('visibilitychange', gorun); };
+  }, [kod, kimlik]);
+  const sonBitti = useRef(false); sonBitti.current = !!v?.bitti;
+  const d = useMemo(() => (v?.yayin ? yayinMaci(v.yayin) : null), [v?.yayin]), kim = (n: No) => taraf(d!.oyuncular[n - 1])!;
+  useEffect(() => { if (!d) return; const a = once.current; once.current = d; if (!a) return; const l = kutlama(a, d, kim); if (l.length) setSahne((s) => [...s.filter((g) => g.tur === 'mac'), ...l.map((g) => ({ ...g, no: ++no.current }))]); else if (d.ist[1].ok + d.ist[2].ok < a.ist[1].ok + a.ist[2].ok) setSahne([]); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ilk = sahne[0]; useEffect(() => { if (!ilk) return; const z = setTimeout(() => setSahne((s) => s.slice(1)), SURE[ilk.tur]); return () => clearTimeout(z); }, [ilk]);
+
+  if (kapandi) return <div className="iz-bos"><h1>Bu davet kapandı</h1><p>Bağlantı yalnız tek maç için geçerli. Yeni maçta yeni bir QR kod iste.</p></div>;
+  if (!v) return <div className="iz-bos"><h1>Canlı maç</h1><p>{kopuk ? 'Bağlantı kurulamadı, yeniden deneniyor.' : 'Skor geliyor.'}</p></div>;
+  const kaz = d?.kazanan ? kim(d.kazanan) : null, top = v.sayi.ferhat + v.sayi.volkan;
+  const kolon = (n: No) => { const t = kim(n), s = d!, sira = s.sira === n && !s.kazanan, i = s.ist[n], son = s.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], sa = s.sonAtis?.oyuncu === n ? s.sonAtis : null, yol = sira && !s.bekleyen ? bitisYolu(s.kalan[n]) : [];
+    return <section className={`iz-kisi ${t}${sira ? ' is-sira' : ''}`} aria-label={`${adi(t)}: ${s.kalan[n]} kaldı`}><h2><Isaret kim={t} />{adi(t)}</h2><ol aria-label={`${s.skor[n]} oyun`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < s.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={s.kalan[n]}>{s.kalan[n]}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : son ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? ondalik(ortalama(i)) : '–'}</dd></div></dl><p className="iz-yol">{yol.length ? yol.map((o, k) => <b key={k}>{o === 'BULL' ? 'Bull' : o}</b>) : sira ? 'Sıra onda' : ''}</p></section>; };
+  return (
+    <>
+      <header className="iz-ust"><h1>İstanbul</h1><p className={kopuk ? 'is-kopuk' : ''} role="status">{kopuk ? 'Bağlantı koptu, deneniyor' : v.bitti ? 'Maç bitti' : d ? 'Canlı' : 'Maç birazdan'}</p></header>
+      {d && v.yayin ? <>
+        <div className="iz-skor" aria-label={`Oyunlar ${d.skor[1]}-${d.skor[2]}`}><span className={kim(1)}>{d.skor[1]}</span><i>–</i><span className={kim(2)}>{d.skor[2]}</span></div>
+        {kaz ? <div className={`iz-kazanan ${kaz}`}><p><Isaret kim={kaz} />{adi(kaz)} kazandı</p>{v.yayin.ev && <p className="iz-ev">{adi(kaz)} tribünü {semtBul(v.yayin.ev).ad} semtine 1 ev ekledi.</p>}{v.adlar && ([kaz, kaz === 'ferhat' ? 'volkan' : 'ferhat'] as Taraf[]).map((t) => v.adlar![t].length > 0 && <p key={t} className={`iz-adlar ${t}`}><b>{adi(t)} tribünü</b>{v.adlar![t].join(', ')}</p>)}
+          <table><tbody>{([['Ortalama', (n: No) => (d.ist[n].ok ? ondalik(ortalama(d.ist[n])) : '–')], ['180', (n: No) => d.ist[n].yuzSeksen], ['En yüksek bitiriş', (n: No) => (d.ist[n].bitisler.length ? Math.max(...d.ist[n].bitisler) : '–')]] as [string, (n: No) => string | number][]).map(([a, f]) => <tr key={a}><td>{f(1)}</td><th scope="row">{a}</th><td>{f(2)}</td></tr>)}</tbody></table></div>
+          : <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>}
+      </> : <p className="iz-bekle">Maç başlayınca skor kendiliğinden burada belirir.</p>}
+      <Secim v={v} kod={kod} kimlik={kimlik} onSecti={() => hemen.current()} />
+      {top > 0 && <div className="iz-tribun-cubuk" role="img" aria-label={`Ferhat ${v.sayi.ferhat}, Volkan ${v.sayi.volkan} taraftar`}><span className="ferhat">{v.sayi.ferhat}</span><i><b style={{ width: `${(v.sayi.ferhat / top) * 100}%` }} /></i><span className="volkan">{v.sayi.volkan}</span></div>}
+      {v.yayin && <Harita y={v.yayin} />}
+      <footer className="iz-alt">Bu sayfa yalnız bu maçı gösterir. Takma adın maç bitince kazanma ekranında görünür.</footer>
+      <div className={`mc is-telefon iz-kutlama${ilk ? ' is-acik' : ''}`}><KutlamaKatmani g={ilk ?? null} az={az} onGec={() => setSahne((s) => s.slice(1))} /></div>
+    </>
+  );
+}
+const kod = location.hash.slice(1);
+createRoot(document.getElementById('kok')!).render(<StrictMode>{KOD.test(kod) ? <Sayfa kod={kod} /> : <div className="iz-bos"><h1>Davet bulunamadı</h1><p>Televizyondaki QR kodu yeniden okut.</p></div>}</StrictMode>);
+addEventListener('hashchange', () => location.reload());

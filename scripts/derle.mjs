@@ -1,5 +1,5 @@
 /**
- * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html.
+ * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html; src/izle/izle.tsx → izle.js + izle.css (izleyici sayfası).
  *   node scripts/derle.mjs                 → dist/ (sürüm: ORTAK_SURUM ortam değişkeni ya da package.json)
  *   varliklar/ → dist/v/<sha256>.bin + varliklar.json (bkz. scripts/varlik.mjs)
  *   node scripts/derle.mjs --izle [port]   → geliştirme: http://localhost:3200/ (kanal.json + s/gelistirme/)
@@ -17,7 +17,7 @@ await mkdir(cikis, { recursive: true });
 await copyFile('index.html', `${cikis}/index.html`);
 
 const ayar = {
-  entryPoints: { ana: 'src/ana.tsx' }, bundle: true, format: 'iife', target: 'es2020', outdir: cikis,
+  entryPoints: { ana: 'src/ana.tsx', izle: 'src/izle/izle.tsx' }, bundle: true, format: 'iife', target: 'es2020', outdir: cikis,
   minify: !izle, sourcemap: izle ? 'inline' : false, jsx: 'automatic', legalComments: 'none',
   define: { __SURUM__: JSON.stringify(surum), 'process.env.NODE_ENV': JSON.stringify(izle ? 'development' : 'production') },
   logLevel: 'info',

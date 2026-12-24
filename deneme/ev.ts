@@ -18,6 +18,7 @@ const BEN: Taraf = 'ferhat';
 let alan: Alan;
 /** Yalnız sınama betikleri için: örnek maç sayısı */
 (window as unknown as { __maclar: () => number }).__maclar = () => alan.maclar.length;
+Object.assign(window, { __davet: () => sonDavet, __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
 let surum = 0;
 let yapilar: DurumDTO['yapilar'] = [], mesajlar: DurumDTO['mesajlar'] = [];
 let sahne: Record<string, unknown> = {}, sahneBilgi: { anahtar: string; surum: number; degistiren: string; zaman: string }[] = [];
@@ -44,6 +45,13 @@ const degisti = () => { surum++; ev?.durumGonder(durum()); };
 /** Modüle deneme isteği gönderir (bir kez) */
 const komutVer = (ad: string) => { komut = { no: ++komutNo, ad }; ev?.durumGonder(durum()); komut = null; document.querySelector('iframe')?.focus(); };
 const simdiIso = () => new Date(saat()).toISOString();
+/** İzleyici odası deneme sunucusunda durur; anahtar yalnız bu bilgisayara verilir */
+const denemeAnahtari = (window as unknown as { __DENEME?: string | null }).__DENEME ?? null;
+let sonDavet: string | null = null, izlePencere: Window | null = null;
+async function izleyiciIste<T>(v: Record<string, unknown>): Promise<T> {
+  const r = await fetch('/deneme/izleyici', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deneme': denemeAnahtari ?? '' }, body: JSON.stringify(v) }), c = (await r.json()) as T & { hata?: string };
+  if (!r.ok) throw new Error(c.hata || 'Olmadı.'); return c;
+}
 const metin = (v: unknown, azami: number) => (typeof v === 'string' ? v.slice(0, azami) : '');
 
 /** Sıradaki maç hangi seriye gider (ortak alanın yaptığı gibi): son seri bitmediyse ona, bittiyse yeni seri */
@@ -116,10 +124,15 @@ async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
     }
     case 'istanbul-hamle': {
       const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
+      // İzleyici seçimleri modülden okunmaz: davetin kaydından eklenir (gerçek panelde de sunucu yazar)
+      if (ek.veri) { const { i: _i, a: _a, ...d } = ek.veri as NonNullable<Hamle['veri']>, s = denemeAnahtari ? await izleyiciIste<Pick<NonNullable<Hamle['veri']>, 'i' | 'a'> | null>({ ne: 'secim', baslangic: Date.parse(ek.baslangic ?? '') }) : null; ek.veri = { ...d, ...(s ?? {}) }; }
       const neden = hamleEkle(alan, v.tur as HamleTur, BEN, saat(), ek);
       if (neden) throw new Error(RED_METNI[neden]);
       degisti(); return { id: alan.hamleler[alan.hamleler.length - 1].id };
     }
+    case 'izleyici-davet': { const d = await izleyiciIste<{ baglanti: string; kapanir: number }>({ ne: 'ac' }); sonDavet = d.baglanti; if (izlePencere && !izlePencere.closed) izlePencere.location.replace(d.baglanti); izlePencere = null; return d; }
+    case 'izleyici-yay': return izleyiciIste({ ne: 'yay', ...(v.yayin ? { yayin: v.yayin } : {}) });
+    case 'izleyici-kapat': sonDavet = null; return izleyiciIste({ ne: 'kapat' });
     default: throw new Error('Deneme sürümünde bu işlem yok.');
   }
   degisti();
@@ -136,7 +149,7 @@ function ac() {
   $('eski').textContent = eskiPanel ? 'Yeni panel gibi aç' : 'Eski panel gibi aç';
   ev = ortakGezegenAc({
     adres: `${location.origin}/`, sabitSurum: 'yerel', cerceveSayfasi: '/cerceve', kap: $('kap'),
-    ev: { kalite, ben: AD.ferhat, ...(eskiPanel ? {} : { yetenekler: ['istanbul', 'deneme'] }) },
+    ev: { kalite, ben: AD.ferhat, ...(eskiPanel ? {} : { yetenekler: ['istanbul', 'deneme', ...(denemeAnahtari ? ['izleyici'] : [])] }) },
     yerelOku: () => Object.fromEntries(yerel),
     yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); },
     islem,
@@ -186,6 +199,11 @@ $('duello').onclick = () => {
 };
 $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatıyor. Hızı sağ üstten seç (fareyi oynat).'); };
 $('yuzseksen').onclick = () => { komutVer('180'); bildir('Sıradaki tur 180 olacak (canlı maç açıkken).'); };
+$('izleyici').onclick = () => {
+  // Telefon boyunda ayrı pencere: iki ekran yan yana izlenebilsin. Davet yoksa modül açar, adresi bu pencereye gelir
+  const w = window.open(sonDavet ?? 'about:blank', 'izleyici', 'popup,width=400,height=840'); if (!sonDavet) { izlePencere = w; komutVer('izleyici'); } setTimeout(() => komutVer('mac'), 700);
+  bildir(w ? 'İzleyici sayfası ayrı pencerede. Takma ad yaz, taraf seç; maçı bu pencere oynatıyor.' : 'Tarayıcı yeni pencereye izin vermedi; maç ekranındaki "İzleyiciler" düğmesinden QR kodu kullan.');
+};
 $('kart').onclick = () => { komutVer('kart'); bildir('Rastgele bir şans kartı gösterildi; oyunu değiştirmez.'); };
 $('anlik').onclick = () => { komutVer('firsat'); bildir('Anlık düello teklifi: iki taraf da kabul ederse sıradaki oyuna işler.'); };
 /** İstanbul saatiyle gelecek ayın ilk dakikası */
