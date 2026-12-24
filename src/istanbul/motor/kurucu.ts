@@ -19,6 +19,9 @@ export class Kurucu {
   private p: number[] = []; private n: number[] = []; private c: number[] = []; private m: number[] = []; private i: number[] = [];
   private yigin: THREE.Matrix4[] = [new THREE.Matrix4()];
   constructor(readonly lod: Lod = 0) {}
+  /** İnce parçalar (motor/kablo.ts): [ax, ay, az, yarıçap, bx, by, bz, renk]·n; yalnız yakın düzeyde toplanır, her uzaklıkta aynı liste çizilir */
+  readonly kablolar: number[] = [];
+  kablo(a: Yer, b: Yer, r: number, renk: string) { if (this.lod) return this; const m = this.yigin[this.yigin.length - 1]; _v.set(...a).applyMatrix4(m); this.kablolar.push(_v.x, _v.y, _v.z, r); _v.set(...b).applyMatrix4(m); this.kablolar.push(_v.x, _v.y, _v.z, parseInt(renk.slice(1), 16)); return this; }
   /** Yuvarlak parçaların kenar sayısı: ayrıntı düzeyine göre azalır */
   kenar(n: number) { return this.lod === 0 ? n : Math.max(5, Math.round(n * (this.lod === 1 ? 0.5 : 0.28))); }
   get ucgen() { return this.i.length / 3; }

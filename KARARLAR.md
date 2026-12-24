@@ -102,3 +102,15 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Pencere kapanınca biter; açık unutulursa 3 saat sonra kendisi kapanır.
 - Ev adresi https olmadığı için telefonun tarayıcısı dosya doğrulama işlevini kapatır. Denemede aynı doğrulamayı `deneme/ozet.ts` yapar; gerçek panel https olduğundan bunu kullanmaz.
 - Akıcılık bu Mac'te ölçüldü: bilgisayar boyutunda 60 kare; iPhone'un motoru (WebKit) ve ekran ölçüsüyle ortalama 14-15 ms. **Gerçek iPhone'da ölçülmedi**, telefonun işlemcisi daha yavaştır.
+
+## Görüntü kırılması (24.12.2026, üçüncü görev 5c)
+- Neden: 5120×1440, oran 1 ekranda pencere, korkuluk, askı kablosu gibi parçalar bir pikselden ince kalıyor. Kenar yumuşatma (4 örnek) bunlara yetmiyor, kamera oynayınca yanıp sönüyorlar.
+- Çözüm bulanıklaştırma değil, daha çok örnek: her kare yarım pikselden az kaydırılarak çizilir, önceki kareler derinlikten bulunan eski yerinden okunup eklenir (`src/istanbul/motor/ornekleme.ts`). Netlik ideal görüntünün %97–100'ü.
+- Çözünürlüğü büyütmek (1,25 kat) da denendi; kare süresini 1,5–4 ms uzattı. Sonuç onsuz da ideal düzeyde olduğu için gerek kalmadı.
+- Bilgisayarda tuvalin kendi kenar yumuşatması kapandı, yerini bu aldı. Telefon eski yöntemde kaldı (piksel zaten küçük).
+- Çizim sırası önden arkaya: bina, ağaç, zemin, deniz, gök. Örtülen zemin boyanmaz; kare süresi bu sayede kısaldı.
+- Köprü kabloları, askılar, korkuluklar ve lamba direkleri artık modelin parçası değil, ekrana dönük şerit (`src/istanbul/motor/kablo.ts`): en az bir piksel geniş, uzaklaştıkça saydamlaşır, 14 km'ye kadar aynı liste çizilir.
+- Kule pencere ızgarası aralık 5 pikselin altına inince cam tonuna döner, 2 pikselde desen kalmaz.
+- Çatıdaki "kırık" şeritler cumba ve çatı penceresi üstündeki küçük örtülerdi: ana çatıdan başka renkteydiler. Artık aynı renk ve aynı kiremit boyası.
+- Gece mor-pembe aydınlatma yalnız üç Boğaz köprüsünün kule ve kablolarında; yolları, Galata Köprüsü'nü ve Haliç metrosunu sıcak lamba aydınlatır.
+- Oran 1 ekranda uyarlanır kalite çözünürlüğü hiç düşürmez; yük artarsa yansıma, uzak ağaç ve gölge tazeleme azalır.

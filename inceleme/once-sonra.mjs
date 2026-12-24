@@ -1,0 +1,21 @@
+/** node inceleme/once-sonra.mjs <eski-kopya-klasörü> [yer,yer] [gunduz|gece] [saniye=4] · Aynı yavaş kamera yolunu eski ve yeni kodla kare kare çizer, 5120×1440 görüntünün aynı 1280×720 köşesini (gerçek piksel) yan yana videoya koyar.
+ *  Çıktı: teslim-3/kirilma-once-sonra-<zaman>.mp4 (sol: önce, sağ: sonra). Şehir de yaşar (araç, dalga, bayrak), zaman adımı sabittir. */
+import { createRequire } from 'node:module'; import { spawnSync } from 'node:child_process'; import * as esbuild from 'esbuild'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { YER } from './kirilma-yer.mjs';
+const { chromium } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright');
+const [eski, yerler = 'ortakoy,levent,kopru-15t-yakin,galata', zaman = 'gunduz', sn = '4'] = process.argv.slice(2), K = '.yerel-arac/inceleme/once-sonra', N = Math.round(+sn * 60), L = yerler.split(','), KW = 1280, KH = 720; mkdirSync(K, { recursive: true }); mkdirSync('teslim-3', { recursive: true });
+for (const [ad, kok] of [['once', eski], ['sonra', '.']]) {
+  const js = (await esbuild.build({ entryPoints: [`${kok}/inceleme/sehir.ts`], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' })).outputFiles[0].text;
+  const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--force-device-scale-factor=1'] });
+  try {
+    const p = await (await b.newContext({ viewport: { width: 5120, height: 1440 }, deviceScaleFactor: 1 })).newPage(); p.on('pageerror', (e) => console.log('HATA', e.message));
+    await p.route('http://inceleme.test/**', (r) => { const y = new URL(r.request().url()).pathname; if (y.startsWith('/varlik/')) { const d = `${kok}/varliklar/` + y.slice(8); return existsSync(d) ? r.fulfill({ body: readFileSync(d) }) : r.fulfill({ status: 404, body: '' }); } return r.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset=utf-8><style>body{margin:0;overflow:hidden}</style><body><script>${js.replace(/<\/script/g, '<\\/script')}</script>` }); });
+    await p.goto('http://inceleme.test/?k=yuksek&ornek=1'); await p.waitForFunction(() => window.hazir, null, { timeout: 60000 }); let no = 0;
+    for (const yer of L) {
+      const [x, z, uz, az, eg, kx, ky] = YER[yer], ac = Math.PI / 180, bak = { x, z, uz, az: az * ac, eg: eg * ac }; await p.evaluate(([v, q]) => window.bekle(v, q), [bak, zaman]);
+      await p.evaluate(([v, kx2, ky2, w, h, et]) => { S.kamera.koy(v); for (let i = 0; i < 20; i++) S.kare(1 / 60); const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d'), X = Math.min(Math.max(0, Math.round(S.tuval.width * kx2 - w / 2)), S.tuval.width - w), Y = Math.min(Math.max(0, Math.round(S.tuval.height * ky2 - h / 2)), S.tuval.height - h), pik = (v.uz * Math.tan((S.kamera.kam.fov * Math.PI) / 360) * 2) / S.tuval.height;
+        window.kayit = (i, n) => { const s = S.kamera.hedef, u = i / n; s.x += Math.cos(s.az) * pik * 0.7; s.z -= Math.sin(s.az) * pik * 0.7; if (u > 0.35) s.az += 0.0005; if (u > 0.65) s.uz *= 0.9988; Object.assign(S.kamera.su, s); S.kare(1 / 60); o.drawImage(S.tuval, X, Y, w, h, 0, 0, w, h); o.fillStyle = 'rgba(10,14,24,.72)'; o.fillRect(20, 20, 150, 46); o.fillStyle = '#fff'; o.font = '600 24px system-ui'; o.textBaseline = 'middle'; o.fillText(et, 38, 44); return c.toDataURL('image/jpeg', 0.95).split(',')[1]; }; }, [bak, kx, ky, KW, KH, ad === 'once' ? 'Önce' : 'Sonra']);
+      for (let i = 0; i < N; i++) writeFileSync(`${K}/${ad}-${String(no++).padStart(5, '0')}.jpg`, Buffer.from(await p.evaluate(([a, n]) => window.kayit(a, n), [i, N]), 'base64')); console.log(ad, yer, no);
+    }
+  } finally { await b.close(); }
+}
+const c = `teslim-3/kirilma-once-sonra-${zaman}.mp4`, f = spawnSync('/opt/homebrew/bin/ffmpeg', ['-v', 'error', '-y', '-framerate', '60', '-i', `${K}/once-%05d.jpg`, '-framerate', '60', '-i', `${K}/sonra-%05d.jpg`, '-frames:v', String(N * L.length), '-filter_complex', 'hstack', '-c:v', 'libx264', '-crf', '17', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', c], { stdio: 'inherit' }); console.log(f.status === 0 ? `yazıldı ${c}` : 'ffmpeg hatası');

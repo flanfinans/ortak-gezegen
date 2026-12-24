@@ -15,6 +15,7 @@ export const ISIK = {
   uKam: v3(), uPoz: { value: 1 }, uGece: { value: 0 }, uSaat: { value: 0 }, uSenlik: { value: 0 }, // uSenlik: kutlamada şehir ışıklarının artışı (0–1, yavaş)
   uHava: { value: new THREE.Vector4(ACIK_HAVA.bulut, 0, 0, 0) }, // bulut, ıslaklık, kar örtüsü, kapalılık
   uRuzgar: { value: new THREE.Vector4(0, 1, ACIK_HAVA.ruzgar, 0) }, // estiği yön (x, z), güç, yağış
+  uOrnek: { value: new THREE.Vector4(0, 0, 0.0005, 0) }, // eritme açık mı (MSAA yoksa 1), kare sırası, bir pikselin 1 m uzaktaki boyu (m)
   uKesinti: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, // elektriği kesik yerler: x, z, yarıçap, güç
   uBulut: { value: tekPiksel(0, 0, 0) as THREE.Texture }, uBulutGuc: { value: 0.3 },
   uGolgeA: { value: bosGolge() as THREE.Texture }, uGolgeB: { value: bosGolge() as THREE.Texture },
@@ -52,7 +53,7 @@ export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
 }
 export const ISIK_GLSL = /* glsl */ `
 precision highp float; precision highp sampler2DShadow; precision highp sampler2DArray;
-uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik; uniform vec4 uHava,uRuzgar,uKesinti[4];
+uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik; uniform vec4 uHava,uRuzgar,uOrnek,uKesinti[4];
 uniform sampler2D uBulut; uniform sampler2DShadow uGolgeA,uGolgeB; uniform mat4 uGolgeMA,uGolgeMB; uniform vec4 uGolgeVar;
 float kare(float x){return x*x;}
 /** Yapay ışık gücü: gece 1; merkezde yoğun, kıyı ilçelerde seyrek; kutlamada artar */
@@ -94,5 +95,7 @@ vec3 isikla(vec3 a,vec3 n,vec3 v,float puruz,float f0,float ao,float g){
 vec3 pus(vec3 c,vec3 p){ vec3 d=p-uKam; float m=length(d); vec3 v=d/max(m,.001); float yk=exp(-max(p.y,0.)*.0011); float k=min(1.-exp(-m*uPus.x*yk*1.35),uPus.y); float s=pow(max(dot(v,uGunes),0.),5.); return mix(c,uPusRenk+uGunesPus*s*.6,k); }
 /** Ton eğrisi: orta tonlar doğrusal, parlaklar yumuşak kapanır */
 vec3 ton(vec3 x){ const float P=1.,a=1.,m=.22,l=.4,c=1.28,b=0.; float l0=((P-m)*l)/a,S0=m+l0,S1=m+a*l0,C2=(a*P)/(P-S1); vec3 w0=1.-smoothstep(0.,m,x),w2=step(m+l0,x),w1=1.-w0-w2; vec3 T=m*pow(x/m,vec3(c))+b,S=P-(P-S1)*exp(-(C2/P)*(x-S0)),L=m+a*(x-m); return T*w0+L*w1+S*w2; }
+/** Yarı saydam kenar: MSAA varken kapsamaya gider; yokken her karede değişen gürültüyle elenir, zamansal örnekleme ortalar */
+bool erit(float a){ return uOrnek.x>.5&&a<fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*uOrnek.y,vec2(.06711056,.00583715)))); }
 vec4 cikis(vec3 c){ c=ton(max(c*uPoz,0.)); c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); return vec4(c+(karma(gl_FragCoord.xy)-.5)/255.,1.); }
 `;

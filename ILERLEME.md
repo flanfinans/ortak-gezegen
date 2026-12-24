@@ -2,6 +2,43 @@
 
 > **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
 
+## Üçüncü görev (24.12.2026)
+Görev metni: `istanbul-oyunu-ornek/GOREV-3.md`. Yerel dal `istanbul-oyunu`, hiçbir yere gönderilmedi.
+
+- [x] 5c görüntü kırılması
+- [ ] 5b küçük düzeltmeler, 5d deneme çubuğu
+- [ ] 5g ortak canlı maç, 5e ve 5f ekrandan okuma
+- [ ] 1–5 ortak sahnede İstanbul dünyası
+- [ ] 6 teslim
+
+### 5c · Görüntü kırılması, önce ve sonra
+Ölçü: 5120×1440, oran 1. Kamera dört yolda çok yavaş oynar, dünya durur; art arda üç karede gidip gelen pikseller sayılır (on binde). "İdeal", aynı yolun piksel başına 16 örnekli hali: hareketin kendi doğal payı. Sonuç ideale eşit ya da altındaysa titreme kalmamış demektir.
+
+| Yer (gündüz) | Önce kaydır / döndür / yaklaş / uç | Sonra | İdeal |
+|---|---|---|---|
+| Ortaköy yakın | 95 / 70 / 143 / 309 | 63 / 25 / 84 / 204 | 57 / 38 / 97 / 231 |
+| Ortaköy | 47 / 74 / 73 / 162 | 19 / 26 / 42 / 102 | 24 / 41 / 47 / 116 |
+| Levent | 274 / 123 / 418 / 623 | 174 / 46 / 305 / 480 | 198 / 72 / 337 / 523 |
+| Maslak | 269 / 71 / 346 / 537 | 167 / 24 / 208 / 379 | 169 / 37 / 235 / 415 |
+| Esentepe | 457 / 286 / 547 / 830 | 286 / 149 / 366 / 614 | 304 / 186 / 400 / 654 |
+| Şişli | 218 / 171 / 441 / 734 | 110 / 56 / 307 / 573 | 96 / 69 / 336 / 603 |
+| Ataşehir | 392 / 192 / 622 / 927 | 183 / 47 / 383 / 639 | 229 / 101 / 472 / 747 |
+| 15 Temmuz yakın | 28 / 48 / 56 / 92 | 5 / 19 / 24 / 52 | 13 / 27 / 36 / 70 |
+| 15 Temmuz | 141 / 84 / 164 / 306 | 91 / 34 / 113 / 234 | 98 / 50 / 124 / 253 |
+| 15 Temmuz yolu | 39 / 35 / 90 / 81 | 24 / 4 / 46 / 69 | ölçülmedi |
+| FSM | 177 / 53 / 354 / 501 | 108 / 15 / 281 / 415 | 123 / 29 / 295 / 436 |
+| Yavuz Sultan Selim | 70 / 18 / 77 / 130 | 29 / 5 / 50 / 93 | ölçülmedi |
+| Galata Köprüsü | 86 / 63 / 176 / 270 | 43 / 19 / 127 / 197 | ölçülmedi |
+| Haliç metro köprüsü | 140 / 76 / 172 / 293 | 94 / 32 / 127 / 218 | 107 / 46 / 142 / 252 |
+| Şehrin geneli | 54 / 39 / 167 / 346 | 13 / 4 / 100 / 262 | 28 / 23 / 134 / 318 |
+
+Gece: Levent 412/339/574/808 → 274/146/443/639 (ideal 296/188/466/664) · Ataşehir 588/454/861/1125 → 323/165/584/872 (ideal 366/196/613/900) · Ortaköy 78/209/110/265 → 29/109/57/163 (ideal 37/130/63/186) · 15 Temmuz 255/229/280/435 → 176/117/187/334 · Galata 131/184/259/359 → 69/78/189/267 · genel 542/356/882/1147 → 273/83/663/955 (ideal 325/178/730/1023).
+
+- Kare süresi (ekran kartı dahil, orta değer): Ortaköy 16,2 → 10,5 ms · Levent 15,8 → 11,0 · Ataşehir 15,4 → 12,0 · 15 Temmuz 18,6 → 12,2 · Yarımada 9,3 → 9,0 · genel 7,5 → 6,8. Yedi uçuşta 60 kare; toplam 4 kısa takılma, en uzunu 67 ms.
+- Kayıt: `teslim-3/kirilma-once-sonra-gunduz.mp4` ve `-gece.mp4` (sol önce, sağ sonra; gerçek piksel).
+- Bu ölçü yalnız bu Mac'te Chrome'un otomatik penceresinde alındı; Odyssey ekranında gözle bakmak Ferhat'a kaldı.
+- Komutlar: `node inceleme/kirilma.mjs <etiket> 5120 1440 1 hepsi gunduz`, `node inceleme/once-sonra.mjs <eski-kopya> <yerler> gunduz`, `node inceleme/sure.mjs 5120 1440 1`.
+
 ## İkinci görev · aşamalar
 - [x] 1 Kurallar: döküm, fırsatlar, kartlar, başkanlık, olaylar, izleyici evi, rozetler (TS + Python + vektör)
 - [x] 2 Canlı maç ekranı, elle giriş, simülatör, kutlamalar, televizyon modu

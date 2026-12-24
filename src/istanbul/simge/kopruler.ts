@@ -27,6 +27,8 @@ function tabliye(k: Kurucu, kutu: N2[], yol: N3[], renk: string, mal: Malzeme, u
   new Ag().boyunca([[sol, 0], ...kutu.slice(i + 1), ...kutu.slice(0, i + 1), [sag, 0]], yol, false, true).koy(k, mal, renk);
   for (const [a, b, m, r] of ust) new Ag().boyunca([[a, 0], [b, 0]], yol, false).koy(k, m, r);
 }
+/** Eğri boyunca kablo: ince şerit parçaları (motor/kablo.ts) */
+const hatKablo = (k: Kurucu, n: N3[], r: number, renk: string) => { for (let i = 1; i < n.length; i++) k.kablo(n[i - 1], n[i], r, renk); };
 /** Çizgiler, bariyerler, korkuluk ve aydınlatma */
 function yolUstu(k: Kurucu, xs: number[], y: Yuk, o: { yari: number; cizgi: number[]; kenar: number[]; bariyer: number[]; korkuluk?: number; lamba?: number[]; lambaAdim?: number }) {
   if (k.lod === 2) return;
@@ -37,14 +39,12 @@ function yolUstu(k: Kurucu, xs: number[], y: Yuk, o: { yari: number; cizgi: numb
   for (let x = x0 + 5; x < x1 - 9; x += 13) for (const z of o.cizgi) c.dort([x, y(x) + 0.06, z + 0.09], [x + 4.5, y(x + 4.5) + 0.06, z + 0.09], [x + 4.5, y(x + 4.5) + 0.06, z - 0.09], [x, y(x) + 0.06, z - 0.09]);
   c.koy(k, 'boya', CIZGI);
   if (o.korkuluk) {
-    const r = new Ag();
-    for (const s of [-1, 1]) { const z = s * o.korkuluk; r.boyunca(serit(z, 0.12, 1.12, 1.24), yol); for (const h of [0.4, 0.76]) r.boyunca(serit(z, 0.05, h, h + 0.06), yol); for (const x of aralik(x0, x1, 4)) r.cubuk([x, y(x), z], [x, y(x) + 1.15, z], 0.06, 3); }
-    r.koy(k, 'metal', '#8f999f');
+    for (const s of [-1, 1]) { const z = s * o.korkuluk, R = '#8f999f'; for (let i = 1; i < xs.length; i++) for (const [h, r] of [[1.18, 0.06], [0.79, 0.028], [0.43, 0.028]] as N2[]) k.kablo([xs[i - 1], y(xs[i - 1]) + h, z], [xs[i], y(xs[i]) + h, z], r, R); for (const x of aralik(x0, x1, 4)) k.kablo([x, y(x), z], [x, y(x) + 1.15, z], 0.045, R); }
   }
   if (o.lamba) {
-    const d = new Ag(), l = new Ag();
-    for (const x of aralik(x0, x1, o.lambaAdim ?? 45)) for (const z of o.lamba) { const s = z > 0 ? -1 : 1, h = y(x); d.cubuk([x, h, z], [x, h + 9.6, z], 0.13, 5, 0.07).cubuk([x, h + 9.55, z], [x, h + 10.1, z + s * 2.2], 0.06, 4); l.blok(x, h + 9.98, z + s * 2.5, 0.34, 0.16, 1); }
-    d.koy(k, 'metal', '#8b959b'); l.koy(k, 'isik');
+    const l = new Ag(), R = '#8b959b';
+    for (const x of aralik(x0, x1, o.lambaAdim ?? 45)) for (const z of o.lamba) { const s = z > 0 ? -1 : 1, h = y(x); k.kablo([x, h, z], [x, h + 5, z], 0.12, R).kablo([x, h + 5, z], [x, h + 9.6, z], 0.085, R).kablo([x, h + 9.55, z], [x, h + 10.1, z + s * 2.2], 0.06, R); l.blok(x, h + 9.98, z + s * 2.5, 0.34, 0.16, 1); }
+    l.koy(k, 'isik');
   }
 }
 /** Yaklaşım ayağı: iki sütun ve başlık kirişi (−5'e kadar iner) */
@@ -104,16 +104,16 @@ function asmaKopru(k: Kurucu, o: Asma) {
   // ana kablolar
   const top = o.kuleUst + 1.4, kablo: Yuk = (x) => { const u = Math.abs(x - kay); return u <= L ? o.enAlt + (top - o.enAlt) * (u / L) ** 2 : (() => { const t = (u - L) / (o.capa - L); return ara(top, o.capaY, t) - Math.sin(Math.PI * t) * 2.2; })(); };
   const kn = lod === 0 ? 56 : lod === 1 ? 24 : 12, yan = lod === 0 ? 8 : lod === 1 ? 3 : 1, kx = [...dizi(kay - o.capa, T[0], yan), ...dizi(T[0], T[1], kn).slice(1), ...dizi(T[1], kay + o.capa, yan).slice(1)];
-  const kr = lod === 0 ? o.kabloR : lod === 1 ? Math.max(0.42, o.kabloR) : 0.7, ka = new Ag(); for (const s of [-1, 1]) ka.boyunca(cember(s * o.kabloZ, 0, kr, lod === 0 ? 8 : lod === 1 ? 5 : 3), yolCiz(kx, kablo)); ka.koy(k, 'metal', '#b9c0c4');
+  const kr = o.kabloR; for (const s of [-1, 1]) hatKablo(k, kx.map((x) => [x, kablo(x), s * o.kabloZ]), kr, '#b9c0c4');
   // askılar: eğik düzende her bağlantı noktasına iki kablo iner
-  if (lod < 2) {
-    const g = new Ag(), kel = new Ag(), isik = new Ag(), ad = lod === 0 ? o.askiAdim : o.askiAdim * 4, n = Math.round((2 * L) / ad), a = (2 * L) / n, r = lod === 0 ? 0.075 : 0.3;
+  if (lod === 0) {
+    const kel = new Ag(), isik = new Ag(), n = Math.round((2 * L) / o.askiAdim), a = (2 * L) / n, r = 0.075, R = '#a9b2b7';
     for (const s of [-1, 1]) for (let i = 1; i < n; i++) {
       const x = T[0] + a * i, z = s * o.kabloZ, alt = (q: number): N3 => [q, y(q) - 0.2, s * (o.kabloZ + 0.02)], ust: N3 = [x, kablo(x), z];
-      if (o.egik && lod === 0) { for (const q of [-0.5, 0.5]) g.cubuk(alt(x + q * a), ust, r, 4); } else g.cubuk(alt(x), ust, r, lod ? 3 : 4);
-      if (lod === 0) { const e = (kablo(x + 1) - kablo(x - 1)) / 2; kel.cubuk([x - 0.6, ust[1] - e * 0.6, z], [x + 0.6, ust[1] + e * 0.6, z], kr * 1.35, 6); if (i % 2) isik.blok(x + a / 2, kablo(x + a / 2) + kr, z, 0.45, 0.4, 0.45); const q = o.egik ? x + a / 2 : x; if (q < T[1] - 1) kel.blok(q, y(q) - 0.75, s * (o.kabloZ + 0.05), 1.3, 1.1, 0.7); }
+      if (o.egik) { for (const q of [-0.5, 0.5]) k.kablo(alt(x + q * a), ust, r, R); } else k.kablo(alt(x), ust, r, R);
+      { const e = (kablo(x + 1) - kablo(x - 1)) / 2; kel.cubuk([x - 0.6, ust[1] - e * 0.6, z], [x + 0.6, ust[1] + e * 0.6, z], kr * 1.35, 6); if (i % 2) isik.blok(x + a / 2, kablo(x + a / 2) + kr, z, 0.45, 0.4, 0.45); const q = o.egik ? x + a / 2 : x; if (q < T[1] - 1) kel.blok(q, y(q) - 0.75, s * (o.kabloZ + 0.05), 1.3, 1.1, 0.7); }
     }
-    g.koy(k, 'metal', lod ? '#bfc9d0' : '#a9b2b7'); kel.koy(k, 'metal', '#8f9aa1'); isik.koy(k, 'isik', '#ff8a6a');
+    kel.koy(k, 'metal', '#8f9aa1'); isik.koy(k, 'isik', '#ff8a6a');
   }
   for (const x of o.ayaklar) ayak(k, x, y(x) + Math.min(...o.kutu.map((a) => a[1])), o.ayakYan, Math.max(...o.kutu.map((a) => a[0])) * 0.8);
 }
@@ -174,15 +174,14 @@ function yavuz(k: Kurucu) {
   }
   // ana kablo: ortada tabliyeye iner, kulede bacak tepesinden geçer; plan izdüşümü hafif açılır
   const top = 306, enAlt = 78, kz = (x: number) => ara(7.1, zUst, kirp(Math.abs(x) / L, 0, 1)), kablo: Yuk = (x) => { const u = Math.abs(x); return u <= L ? enAlt + (top - enAlt) * (u / L) ** 2 : ara(top, YY(uc) - 1, (u - L) / (uc - 14 - L)); };
-  const xk = [-uc + 14, ...dizi(-L, L, lod === 0 ? 60 : lod === 1 ? 26 : 12), uc - 14], kr = lod === 0 ? 0.42 : lod === 1 ? 0.5 : 0.8, a = new Ag();
-  for (const s of [-1, 1]) a.boyunca(cember(0, 0, kr, lod === 0 ? 8 : lod === 1 ? 5 : 3), xk.map((x) => [x, kablo(x), s * kz(x)])); a.koy(k, 'metal', beyaz);
-  if (lod < 2) {
-    const e = new Ag(), h = new Ag(), n = lod === 0 ? 22 : 8, r = lod === 0 ? 0.13 : 0.32;
+  const xk = [-uc + 14, ...dizi(-L, L, lod === 0 ? 60 : lod === 1 ? 26 : 12), uc - 14];
+  for (const s of [-1, 1]) hatKablo(k, xk.map((x) => [x, kablo(x), s * kz(x)]), 0.42, beyaz);
+  if (lod === 0) {
+    const n = 22;
     // eğik askılar: bacak tepesinden tabliye kenarına yelpaze
-    for (const s of [-1, 1]) for (const q of [-1, 1]) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, yb = ara(212, 298, t), kz0 = q * (bz(yb) + 1.4); const orta = s * (L - ara(52, 410, t)), yan = s * (L + ara(40, uc - L - 22, t)); for (const x of [orta, yan]) e.cubuk([x, YY(x) - 0.4, q * 28.2], [s * L + Math.sign(x - s * L) * 3, yb, kz0], r, lod ? 3 : 5); }
+    for (const s of [-1, 1]) for (const q of [-1, 1]) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, yb = ara(212, 298, t), kz0 = q * (bz(yb) + 1.4); const orta = s * (L - ara(52, 410, t)), yan = s * (L + ara(40, uc - L - 22, t)); for (const x of [orta, yan]) k.kablo([x, YY(x) - 0.4, q * 28.2], [s * L + Math.sign(x - s * L) * 3, yb, kz0], 0.13, beyaz); }
     // düşey askılar: orta bölge
-    const m = lod === 0 ? 34 : 11; for (const q of [-1, 1]) for (const x of aralik(-408, 408, 816 / m)) h.cubuk([x, YY(x), q * 7.1], [x, kablo(x), q * kz(x)], lod === 0 ? 0.09 : 0.3, lod ? 3 : 4);
-    e.koy(k, 'metal', beyaz); h.koy(k, 'metal', '#d9dcdc');
+    for (const q of [-1, 1]) for (const x of aralik(-408, 408, 816 / 34)) k.kablo([x, YY(x), q * 7.1], [x, kablo(x), q * kz(x)], 0.09, '#d9dcdc');
   }
   for (const s of [-1, 1]) { for (const x of [768, 832, 896]) ayak(k, s * x, YY(x) - 5.5, 15, 22, 4, 5.5); ankraj(k, s * (uc - 14), s, 56, YY(uc) - 5.4, 30); }
 }
@@ -197,7 +196,7 @@ function galata(k: Kurucu) {
   tabliye(k, baskul, yolCiz(xs(-A, 0), YG), celik, 'metal', ust); tabliye(k, baskul, yolCiz(xs(0, A), YG), celik, 'metal', ust);
   yolUstu(k, tum, YG, { yari: 14.7, cizgi: [-11.3, -7.9, 7.9, 11.3], kenar: [-14.4, -4.5, 4.5, 14.4], bariyer: [], korkuluk: 20.7, lamba: [-15.4, 15.4], lambaAdim: 30 });
   if (lod === 0) { for (const s of [-1, 1]) y.boyunca(serit(s * 17.9, 6, 0.01, 0.2), yol); y.koy(k, 'tas', '#cbc5b8'); for (const s of [-1, 1]) for (const x of aralik(-A, A, 4.1)) y.blok(x, YG(x) - 2.1, s * (yari + 0.06), 0.22, 1.9, 0.12); y.boyunca(serit(0, 0.4, 0.02, 0.2), yol).koy(k, 'metal', koyu); }
-  if (lod === 0) { for (const z of [-2.5, -1.07, 1.07, 2.5]) y.boyunca(serit(z, 0.12, 0.1, 0.22), yol); y.koy(k, 'metal', '#5e6266'); const t = new Ag(); for (const x of aralik(-uc, uc, 42)) { const h = YG(x); t.cubuk([x, h, 0], [x, h + 7.4, 0], 0.11, 5, 0.07).cubuk([x, h + 6.7, -2.6], [x, h + 6.7, 2.6], 0.05, 3); } for (const z of [-1.8, 1.8]) t.boyunca(serit(z, 0.035, 6.42, 6.46), yol); t.koy(k, 'metal', '#6d757a'); }
+  if (lod === 0) { for (const z of [-2.5, -1.07, 1.07, 2.5]) y.boyunca(serit(z, 0.12, 0.1, 0.22), yol); y.koy(k, 'metal', '#5e6266'); for (const x of aralik(-uc, uc, 42)) { const h = YG(x); k.kablo([x, h, 0], [x, h + 7.4, 0], 0.09, '#6d757a').kablo([x, h + 6.7, -2.6], [x, h + 6.7, 2.6], 0.05, '#6d757a'); } for (const z of [-1.8, 1.8]) hatKablo(k, yol.map(([a, b]) => [a, b + 6.44, z]), 0.018, '#6d757a'); }
   // alt kat: lokantalar, su üstü gezinti, kazıklar
   for (const s of [-1, 1]) {
     const x0 = s < 0 ? -uc + 9 : A + 15, x1 = s < 0 ? -A - 15 : uc - 9, orta = (x0 + x1) / 2, uz = x1 - x0;
@@ -209,7 +208,7 @@ function galata(k: Kurucu) {
       const z = q * (yari - 4.75);
       for (let i = 0; i <= n; i++) { const x = x0 + i * mm; d.blok(x, 2, z, 0.7, YG(x) - 3.3, 0.7, 'xXzZ'); }
       d.blok(orta, 4.7, z, uz, 0.35, 0.5);
-      if (lod === 0) { for (let i = 0; i < n * 3; i++) if (i % 3) kr.blok(x0 + (i * mm) / 3, 2, z, 0.12, 2.8, 0.2, 'xXzZ'); kr.boyunca(serit(q * (yari + 0.4), 0.08, 3, 3.08), [[x0 - 4, 0, 0], [x1 + 4, 0, 0]]); for (const x of aralik(x0 - 4, x1 + 4, 2)) kr.cubuk([x, 2, q * (yari + 0.4)], [x, 3.05, q * (yari + 0.4)], 0.04, 3); }
+      if (lod === 0) { for (let i = 0; i < n * 3; i++) if (i % 3) kr.blok(x0 + (i * mm) / 3, 2, z, 0.12, 2.8, 0.2, 'xXzZ'); const kz2 = q * (yari + 0.4); k.kablo([x0 - 4, 3.04, kz2], [x1 + 4, 3.04, kz2], 0.04, '#8a9399'); for (const x of aralik(x0 - 4, x1 + 4, 2)) k.kablo([x, 2, kz2], [x, 3.05, kz2], 0.035, '#8a9399'); }
       for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * mm, w = mm * 0.46, dis = z + q * 2.7; const u: N3[] = [[x - w, 4.72, z + q * 0.3], [x - w, 4.05, dis], [x + w, 4.05, dis], [x + w, 4.72, z + q * 0.3]]; te.yelpaze(u, q < 0).yelpaze(u.map(([a, b, c]) => [a, b - 0.06, c]), q > 0); te.koy(k, 'boya', renk[(i * 5 + (q > 0 ? 2 : 0)) % renk.length]); }
     }
     d.koy(k, 'beton', '#d6d2c8'); kr.koy(k, 'metal', '#8a9399');
@@ -237,7 +236,7 @@ function halicMetro(k: Kurucu) {
   // gövdesi, orta istasyon
   if (lod < 2) {
     const r = new Ag(); if (lod === 0) { for (const z of [-2.92, -1.48, 1.48, 2.92]) r.boyunca(serit(z, 0.13, 0.05, 0.28), yol); r.koy(k, 'metal', '#5f6367'); }
-    for (const s of [-1, 1]) r.boyunca(serit(s * 6.1, 0.1, 1, 1.12), yol); if (lod === 0) for (const s of [-1, 1]) { r.boyunca(serit(s * 6.1, 0.05, 0.5, 0.56), yol); for (const x of aralik(-uc, uc, 3)) r.cubuk([x, 15.6, s * 6.1], [x, 16.65, s * 6.1], 0.045, 3); } r.koy(k, 'metal', '#a8adac');
+    const R = '#a8adac'; for (const s of [-1, 1]) { k.kablo([-uc, 16.66, s * 6.1], [uc, 16.66, s * 6.1], 0.055, R).kablo([-uc, 16.13, s * 6.1], [uc, 16.13, s * 6.1], 0.028, R); for (const x of aralik(-uc, uc, 3)) k.kablo([x, 15.6, s * 6.1], [x, 16.65, s * 6.1], 0.045, R); }
   }
   const pl = new Ag(), ca = new Ag(), cat = new Ag();
   for (const s of [-1, 1]) {
@@ -258,7 +257,7 @@ function halicMetro(k: Kurucu) {
     g.koy(k, 'metal', pil);
     new Ag().halkalar([daire(x, -5, 0, 13.5, Math.max(6, n + 2)), daire(x, 2.6, 0, 13, Math.max(6, n + 2))]).koy(k, 'beton', '#b9b4a8');
     if (lod === 2) continue;
-    const c = new Ag(), m = lod === 0 ? 9 : 4; for (const yon of [-1, 1]) for (let i = 0; i < m; i++) { const t = i / (m - 1), h = ara(36, 60, t), dx = ara(20, 82, t); for (const q of lod ? [0] : [-0.45, 0.45]) c.cubuk([x + yon * dx, 15.7, q * 1.4], [x + yon * ara(1.9, 0.9, t), h, q], lod ? 0.3 : 0.085, lod ? 3 : 5); } c.koy(k, 'metal', '#e2e0d8');
+    if (lod === 0) for (const yon of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i / 8, h = ara(36, 60, t), dx = ara(20, 82, t); for (const q of [-0.45, 0.45]) k.kablo([x + yon * dx, 15.7, q * 1.4], [x + yon * ara(1.9, 0.9, t), h, q], 0.085, '#e2e0d8'); }
   }
   const a = new Ag(); for (const x of [-440, -400, -360, -320, -280, -236, -180, 180, 226, 268, 308, 348, 388, 428]) { if (lod === 2) a.blok(x, -5, 0, 3, 16.6, 5, 'xXzZ'); else a.halkalar([daire(x, -5, 0, 1.9, lod ? 6 : 14), daire(x, 8.6, 0, 1.7, lod ? 6 : 14), daire(x, 11.4, 0, 2.9, lod ? 6 : 14)], true); } a.koy(k, 'beton', '#c6c2b8');
 }

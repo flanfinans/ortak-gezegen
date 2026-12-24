@@ -76,7 +76,7 @@ void main(){
 #ifdef PISIR
   if(t.a<.5&&kabuk<.5) discard;
 #else
-  a*=clamp(vTon.y*1.25-.25*gurultu(gl_FragCoord.xy),0.,1.); if(a<.1) discard;
+  a*=clamp(vTon.y*1.25-.25*gurultu(gl_FragCoord.xy),0.,1.); if(a<.1||erit(a)) discard;
 #endif
   vec4 m=texture(uYaprakN,vUv); vec3 n=normalize(vN);
 #ifndef ORTA
@@ -115,7 +115,7 @@ export const UZAK_PARCA = /* glsl */ `${ISIK_GLSL}${YAPRAK_ISIK}
 uniform sampler2DArray uUzak,uUzakN; in vec3 vU1,vU2,vU3,vPus,vD; flat in vec3 vW; flat in vec4 vF; flat in vec2 vCs; in float vG; out vec4 renk;
 void main(){
   vec4 a=texture(uUzak,vU1),b=texture(uUzak,vU2),c=texture(uUzak,vU3); vec3 w=vW*vec3(a.a,b.a,c.a); float A=w.x+w.y+w.z;
-  float al=mix(keskin(A,.37),clamp(A*1.2,0.,1.),vF.w)*clamp(vF.z*1.25-.25*gurultu(gl_FragCoord.xy),0.,1.); if(al<.1) discard;
+  float al=mix(keskin(A,.37),clamp(A*1.2,0.,1.),vF.w)*clamp(vF.z*1.25-.25*gurultu(gl_FragCoord.xy),0.,1.); if(al<.1||erit(al)) discard;
   w/=max(A,1e-3); vec3 alb=a.rgb*w.x+b.rgb*w.y+c.rgb*w.z; vec4 m=texture(uUzakN,vW.x>=max(vW.y,vW.z)?vU1:vW.y>=vW.z?vU2:vU3);
   vec3 n=m.xyz*2.-1.; n=normalize(vec3(vCs.x*n.x+vCs.y*n.z,n.y,-vCs.y*n.x+vCs.x*n.z)); alb*=vF.x*vec3(1.+(vF.x-1.)*.5,1.,1.);
   renk=cikis(yaprakIsik(alb,n,normalize(uKam-vD),m.w,vG,.62)*vF.y+vPus); renk.a=al;

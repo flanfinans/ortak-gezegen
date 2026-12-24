@@ -12,6 +12,6 @@ export class Akicilik {
   private gecis(y: number) {
     this.basamak += y; this.birikim = this.rahat = 0; this.yasak = 120; const b = this.basamak, k = this.k, a = this.asil;
     this.S.yansima = b < 1; const c = b >= 3 ? 0.6 : b >= 2 ? 0.8 : 1; k.agac.yakin = a.agac.yakin * c; k.agac.orta = a.agac.orta * c; k.agac.uzak = a.agac.uzak * (b >= 2 ? 0.7 : 1); k.r0 = a.r0 * c; k.r1 = a.r1 * (b >= 3 ? 0.75 : 1); this.S.golgeSeyrek = b >= 2;
-    const oran = Math.min(a.oran, window.devicePixelRatio || 1) * (b >= 5 ? 0.75 : b >= 4 ? 0.87 : 1); if (Math.abs(this.S.r.getPixelRatio() - oran) > 0.01) { this.S.r.setPixelRatio(oran); this.S.boyut(); }
+    const tam = Math.min(a.oran, window.devicePixelRatio || 1), oran = Math.max(Math.min(1, tam), tam * (b >= 5 ? 0.75 : b >= 4 ? 0.87 : 1)); /* oran 1 ekranda (büyük monitör) çözünürlük hiç düşmez: düşerse ince parçalar kırılır */ if (Math.abs(this.S.r.getPixelRatio() - oran) > 0.01) { this.S.r.setPixelRatio(oran); this.S.boyut(); }
   }
 }

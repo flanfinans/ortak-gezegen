@@ -28,7 +28,8 @@ type R255 = readonly [number, number, number];
 const onalti = (h: string): R255 => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const M = Object.fromEntries(MALZEMELER.map((a, i) => [a, i])) as Record<Malzeme, number>;
 const DEMIR = onalti('#2f3234'), BEYAZ = onalti('#d6d5cf'), BETON = onalti('#a39e94'), KLIMA = onalti('#c9c7bf'), KOYU = onalti('#3a3d3f'), CAM = onalti(MALZEME_RENK.cam), CAM_ACIK = onalti('#6d7070'), GALVANIZ = onalti('#a9adac'), AHSAP = onalti('#7b563b'), YESIL = onalti('#46582f'), TUGLA = onalti('#8a5b48'), PANEL = onalti('#1b2232');
-const KIREMIT = ['#93604b', '#9a6951', '#865443', '#8d6350'].map(onalti);
+/** Ana çatıyla (bina.ts KIREMIT) aynı renkler ve aynı sıra: cumba ve çatı penceresi üstündeki parçalar ayrı tonda durmasın */
+const KIREMIT: R255[] = [[163, 88, 62], [176, 101, 73], [147, 77, 55], [162, 102, 79]];
 const TENTE = ['#8d2f2b', '#2f5b46', '#c9b183', '#27466b', '#b5652f', '#e2dccb', '#6b2d3a', '#7c8b52', '#3c4145'].map(onalti);
 const TABELA = ['#7a2326', '#1f3f5c', '#2c5a48', '#d8d2c2', '#2b2c2e', '#b8862f', '#8a4a2a', '#e4e0d6', '#4a5a66'].map(onalti);
 const CAMASIR = ['#d8dbe0', '#a34a4a', '#4a6a94', '#e3d9b8', '#5e7f6b', '#cfa0a4'].map(onalti);

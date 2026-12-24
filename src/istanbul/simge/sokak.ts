@@ -14,7 +14,7 @@ function bank(k: Kurucu) {
 }
 function semsiye(k: Kurucu) {
   const s = new Ag(), m = new Ag(), n = k.lod ? 4 : 6, a = daire(0, 2.15, 0, 1.45, n), b = daire(0, 2.02, 0, 1.45, n), t: N3 = [0, 2.75, 0]; a.forEach((p, i) => { const q = a[(i + 1) % n]; s.uc(p, q, t).dort(b[i], b[(i + 1) % n], q, p); if (!k.lod) s.uc(b[(i + 1) % n], b[i], [0, 2.6, 0]); }); s.koy(k, 'boya', '#f0e6d2');
-  m.cubuk([0, 0, 0], [0, 2.7, 0], 0.03, 3); m.koy(k, 'metal', '#8d8578'); m.blok(0, 0.7, 0, 0.8, 0.05, 0.8, 'xXYzZ'); if (k.lod) { m.koy(k, 'ahsap'); return; }
+  m.cubuk([0, 0, 0], [0, 2.7, 0], 0.045, 3); m.koy(k, 'metal', '#8d8578'); m.blok(0, 0.7, 0, 0.8, 0.05, 0.8, 'xXYzZ'); if (k.lod) { m.koy(k, 'ahsap'); return; }
   for (let i = 0; i < 3; i++) m.icinde([0, 0, 0], (i * Math.PI * 2) / 3 + 0.2, () => m.blok(0, 0.4, 0.78, 0.4, 0.06, 0.4, 'xXYzZ').blok(0, 0, 0.99, 0.38, 0.9, 0.05, 'xXYzZ').blok(0, 0, 0.62, 0.36, 0.4, 0.04, 'zZ')); m.koy(k, 'ahsap', '#a8764a');
 }
 function direk(k: Kurucu) {

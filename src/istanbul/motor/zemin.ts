@@ -9,7 +9,7 @@ import { SAHIP_GLSL } from './sahip';
 export { SAHIP_GLSL };
 const KOSE = `out vec3 vD,vN; void main(){ vec4 d=modelMatrix*vec4(position,1.); vD=d.xyz; vN=normal; gl_Position=projectionMatrix*viewMatrix*d; }`;
 const PARCA = /* glsl */ `
-uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uKesin,uHarita; uniform sampler2DArray uAyr;
+uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uHarita; uniform sampler2DArray uAyr;
 in vec3 vD,vN; out vec4 o; ${SAHIP_GLSL}
 vec3 canlan(vec3 c){ float l=dot(c,vec3(.3,.55,.15)); return max(vec3(0.),mix(vec3(l),c,1.26)*mix(.86,1.06,smoothstep(.05,.45,l))); }
 float ay(vec2 u,float k){ return dot(texture(uAyr,vec3(u,k)).rgb,vec3(.6667)); }
@@ -17,7 +17,10 @@ void main(){
   vec2 p=vD.xz,gx=dFdx(p),gy=dFdy(p); float px=max(length(gx),length(gy)),m=length(uKam-vD),alfa=1.; vec3 n=normalize(vN),V=normalize(uKam-vD);
   vec2 u=(p-uDunya.xy)*uDunya.zw; vec3 hr=texture(uGenelR,u).rgb,hv=texture(uGenelV,u).rgb; float kd=(hv.r*255.-128.)*2.,kent=hv.b,golM=smoothstep(.45,.6,hv.g),isikH=hv.b;
   if(uBolge.w>.0){ vec2 ub=(p-uBolge.xy)*uBolge.z; vec3 br=texture(uBolgeR,ub).rgb,bv=texture(uBolgeV,ub).rgb; hr=mix(hr,br,uBolge.w); golM=mix(golM,smoothstep(.4,.6,bv.g),uBolge.w); isikH=mix(isikH,bv.b,uBolge.w); kd=uBolge.w>.99||abs(kd)<60.?(bv.r*255.-128.)*.5:kd; kent=textureLod(uBolgeV,ub,4.).b; }
-  if(uKesin<.5){ float w=max(fwidth(kd),.35); alfa=clamp(kd/w+.5,0.,1.); if(alfa<.02) discard; }
+#ifdef KESIN
+#else
+  { float w=max(fwidth(kd),.35); alfa=clamp(kd/w+.5,0.,1.); if(alfa<.02||erit(alfa)) discard; }
+#endif
   hr=canlan(hr); vec4 A,B; vec3 C; float kap=m<9000.?zeminOku(p,gx,gy,A,B,C):0.; vec3 a=hr; float puruz=.94,su=golM,f0=.03; vec3 isi=vec3(0.);
   vec2 sh=texture(uSahip,(p-uSahipK.xy)*uSahipK.zw).rg; float sg=max(sh.r,sh.g),sv=smoothstep(.42,.58,sg); vec3 sr=sh.r>sh.g?ALTIN:KIRMIZI;
   if(kap>.001){
@@ -46,7 +49,7 @@ export class Zemin {
   readonly grup = new THREE.Group(); private bm = new Map<string, BolgeM>(); private pm = new Map<string, THREE.Mesh>(); private km = new Map<string, THREE.Mesh>(); private orta = new Map<string, THREE.Mesh>(); private uzak = new Map<string, THREE.Mesh>(); private bekleyen = new Map<string, Paket>(); private mKiyi = yapiMalzeme(false, 0, true); gecersiz = true;
   constructor(readonly veri: Veri, readonly ortak: ZeminOrtak, readonly doku: ZeminDoku, readonly kuculme: number) { this.grup.matrixWorldAutoUpdate = false;
     for (let j = 0; j < D.BJ; j++) for (let i = 0; i < D.BI; i++) { const m = this.izgara(D.x0 + i * 8000, D.z0 + j * 8000, 33, 250, (x, z) => veri.gh[(j * 32 + z) * veri.genel.b.nx + i * 32 + x], 60, this.malzeme(i, j).uzak); if (m) this.uzak.set(`${i}-${j}`, m); } }
-  private malzeme(i: number, j: number) { const k = `${i}-${j}`; let b = this.bm.get(k); if (!b) { const u = { uBolgeR: { value: null as THREE.Texture | null }, uBolgeV: { value: null as THREE.Texture | null }, uBolge: { value: new THREE.Vector4(D.x0 + i * 8000, D.z0 + j * 8000, 1 / 8000, 0) } }; const mk = (kesin: number) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...ISIK, ...SU_U, ...AYR_U, ...this.ortak, ...this.doku.uniform, ...u, uKesin: { value: kesin } }, vertexShader: KOSE, fragmentShader: ISIK_GLSL + SU_GLSL + ZEMIN_DOKU_GLSL + PARCA, side: THREE.DoubleSide, alphaToCoverage: kesin === 0, ...(kesin === 0 ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}) }); b = { yakin: mk(1), uzak: mk(0), u, hazir: false, istendi: false }; this.bm.set(k, b); } return b; }
+  private malzeme(i: number, j: number) { const k = `${i}-${j}`; let b = this.bm.get(k); if (!b) { const u = { uBolgeR: { value: null as THREE.Texture | null }, uBolgeV: { value: null as THREE.Texture | null }, uBolge: { value: new THREE.Vector4(D.x0 + i * 8000, D.z0 + j * 8000, 1 / 8000, 0) } }; const mk = (kesin: number) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...ISIK, ...SU_U, ...AYR_U, ...this.ortak, ...this.doku.uniform, ...u }, /* yakın ağ kıyıdan kendisi kesilir: discard'sız ayrı program, ekran kartı örtülen zemini hiç boyamaz */ defines: kesin ? { KESIN: 1 } : {}, vertexShader: KOSE, fragmentShader: ISIK_GLSL + SU_GLSL + ZEMIN_DOKU_GLSL + PARCA, side: THREE.DoubleSide, alphaToCoverage: kesin === 0, ...(kesin === 0 ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}) }); b = { yakin: mk(1), uzak: mk(0), u, hazir: false, istendi: false }; this.bm.set(k, b); } return b; }
   /** n×n düğümlü düz ızgara + etek; bütünüyle denizdeyse null */
   private izgara(x0: number, z0: number, n: number, ad: number, h: (i: number, j: number) => number, etek: number, mal: THREE.Material) {
     let var_ = false; for (let j = 0; j < n && !var_; j++) for (let i = 0; i < n; i++) if (h(i, j) > 1.52 || this.veri.semtBul(x0 + i * ad, z0 + j * ad) >= 0) { var_ = true; break; } if (!var_) return null;
