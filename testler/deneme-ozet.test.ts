@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes } from 'node:crypto'; import { sha256 } from '../deneme/ozet';
+test('ev ağı denemesinin SHA-256’sı gerçeğiyle aynı', () => { for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000, 65537]) { const v = new Uint8Array(randomBytes(n)); assert.equal(Buffer.from(sha256(v)).toString('hex'), createHash('sha256').update(v).digest('hex'), String(n)); } });

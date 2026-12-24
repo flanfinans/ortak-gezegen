@@ -46,10 +46,11 @@ export function isle({ hava, haberler }, onceki, simdi, ornek = false) {
 }
 
 async function agdan(adres, tur) {
-  const c = await fetch(adres, { headers: { 'User-Agent': 'ortak-gezegen/1.0' }, signal: AbortSignal.timeout(20_000), redirect: 'follow' }); if (!c.ok) throw new Error(`${new URL(adres).host} ${c.status}`);
+  const c = await fetch(adres, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; gunluk-okuma/1.0)' }, signal: AbortSignal.timeout(20_000), redirect: 'follow' }); if (!c.ok) throw new Error(`${new URL(adres).host} ${c.status}`);
   const m = await c.text(); if (m.length > 4e6) throw new Error('Yanıt çok büyük.'); return tur === 'json' ? JSON.parse(m) : m;
 }
 async function ana() {
+  if (!process.argv.includes('--ornek') && !process.argv.includes('--canli')) { console.log('Ağa çıkılmadı. Örnek veri için --ornek, gerçek kaynaklar için --canli yaz (kaydetmeden bakmak: --kuru).'); return; }
   const ornek = process.argv.includes('--ornek'), kuru = process.argv.includes('--kuru'), yer = new URL('.yerel-arac/olay/', KOK), dosya = (a) => new URL(ornek ? `ornek-${a}` : a, yer), simdi = Date.now();
   const onceki = existsSync(dosya('olaylar.json')) ? JSON.parse(readFileSync(dosya('olaylar.json'), 'utf8')) : []; let hava = null; const haberler = [];
   if (ornek) { const o = JSON.parse(readFileSync(new URL('ornek/hava.json', BURASI), 'utf8')), t0 = Math.floor(simdi / 3.6e6) * 3600 - 24 * 3600; o.hourly.time = o.hourly.cloud_cover.map((_, i) => t0 + i * 3600); hava = havaCevir(o, simdi, 'örnek veri'); haberler.push({ ad: 'örnek veri', site: null, maddeler: rssOku(readFileSync(new URL('ornek/haber.xml', BURASI), 'utf8')).map((h) => ({ ...h, an: simdi - 3.6e6 })) }); }
@@ -61,4 +62,5 @@ async function ana() {
   mkdirSync(yer, { recursive: true }); const yaz = (a, v) => { const g = new URL(`${a}.yeni`, yer); writeFileSync(g, JSON.stringify(v)); renameSync(g, dosya(a)); };
   if (s.hava) yaz('hava.json', s.hava); if (s.olaylar.length) yaz('olaylar.json', [...onceki, ...s.olaylar]);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await ana();
+// Yalnız bu dosya adıyla doğrudan çalıştırılınca başlar: bir pakete (sınama gibi) girince kendiliğinden ağa çıkmasın
+if (process.argv[1] === fileURLToPath(import.meta.url) && /[\\/]topla\.mjs$/.test(process.argv[1])) await ana();

@@ -131,5 +131,6 @@
   .ist:has(.ist-haberler) .ist-yer, .ist:has(.ist-haberler) .ist-kaynak { transform: translateY(54px); } .ist:has(.ist-sokak) .ist-alt { display: none; }
   .og-istanbul { top: calc(58px + env(safe-area-inset-top)); width: max-content; }
 }
+@media (max-height: 480px) and (max-width: 760px) { .ist .ist-araclar button span { display: none; } .ist:has(.ist-haberler) .ist-yer, .ist:has(.ist-haberler) .ist-kaynak { transform: none; } .ist .ist-kaynak { top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); max-width: 96px; line-height: 1.25; } }
 @media (max-height: 480px) and (min-width: 761px) { .ist-yan { top: calc(64px + env(safe-area-inset-top)); width: 320px; bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { .ist *, .ist { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

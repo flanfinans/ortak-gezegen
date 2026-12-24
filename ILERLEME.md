@@ -9,8 +9,8 @@
 - [x] 4 Şehir görseli (20'den fazla semt, 5 tur; Mac'te 3024×1890'da 60 kare/sn)
 - [x] 5 Rozet vitrini, başkanlık töreni, Defter
 - [x] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri; `node inceleme/izle-cek.mjs` baştan sona dener)
-- [x] 7 Hava, olaylar, haber bandı, sokak görüntüsü (`node inceleme/yasayan-cek.mjs` baştan sona dener; toplama betiği yalnız örnek veriyle denendi, canlı kaynağa erişim izni verilmedi)
-- [ ] 8 Telefon denemesi (ev ağı), akıcılık, hata kontrolü
+- [x] 7 Hava, olaylar, haber bandı, sokak görüntüsü (`node inceleme/yasayan-cek.mjs` baştan sona dener; toplama betiği örnek veriyle denendi; canlı kaynağa izin yoktu, yanlışlıkla iki hava isteği gitti, KARARLAR.md)
+- [x] 8 Telefon denemesi (ev ağı), akıcılık, hata kontrolü (`Istanbul-Telefon-Deneme.command`, `node inceleme/ev-agi-cek.mjs`; gerçek iPhone ile henüz denenmedi)
 - [ ] 9 Teslim: deneme çubuğu, teslim-2, YAYIN.md, SQL, rapor
 
 Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Görevin tam metni: `.yerel-arac/GOREV.md` (depoya girmez).

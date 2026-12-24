@@ -1,0 +1,19 @@
+/**
+ * Telefon denemesini (ev ağı modu) bu Mac'ten sınar: QR yazılıyor mu, ev adresinden oyun açılıyor mu, yazma yolları kapalı mı, süreç bitince kapı kapanıyor mu.
+ *   node inceleme/ev-agi-cek.mjs   → .yerel-arac/inceleme/ev-agi/*.png
+ */
+import { spawn } from 'node:child_process'; import { mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { request } from 'node:http';
+const { webkit } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright');
+const K = '.yerel-arac/inceleme/ev-agi', PORT = 3240; mkdirSync(K, { recursive: true }); const bekle = (ms) => new Promise((r) => setTimeout(r, ms)), olc = (ad, v, h) => console.log((h instanceof RegExp ? h.test(String(v)) : v === h) ? 'TAMAM' : 'YANLIŞ', ad, String(v).slice(0, 160));
+let cikti = ''; const s = spawn('node', ['deneme/sunucu.mjs', '--ev-agi'], { env: { ...process.env, DENEME_PORT: PORT }, stdio: ['ignore', 'pipe', 'inherit'] }); s.stdout.on('data', (d) => (cikti += d)); for (let i = 0; i < 60 && !/Yalnız örnek veri|açılmadı|açılamadı/.test(cikti); i++) await bekle(250);
+const adres = /http:\/\/(?!127)[\d.]+:\d+\//.exec(cikti)?.[0]; olc('QR ve adres yazıldı', !!adres && cikti.includes('▀'), true); if (!adres) { console.log(cikti); s.kill(); process.exit(1); }
+const u = new URL(adres), iste = (yol, o = {}) => new Promise((r) => { const q = request({ host: u.hostname, port: u.port, path: yol, method: o.m ?? 'GET', headers: { Host: o.host ?? u.host, 'Content-Type': 'application/json', ...(o.b ? { 'Content-Length': Buffer.byteLength(o.b) } : {}) } }, (c) => { let t = ''; c.on('data', (d) => (t += d)); c.on('end', () => r({ kod: c.statusCode, t })); }); q.on('error', (e) => r({ kod: e.code, t: '' })); q.end(o.b); });
+olc('sayfa', (await iste('/')).kod, 200); olc('yabancı ad reddedilir', (await iste('/', { host: 'kotu.test' })).kod, 403); olc('davet açılamaz', (await iste('/deneme/izleyici', { m: 'POST', b: '{"ne":"ac"}' })).kod, 403); olc('taraf seçilemez', (await iste('/izle/sec', { m: 'POST', b: '{}' })).kod, 403); olc('klasör dışına çıkılamaz', (await iste('/v/../../package.json')).kod, 404); olc('telefona oyuncu anahtarı verilmez', (await iste('/ev.js')).t.slice(0, 21), 'window.__DENEME=null;');
+const b = await webkit.launch() /* iPhone'un motoru */, hata = [];
+try {
+  for (const [ad, vp] of [['dik', { width: 390, height: 664 }], ['yatik', { width: 750, height: 342 }]] /* Safari çubukları çıkınca kalan yer */) {
+    const c = await b.newContext({ viewport: vp, hasTouch: true, deviceScaleFactor: 3, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }), p = await c.newPage(); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall/.test(m.text()) && hata.push(`${ad}: ${m.text()}`)); p.on('response', (r) => r.status() >= 400 && hata.push(`${ad}: ${r.status()} ${new URL(r.url()).pathname}`)); p.on('pageerror', (e) => hata.push(`${ad}: ${e.message}`)); const t = Date.now();
+    await p.goto(adres); await p.waitForFunction(() => document.documentElement.dataset.durum === 'hazir', null, { timeout: 60000 }); olc(`${ad}: güvenli bağlam yok (telefondaki gibi)`, await p.evaluate(() => isSecureContext), false); await bekle(9000); await p.screenshot({ path: `${K}/${ad}.png` }); console.log(ad, 'hazır', Date.now() - t - 9000, 'ms');
+    const f = p.frames().find((x) => x !== p.mainFrame()); olc(`${ad}: harita çizildi`, await f.evaluate(() => { const k = document.querySelector('canvas'); return !!k && k.width > 100; }), true); await c.close();
+  }
+} catch (e) { console.log('HATA', e.message); } finally { console.log(hata.length ? [...new Set(hata)].slice(0, 10).join('\n') : 'konsol temiz'); await b.close(); s.kill('SIGINT'); await bekle(900); olc('kapanınca biter', (await iste('/')).kod, /ECONN/); }

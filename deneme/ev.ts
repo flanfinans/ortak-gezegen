@@ -2,6 +2,7 @@
  * Yerel deneme ev sahibi: gerçek ev-sahibi/kopru-ev.ts (aynı sandbox ve güvenlik politikası) + bellekte ortak alan taklidi.
  * İstanbul hamleleri gerçek kurallarla (kurallar.ts) doğrulanır. Hiçbir sunucuya yazılmaz; sayfa yenilenince sıfırlanır.
  */
+import './ozet';
 import { ortakGezegenAc, type OrtakGezegenEv } from '../ev-sahibi/kopru-ev';
 import type { DurumDTO } from '../ev-sahibi/kopruTipleri';
 import { dartLider, dartSerileriHesapla, type DartMacDTO } from '../src/ortak/dart';
@@ -230,5 +231,7 @@ new ResizeObserver(sigdir).observe($('cubuk'));
 $('gizle').onclick = () => { $('cubuk').hidden = true; $('ac').hidden = false; sigdir(); };
 $('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; sigdir(); };
 
+// Telefonda çubuk kapalı başlar (sağdaki "Deneme" açar): oyun ekranın tamamını kullansın
+if (matchMedia('(max-width: 760px), (max-height: 480px)').matches) $('gizle').click();
 sifirla();
 ac();

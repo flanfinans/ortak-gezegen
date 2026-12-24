@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 const KOK = '.yerel-veri';
-const BASLIK = { 'user-agent': 'istanbul-oyunu-derleme/1.0' };
+const BASLIK = { 'user-agent': 'Mozilla/5.0 (compatible; harita-derleme/1.0)' };
 export const SINIR = { bati: 27.93, dogu: 29.96, guney: 40.74, kuzey: 41.62 };
 
 async function harita() {

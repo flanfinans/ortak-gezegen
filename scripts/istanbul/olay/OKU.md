@@ -3,8 +3,10 @@
 Günde bir kez çalışacak biçimde yazıldı. **Zamanlaması kurulmadı.** Hiçbir yere bir şey göndermez, yalnız `.yerel-arac/olay/` içine yazar.
 
 - `node scripts/istanbul/olay/topla.mjs --ornek --kuru` · ağa çıkmadan örnek veriyle dener
-- `node scripts/istanbul/olay/topla.mjs --kuru` · gerçek havayı okur, ekrana yazar, kaydetmez
-- `node scripts/istanbul/olay/topla.mjs` · `hava.json` ve `olaylar.json` yazar; deneme oyunu `hava.json` varsa onu gösterir
+- `node scripts/istanbul/olay/topla.mjs --canli --kuru` · gerçek havayı okur, ekrana yazar, kaydetmez
+- `node scripts/istanbul/olay/topla.mjs --canli` · `hava.json` ve `olaylar.json` yazar; deneme oyunu `hava.json` varsa onu gösterir
+
+`--canli` yazılmadan ağa çıkmaz.
 
 Dosyalar: `kaynaklar.json` (adresler, hangisi açık) · `suzgec.mjs` (yasak konular) · `kalip.mjs` (hangi haber hangi olay, yüzdeler) · `topla.mjs` (sınırlar: haftada 1 büyük, günde 1 küçük).
 

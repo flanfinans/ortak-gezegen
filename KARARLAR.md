@@ -90,7 +90,15 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Süzgeç kelime köküyle çalışır ve bilerek serttir: "kaza", "yangın", "polis", "bakan", "iddia" geçen haber hiç okunmaz. İyi haberi kaçırmak kötü haberi almaktan iyidir.
 - Oyuna haberin kendi sözü geçmez; başlığı kalıp yazar. Bu yüzden kişi, sanatçı ve takım adı giremez.
 - Haber kaynakları kapalı geldi: adresleri ve şartları doğrulanmadı. Şimdilik yalnız hava açık.
-- **Toplama betiği canlı kaynaklarla denenmedi:** bu çalışmada dış sitelere erişim izni verilmedi. Yalnız örnek dosyalarla sınandı (`--ornek`). İlk gerçek çalıştırma: `node scripts/istanbul/olay/topla.mjs --kuru`.
+- **Canlı kaynak denemesi yapılmayacaktı, yanlışlıkla iki istek gitti (24.12.2026, 14:46 ve 14:48).** Bu çalışmada dış sitelere erişim izni verilmemişti. Toplama betiği sınama paketine girince kendiliğinden başladı ve Open-Meteo'dan İstanbul'un havasını okudu. Giden bilgi: İstanbul'un koordinatı ve başlıkta "ortak-gezegen/1.0" adı; kişisel bilgi yok. Haber sitelerine istek gitmedi. Gelen iki dosya kullanılmıyor, `.yerel-arac/olay/arsiv/` içinde duruyor. Önlem: betik artık yalnız `--canli` yazılınca ağa çıkar, sınamalarda ağ kapalı, başlıkta proje adı yok.
+- Betiğin canlı çalışması bu yüzden bilerek sınanmadı; örnek dosyalarla sınandı (`--ornek`). İlk gerçek çalıştırma Ferhat'ın izniyle: `node scripts/istanbul/olay/topla.mjs --canli --kuru`.
 - Çift tıklama sokak kartını açar. Tek tıklama bu yüzden saniyenin dörtte biri kadar bekler; semt seçerken beklemez, çift tıklama da kapalıdır.
 - Nokta önce adı olan sokağa oturur; otoyol ancak yakında başka sokak yoksa seçilir. Denizde kart çıkmaz.
 - Dokunma izni çerçeveden panele geçmezse panel kendi düğmesini gösterir; ona dokunan açar.
+
+## Telefon denemesi (24.12.2026)
+- Ev ağı modu varsayılan kapalıdır, yalnız `Istanbul-Telefon-Deneme.command` açar. Yalnız evdeki özel adrese bağlanır, internete açılmaz.
+- Telefondan yalnız okunur: davet açılamaz, izleyici olarak taraf seçilemez. Oyundaki denemeler telefonun kendi sayfasında kalır, sayfa yenilenince silinir.
+- Pencere kapanınca biter; açık unutulursa 3 saat sonra kendisi kapanır.
+- Ev adresi https olmadığı için telefonun tarayıcısı dosya doğrulama işlevini kapatır. Denemede aynı doğrulamayı `deneme/ozet.ts` yapar; gerçek panel https olduğundan bunu kullanmaz.
+- Akıcılık bu Mac'te ölçüldü: bilgisayar boyutunda 60 kare; iPhone'un motoru (WebKit) ve ekran ölçüsüyle ortalama 14-15 ms. **Gerçek iPhone'da ölçülmedi**, telefonun işlemcisi daha yavaştır.
