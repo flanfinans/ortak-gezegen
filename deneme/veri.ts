@@ -5,10 +5,11 @@
  * İçerik: 5 bitmiş + 1 süren seri (50 maç) · iki tarafta ~20'şer semt · 8 semtte kapılmış otel · 1 oynanmış ve 1 açık
  * düello · seçilmemiş 1 ödül (Ferhat'ın) · 5 simge yapı.
  */
-import { ORANLAR, SEMTLER, hamleDene, rakip, an, type Girdi, type Hamle, type HamleTur, type Taraf } from '../src/ortak/istanbul/kurallar';
+import { ORANLAR, SEMTLER, hamleDene, rakip, an, type Girdi, type Hamle, type HamleTur, type SehirOlayi, type Taraf } from '../src/ortak/istanbul/kurallar';
 import type { DartMacDTO, DartSeriDTO } from '../src/ortak/dart';
+import { enAzOk, type Dokum } from '../src/ortak/istanbul/dokum';
 
-export type Alan = { maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hamleler: Hamle[] };
+export type Alan = { maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hamleler: Hamle[]; olaylar?: SehirOlayi[] };
 export const AD: Record<Taraf, string> = { ferhat: 'Ferhat', volkan: 'Volkan' };
 
 const semtBul = (id: string) => {
@@ -23,6 +24,18 @@ function dokum(kazananNo: 1 | 2, kaybedenSkor: number): (1 | 2)[] {
   let k = 4, y = kaybedenSkor;
   while (k + y > 0) { if (y > 0 && (l.length % 2 === 1 || k === 0)) { l.push(diger); y--; } else { l.push(kazananNo); k--; } }
   return [...l, kazananNo];
+}
+
+/** Örnek tur puanları: verilen oyun sırasına uyan döküm. 180 ve tek ok konmaz: şans kartı açtırır, örnek ödül planını bozardı */
+function turDokumu(oyunlar: (1 | 2)[], no: number): Dokum {
+  let t = no * 7919 + 17; const r = (n: number) => { t = (t * 48271) % 2147483647; return t % n; };
+  const l = oyunlar.map((k, i) => {
+    const bas = (i % 2) + 1, son = i === oyunlar.length - 1, bitis = no % 6 === 4 && son ? 121 : [32, 36, 40, 40, 56, 60, 72, 81, 85][r(9)], ok = Math.max(2, enAzOk(bitis)), kaz: number[] = []; let kalan = 501 - bitis;
+    while (kalan > 0) { const p = kalan <= 100 ? kalan : [41, 45, 60, 60, 81, 85, 95, 100, 140][r(9)]; if (kalan - p === 0 || kalan - p > 20) { kaz.push(p); kalan -= p; } }
+    kaz.push(bitis); const yen: number[] = [], n = kaz.length - (bas === k ? 1 : 0); let y = 501; while (yen.length < n) { const p = [26, 41, 45, 60, 81][r(5)]; if (y - p >= 40) { yen.push(p); y -= p; } else yen.push(0); }
+    const s: number[] = []; for (let a = 0; a < kaz.length; a++) { if (bas === k) { s.push(kaz[a]); if (a < n) s.push(yen[a]); } else s.push(yen[a], kaz[a]); } return [bas, ok, ...s];
+  });
+  return { s: 1, p: 501, l };
 }
 
 /** Bir maç kaydı kurar (deneme ve deneme düğmeleri) */
@@ -95,7 +108,9 @@ export function denemeVerisi(simdi = Date.now()): Alan {
       else if ('otel' in odul) kaybeden = 5 - semtBul(odul.otel).grup;
       else if ('duello' in odul) zorunlu(hamleEkle(a, 'duello', kim, t + adim * 0.1, { semt: odul.duello[1], konan: odul.duello[0] }), 'düello');
       else kaybeden = odul.bos;
-      a.maclar.push(macKur(no, kim, kaybeden, seriId, t + adim * 0.2, t + adim * 0.7));
+      const m = macKur(no, kim, kaybeden, seriId, t + adim * 0.2, t + adim * 0.7);
+      if (no > 12) zorunlu(hamleEkle(a, 'dokum', kim, t + adim * 0.7, { baslangic: m.baslangic, veri: turDokumu(m.oyunlar, no) }), 'döküm');
+      a.maclar.push(m);
       const z = t + adim * 0.8, hedef = `deneme-${no}`;
       if ('semt' in odul) zorunlu(hamleEkle(a, 'semt', kim, z, { hedef, semt: odul.semt }), odul.semt);
       else if ('otel' in odul) zorunlu(hamleEkle(a, 'otel', kim, z, { hedef, semt: odul.otel }), `otel ${odul.otel}`);

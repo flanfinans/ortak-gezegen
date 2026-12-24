@@ -13,6 +13,8 @@ import { adi, semtBul } from '../arayuz/mantik';
 import { kartBul } from '../arayuz/metin';
 import type { Oyun } from '../arayuz/oyun';
 import { Isaret } from '../arayuz/parca';
+import { Makam, RozetSirasi } from '../arayuz/rozet';
+import { ROZETLER, rozetleriHesapla, type Rozet, type RozetId } from '../../ortak/istanbul/rozetler';
 import { Gezgin, duraklar, type Durak } from './gezgin';
 import { kaynakBul, type KaynakId } from './kaynak';
 import { KartYuzu, KutlamaKatmani, SonucSeridi, type Gosteri } from './Kutlama';
@@ -40,8 +42,8 @@ function Rakam({ n, az, sinif }: { n: number; az: boolean; sinif?: string }) {
   return <span ref={el} className={sinif}>{n}</span>;
 }
 
-export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, tepe, onCik, onKaydedildi, onIzleyici, altBilgi }: {
-  oyun: Oyun; S: Sehir | null; ilk: MacOlayi[]; ayar: MacAyari; az: boolean; telefon: boolean; deneme: boolean;
+export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozetler, tepe, onCik, onKaydedildi, onIzleyici, altBilgi }: {
+  oyun: Oyun; S: Sehir | null; ilk: MacOlayi[]; ayar: MacAyari; az: boolean; telefon: boolean; deneme: boolean; rozetler: Record<Taraf, Rozet[]>;
   /** deneme çubuğundan gelen istek */ komut: { no: number; ad: string } | null; tepe?: ReactNode; onCik: (birakildi: boolean) => void; onKaydedildi: () => void; onIzleyici?: () => void; altBilgi?: ReactNode;
 }) {
   const [l, setL] = useState(ilk), lRef = useRef(ilk), d = useMemo(() => macHesapla(l), [l]), dRef = useRef(d), oyunRef = useRef(oyun); oyunRef.current = oyun;
@@ -168,7 +170,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, tepe,
     const t = kimdir(n), sira = d.sira === n && !d.kazanan, i = d.ist[n], y = sira && !d.bekleyen ? bitisYolu(d.kalan[n]) : [], sonT = d.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], bekler = d.bekleyen?.oyuncu === n && elle, sa = d.sonAtis?.oyuncu === n ? d.sonAtis : null;
     return (
       <section className={`mc-kisi k${n} ${t}${sira ? ' is-sira' : ''}`} aria-label={`${adi(t)}: ${d.kalan[n]} kaldı`}>
-        <i className="mc-cizgi" /><h2><Isaret kim={t} buyuk />{d.oyuncular[n - 1]}{oyun.durum.baskan === t && <em className="mc-baskan" title="İstanbul Belediye Başkanı">Başkan</em>}</h2>
+        <i className="mc-cizgi" /><h2><Isaret kim={t} buyuk />{d.oyuncular[n - 1]}{oyun.durum.baskan === t && <Makam />}<RozetSirasi l={rozetler[t]} cok={telefon ? 1 : 3} /></h2>
         <ol className="mc-oyunlar" aria-label={`${d.skor[n]} oyun`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < d.skor[n] ? 'is-dolu' : ''} />)}</ol>
         <div className="mc-kalan"><Rakam n={d.kalan[n]} az={az} /></div>
         <dl className="mc-ist"><div><dt>Son tur</dt><dd key={sa?.no ?? 'x'} className={sa ? `is-yeni${sa.patladi ? ' is-patladi' : ''}` : ''}>{sa?.patladi ? 'Patladı' : sonT ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? ondalik(ortalama(i)) : '–'}</dd></div></dl>
@@ -219,11 +221,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, tepe,
 const okYaz = (o: string) => (o === 'BULL' ? 'Bull' : o);
 
 /** Maç kaydedilirse olacaklar: gerçek kurallarla, varsayılan kayıt eklenerek */
-export type SonHesap = { olaylar: Olay[]; durum: Durum };
+export type SonHesap = { olaylar: Olay[]; durum: Durum; yeniRozet: { kim: Taraf; id: RozetId }[] };
 function sonHesap(oyun: Oyun, d: MacDurumu, seriId: string | null): SonHesap | null {
   const k = macKaydi(d); if (!k) return null; const id = 'canli', simdi = iso(Math.max(Date.now(), d.bitis));
-  const durum = hesapla({ ...oyun.girdi, maclar: [...oyun.girdi.maclar, { ...k, id, seriId, kazanan: d.oyuncular[d.kazanan! - 1], silindi: false }], hamleler: [...oyun.girdi.hamleler, { id: 1e9, tur: 'dokum', kim: 'ferhat', zaman: simdi, baslangic: k.baslangic, veri: dokumYap(d) }] });
-  return { olaylar: durum.olaylar.filter((o) => 'macId' in o && o.macId === id), durum };
+  const girdi = { ...oyun.girdi, maclar: [...oyun.girdi.maclar, { ...k, id, seriId, kazanan: d.oyuncular[d.kazanan! - 1], silindi: false }], hamleler: [...oyun.girdi.hamleler, { id: 1e9, tur: 'dokum' as const, kim: 'ferhat' as const, zaman: simdi, baslangic: k.baslangic, veri: dokumYap(d) }] }, durum = hesapla(girdi), a = rozetleriHesapla(oyun.girdi, oyun.durum), b = rozetleriHesapla(girdi as typeof oyun.girdi, durum);
+  return { yeniRozet: (['ferhat', 'volkan'] as Taraf[]).flatMap((kim) => ROZETLER.filter((_, i) => b[kim][i].zaman && !a[kim][i].zaman).map((r) => ({ kim, id: r.id }))), olaylar: durum.olaylar.filter((o) => 'macId' in o && o.macId === id), durum };
 }
 
 function FirsatKarti({ o, d, kisi, onKabul, onRet }: { o: Oneri & { kabul: [boolean, boolean]; son: number }; d: MacDurumu; kisi: [Taraf, Taraf]; onKabul: (i: 0 | 1) => void; onRet: () => void }) {

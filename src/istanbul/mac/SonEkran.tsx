@@ -5,6 +5,7 @@ import { ortalama, type Istatistik, type MacDurumu, type No } from '../../ortak/
 import { adi, para, semtBul } from '../arayuz/mantik';
 import { kartBul, kartSonucu } from '../arayuz/metin';
 import { Isaret } from '../arayuz/parca';
+import { RozetCizim, rozetTanim } from '../arayuz/rozet';
 import { ondalik, type SonHesap } from './CanliMac';
 
 const SATIR: [string, (i: Istatistik) => string][] = [
@@ -21,6 +22,7 @@ export function SonEkran({ d, kisi, canli, kayit, yazilir, deneme, izleyen, onKa
         {ol.map((o, i) => (o.tur === 'duello' ? <li key={i}><b>{semtBul(o.degisen).ad} el değiştirir</b><span>Düelloyu {adi(o.kazanan)} aldı</span></li> : o.tur === 'anlik-duello' ? <li key={i}><b>{semtBul(o.alinan).ad} semtinden 1 otel {adi(o.kazanan)}’a</b><span>Anlık düello</span></li> : o.tur === 'kart' ? <li key={i}><b>{kartBul(o.kart).ad}</b><span>{adi(o.kim)} · {kartSonucu(o)}</span></li> : null))}
         {hak && hak.tur === 'odul' && <li><b>{adi(kt)} ödülünü haritada seçer</b><span>{hak.grup}. değer grubu ya da {hak.otel} otel</span></li>}
       </ul>
+      {!!canli?.yeniRozet.length && <ul className="mc-yenirozet">{canli.yeniRozet.map((r) => <li key={r.kim + r.id}><RozetCizim id={r.id} /><span><b>{rozetTanim(r.id).ad}</b><small>{adi(r.kim)}’a yeni rozet</small></span></li>)}</ul>}
       {izleyen}
       <footer>
         {kayit.d === 'oldu' ? <p className="is-tamam" role="status">Kaydedildi</p> : !yazilir ? <><p>Simülatör maçı kayda yazılmaz.</p><button type="button" className="is-ana" onClick={onCik}>Haritaya dön</button></>

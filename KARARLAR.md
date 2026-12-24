@@ -55,3 +55,10 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yarım maç yalnız o cihazda saklanır. Kaydederken önce aynı başlangıçlı maç var mı bakılır; ikinci kez yazılmaz.
 - Simülatör maçı yalnız deneme sayfasında, örnek veriye kaydedilebilir.
 - Rakam yazı tipi cihazdakidir (DIN Condensed); olmayan cihazda dar başka bir yazı tipi çıkar.
+
+## Kart, rozet, başkanlık, Defter
+- Kart canlı maçta açılır; kayıttan sonra yalnız bir semti etkilediyse haritada kısa sahnesi oynar, öbürleri küçük şerit olarak geçer.
+- Başkanlık töreni yeni ayın ilk dakikasında oluşur, oyun ilk açıldığında oynar. "Ocak 2027 başkanı", aralık sonundaki değerle seçilen kişidir.
+- Maç ekranında her oyuncunun son üç rozeti görünür; bütün rozetler mal varlığı ekranındaki vitrindedir.
+- Defter'deki "Ödendi" dart programındaki işaretin aynısıdır; iki dokunuş ister.
+- Örnek veride 180 yoktur: rastgele kart örnek ödül planını bozardı. Simülatörle denenince rozet ve kart gelir.

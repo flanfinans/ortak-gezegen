@@ -188,6 +188,9 @@ $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatı
 $('yuzseksen').onclick = () => { komutVer('180'); bildir('Sıradaki tur 180 olacak (canlı maç açıkken).'); };
 $('kart').onclick = () => { komutVer('kart'); bildir('Rastgele bir şans kartı gösterildi; oyunu değiştirmez.'); };
 $('anlik').onclick = () => { komutVer('firsat'); bildir('Anlık düello teklifi: iki taraf da kabul ederse sıradaki oyuna işler.'); };
+/** İstanbul saatiyle gelecek ayın ilk dakikası */
+const aySonu = () => { const [y, a] = new Date(saat()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).split('-').map(Number); return Date.UTC(a === 12 ? y + 1 : y, a === 12 ? 0 : a, 1) - 3 * 3_600_000 + 60_000; };
+$('ay').onclick = () => { kay += aySonu() - saat(); degisti(); bildir('Deneme saati ay sonuna alındı: devir töreni birkaç saniye içinde oynar.'); };
 $('bastan').onclick = () => { sifirla(); ac(); bildir('Deneme verisi başa alındı.'); };
 $('eski').onclick = () => { eskiPanel = !eskiPanel; ac(); bildir(eskiPanel ? 'Eski panel: İstanbul yeteneği yok; gezegen ve dart aynen çalışmalı.' : 'Yeni panel: İstanbul açık.'); };
 // Oyun alanı deneme çubuğunun üstünde kalır (hiçbir şeyi örtmesin)

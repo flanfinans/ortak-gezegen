@@ -11,6 +11,8 @@ const YOL: Record<string, ReactNode> = {
   gece: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
   duello: <><path d="m4 4 11 11M20 4 9 15" /><path d="m13 17 4-4M11 17l-4-4M16 16l4 4M8 16l-4 4" /></>,
   hedef: <><circle cx="11" cy="13" r="8" /><circle cx="11" cy="13" r="3.4" /><path d="m11 13 8.5-8.5M16.5 7.5v-4M16.5 7.5h4" /></>,
+  defter: <><path d="M6 3.5h11a2 2 0 0 1 2 2v15H8a2 2 0 0 1-2-2z" /><path d="M6 18.5a2 2 0 0 1 2-2h11M9.5 8h6M9.5 11.5h4" /></>,
+  olay: <><path d="M4 10v4h3l7 4.5v-13L7 10z" /><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M8 14.5l1 5h2.5" /></>,
   ok: <path d="M5 12h14M13 6l6 6-6 6" />, git: <><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
 };
 export const Ikon = ({ ad }: { ad: keyof typeof YOL | string }) => <svg className="ist-ikon" viewBox="0 0 24 24" aria-hidden="true">{YOL[ad]}</svg>;

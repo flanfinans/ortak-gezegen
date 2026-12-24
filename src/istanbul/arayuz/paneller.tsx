@@ -1,10 +1,12 @@
 /** Oyun ekranları: tapu kartı, ödül seçimi, simge yapı seçimi, düello, varlıklar, geçmiş, arama. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { duelloSecenekleri, kapmaSiniri, kilitli, odulSecenekleri, otelKirasi, otelSayisi, rakip, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
+import { ORANLAR, duelloSecenekleri, kapmaSiniri, kilitli, odulSecenekleri, otelKirasi, otelSayisi, rakip, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
 import type { Oyun } from './oyun';
 import { SIMGE_YER, YERLER, adi, adina, adinin, para, sade, semtBul, simgeBul, tarihSaat, type OdulHak, type SemtYer, type SimgeHak, type Varlik } from './mantik';
 import { Deger, Ikon, Isaret, Oteller, Panel, semtKira } from './parca';
-import { OLAY_ADI, ayAdi, deger, kartBul, kartSonucu, yuzdeSoz } from './metin';
+import { OLAY_ADI, UNVAN, ayAdi, deger, kartBul, kartSonucu, yuzdeSoz } from './metin';
+import { Makam, RozetSirasi, RozetVitrini, kazanilan } from './rozet';
+import type { Rozet } from '../../ortak/istanbul/rozetler';
 
 export type Adaylar = Set<string> | null;
 const SemtSatir = ({ s, kim, sag, secili, onSec }: { s: SemtYer; kim: Taraf | null; sag?: React.ReactNode; secili?: boolean; onSec: () => void }) => (
@@ -31,29 +33,33 @@ export const olayMetni = (o: Olay): { kim: Taraf | null; metin: string; ek?: str
 };
 const semtli = (o: Olay, id: string) => ('semt' in o && o.semt === id) || ('istenen' in o && (o.istenen === id || o.konan === id));
 
-export function Tapu({ oyun, id, onKapat, onDuello, onOdul, hak, sahnede }: { oyun: Oyun; id: string; onKapat: () => void; onDuello: (istenen: string) => void; onOdul: (id: string) => void; hak: OdulHak | null; sahnede?: boolean }) {
+export function Tapu({ oyun, id, onKapat, onDuello, onOdul, hak, sahnede, rozetler, alt }: { oyun: Oyun; id: string; rozetler?: Record<Taraf, Rozet[]>; alt?: React.ReactNode; onKapat: () => void; onDuello: (istenen: string) => void; onOdul: (id: string) => void; hak: OdulHak | null; sahnede?: boolean }) {
   const s = semtBul(id), d = oyun.durum.semtler[id], r = d.sahip ? rakip(d.sahip) : null, n = otelSayisi(s), kira = otelKirasi(s), gecmis = useMemo(() => oyun.durum.olaylar.filter((o) => semtli(o, id)).reverse(), [oyun.durum, id]);
   const olay = useMemo(() => (hak ? odulSecenekleri(oyun.durum, hak) : null), [oyun.durum, hak]), alinir = !!olay?.semtler.includes(id), otel = olay?.oteller.find((o) => o.id === id);
   const istenir = useMemo(() => d.sahip === rakip(oyun.ben) && !oyun.durum.duello && !kilitli(oyun.durum) && duelloSecenekleri(oyun.durum, oyun.ben).some((x) => x.istenen === id), [oyun, d.sahip, id]);
+  const etki = useMemo(() => { const l: { metin: string; sure: string }[] = [], t = oyun.durum.an; for (const e of oyun.durum.etkiler) if (e.semt === id && e.bitis > t) l.push({ metin: e.tur === 'kapali' ? `${adi(e.kim!)}: 1 otel mühürlü, kira getirmez` : e.tur === 'zam' ? `Kaçak kat: ${adinin(e.kim!)} kirası ${yuzdeSoz(e.yuzde)}` : `${oyun.girdi.olaylar?.find((x) => `olay-${x.id}` === e.kaynak)?.baslik ?? 'Şehir olayı'}: kira ${yuzdeSoz(e.yuzde)}`, sure: `${Math.max(1, Math.ceil((e.bitis - t) / 86_400_000_000))} gün daha` }); if (d.ev) l.push({ metin: `${d.ev} ev, her biri ${para(ORANLAR.ev.kira)} kira`, sure: 'Taraftarlardan ve imar affından' }); for (const k of ['ferhat', 'volkan'] as Taraf[]) if (d.bos?.[k]) l.push({ metin: `${adinin(k)} burada ${d.bos[k]} oteli var`, sure: 'Semt sahipsiz' }); return l; }, [oyun, id, d]);
   return (
     <section className={`ist-panel ist-tapu ${d.sahip ?? 'bos'}`} aria-label={`${s.ad} tapu kartı`}>
       <div className="ist-senet">
         <div className="ist-senet-ust"><span>Tapu senedi</span><span>No {String(YERLER.indexOf(s) + 1).padStart(3, '0')}</span></div>
         <h2>{s.ad}</h2><p className="ist-ilce">{s.ilce}</p>
         <div className="ist-muhur"><Isaret kim={d.sahip} buyuk /></div>
-        <p className="ist-sahip">{d.sahip ? <>Sahibi <b>{adi(d.sahip)}</b></> : <>Sahibi yok</>}</p>
+        <p className="ist-sahip">{d.sahip ? <>Sahibi <b>{adi(d.sahip)}</b>{oyun.durum.baskan === d.sahip && <Makam />}</> : <>Sahibi yok</>}</p>
+        {d.sahip && rozetler && <RozetSirasi l={rozetler[d.sahip]} />}
         <dl className="ist-alanlar"><div><dt>Değer</dt><dd><Deger grup={s.grup} /> {s.grup}/5</dd></div><div><dt>Otel başına kira</dt><dd>{para(kira)}</dd></div></dl>
         <div className="ist-otel-kutu"><Oteller sahip={d.sahip} rakip={r} kapilan={d.kapilan} toplam={n} />
           {d.sahip ? <ul className="ist-kira"><li><Isaret kim={d.sahip} /><span>{n - d.kapilan} otel</span><b>{para((n - d.kapilan) * kira)}</b></li>{r && d.kapilan > 0 && <li><Isaret kim={r} /><span>{d.kapilan} kapılmış otel</span><b>{para(d.kapilan * kira)}</b></li>}</ul> : <p className="ist-soluk">{n} otel. Alan kişi, kazandığı her maçta {para(n * kira)} kira toplar.</p>}
         </div>
+        {etki.length > 0 && <ul className="ist-etki">{etki.map((e, i) => <li key={i}><Ikon ad="olay" /><span>{e.metin}<small>{e.sure}</small></span></li>)}</ul>}
         {!sahnede && <details className="ist-gecmis-kisa" open={gecmis.length > 0 && gecmis.length < 4}><summary>Geçmişi{gecmis.length ? ` (${gecmis.length})` : ''}</summary>{gecmis.length ? <ol>{gecmis.map((o, i) => { const m = olayMetni(o); return <li key={i}><Isaret kim={m.kim} /><span>{m.metin}{m.ek ? <small>{m.ek}</small> : null}</span><time>{tarihSaat(o.zaman)}</time></li>; })}</ol> : <p className="ist-soluk">Henüz el değiştirmedi.</p>}</details>}
       </div>
       {!sahnede && <>
         <button type="button" className="ist-kare ist-tapu-kapat" onClick={onKapat} aria-label="Kapat"><Ikon ad="kapat" /></button>
-        {(alinir || otel || istenir) && <footer>
+        {(alinir || otel || istenir || alt) && <footer>
           {alinir && <button type="button" className="ist-dugme is-ana" onClick={() => onOdul(id)}>Ödül olarak bu semti al</button>}
           {otel && <button type="button" className="ist-dugme is-ana" onClick={() => onOdul(id)}>{otel.geri ? `${otel.adet} otelini geri al` : `Buradan ${otel.adet} otel kap`}</button>}
           {istenir && <button type="button" className="ist-dugme" onClick={() => onDuello(id)}><Ikon ad="duello" />Bu semt için düello</button>}
+          {alt}
         </footer>}
       </>}
     </section>
@@ -95,7 +101,7 @@ export function SimgeSecimi({ oyun, hak, onKapat, onBak, onAl, mesgul, hata }: {
 
 const Yuva = ({ baslik, id, kim, bos, acik, onAc }: { baslik: string; id: string | null; kim: Taraf; bos: string; acik?: boolean; onAc?: () => void }) => { const s = id ? semtBul(id) : null; return (
   <button type="button" className={`ist-yuva ${kim}${acik ? ' is-acik' : ''}`} onClick={onAc} disabled={!onAc}><small>{baslik}</small><Isaret kim={kim} buyuk /><b>{s ? s.ad : bos}</b><span>{s ? s.ilce : ''}</span>{s && <Deger grup={s.grup} />}</button>); };
-export function Duello({ oyun, ilk, onKapat, onBak, onAdaylar, onIlan, onGeri, mesgul, hata }: { oyun: Oyun; ilk: string | null; onKapat: () => void; onBak: (id: string | null) => void; onAdaylar: (a: Adaylar) => void; onIlan: (istenen: string, konan: string) => void; onGeri: () => void; mesgul: boolean; hata: string }) {
+export function Duello({ oyun, ilk, onKapat, onBak, onAdaylar, onIlan, onGeri, onRed, mesgul, hata }: { oyun: Oyun; ilk: string | null; onRed: () => void; onKapat: () => void; onBak: (id: string | null) => void; onAdaylar: (a: Adaylar) => void; onIlan: (istenen: string, konan: string) => void; onGeri: () => void; mesgul: boolean; hata: string }) {
   const { durum, ben } = oyun, o = rakip(ben), sec = useMemo(() => duelloSecenekleri(durum, ben), [durum, ben]), [istenen, setIstenen] = useState<string | null>(ilk), [konan, setKonan] = useState<string | null>(null), [adim, setAdim] = useState<'istenen' | 'konan'>(ilk ? 'konan' : 'istenen');
   const du = durum.duello, kilit = kilitli(durum), konabilir = sec.find((x) => x.istenen === istenen)?.konabilir ?? [], secim = !du && !kilit && sec.length > 0;
   useEffect(() => { if (ilk) { setIstenen(ilk); setKonan(null); setAdim('konan'); } }, [ilk]);
@@ -103,8 +109,8 @@ export function Duello({ oyun, ilk, onKapat, onBak, onAdaylar, onIlan, onGeri, m
   const liste = adim === 'istenen' ? sec.map((x) => semtBul(x.istenen)) : konabilir.map(semtBul);
   const secYap = (id: string) => { onBak(id); if (adim === 'istenen') { setIstenen(id); setKonan(null); setAdim('konan'); } else setKonan(id); };
   useEffect(() => { const f = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (secim && liste.some((s) => s.id === id)) secYap(id); }; addEventListener('ist-harita-sec', f); return () => removeEventListener('ist-harita-sec', f); });
-  if (du) { const benim = du.meydanOkuyan === ben; return (
-    <Panel sinif="ist-duello" ust="Sıradaki maç düello" baslik={benim ? 'Meydan okudun' : `${adi(du.meydanOkuyan)} meydan okuyor`} onKapat={onKapat} alt={kilit || benim ? <>{hata && <p className="ist-hata" role="alert">{hata}</p>}{kilit ? <p className="ist-soluk">Maç başladı; düello artık değişmez.</p> : <button type="button" className="ist-dugme is-genis" disabled={mesgul} onClick={onGeri}>Düellodan vazgeç</button>}</> : undefined}>
+  if (du) { const benim = du.meydanOkuyan === ben, red = !benim && durum.ekler[ben].duelloRed > 0; return (
+    <Panel sinif="ist-duello" ust="Sıradaki maç düello" baslik={benim ? 'Meydan okudun' : `${adi(du.meydanOkuyan)} meydan okuyor`} onKapat={onKapat} alt={kilit || benim || red ? <>{hata && <p className="ist-hata" role="alert">{hata}</p>}{kilit ? <p className="ist-soluk">Maç başladı; düello artık değişmez.</p> : benim ? <button type="button" className="ist-dugme is-genis" disabled={mesgul} onClick={onGeri}>Düellodan vazgeç</button> : <button type="button" className="ist-dugme is-genis" disabled={mesgul} onClick={onRed}>Düelloyu reddet (Bugün git, yarın gel)</button>}</> : undefined}>
       <div className="ist-karsi"><Yuva baslik="Ortaya konan" id={du.konan} kim={du.meydanOkuyan} bos="" onAc={() => onBak(du.konan)} /><span className="ist-karsi-orta"><Ikon ad="duello" /></span><Yuva baslik="İstenen" id={du.istenen} kim={rakip(du.meydanOkuyan)} bos="" onAc={() => onBak(du.istenen)} /></div>
       <p className="ist-aciklama">Sıradaki maçı kazanan iki semti de alır. O maçta ayrıca ödül seçilmez.</p>
     </Panel>); }
@@ -118,16 +124,33 @@ export function Duello({ oyun, ilk, onKapat, onBak, onAdaylar, onIlan, onGeri, m
   );
 }
 
-export function VarlikPaneli({ oyun, ozet, bakiye, onKapat, onSemt, onSimge }: { oyun: Oyun; ozet: Record<Taraf, Varlik>; bakiye: Record<Taraf, number>; onKapat: () => void; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
-  const [t, setT] = useState<Taraf>(oyun.ben), d = oyun.durum, semtler = YERLER.filter((s) => d.semtler[s.id].sahip === t), kapik = YERLER.filter((s) => d.semtler[s.id].sahip === rakip(t) && d.semtler[s.id].kapilan > 0), simge = SIMGE_YER.filter((s) => d.simgeler[s.id] === t), o = ozet[t];
+export function VarlikPaneli({ oyun, ozet, bakiye, rozetler, baskan, onBaskan, onKapat, onSemt, onSimge }: { oyun: Oyun; ozet: Record<Taraf, Varlik>; bakiye: Record<Taraf, number>; rozetler: Record<Taraf, Rozet[]>; baskan: Taraf | null; onBaskan: () => void; onKapat: () => void; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
+  const [t, setT] = useState<Taraf>(oyun.ben), d = oyun.durum, semtler = YERLER.filter((s) => d.semtler[s.id].sahip === t), kapik = YERLER.filter((s) => d.semtler[s.id].sahip === rakip(t) && d.semtler[s.id].kapilan > 0), simge = SIMGE_YER.filter((s) => d.simgeler[s.id] === t), o = ozet[t], ek = d.ekler[t], haklar = [ek.ustGrup ? 'Sıradaki ödül bir üst değer grubundan' : '', ek.fazlaOtel ? 'Sıradaki ödülde bir otel fazla' : '', ek.duelloRed ? 'Rakibin bir düellosunu reddetme hakkı' : ''].filter(Boolean);
   return (
-    <Panel ust="Mal varlığı" baslik={adi(t)} onKapat={onKapat}>
+    <Panel ust="Mal varlığı" baslik={<span className="ist-adli">{adi(t)}{baskan === t && <Makam />}</span>} onKapat={onKapat}>
       <div className="ist-sekmeler" role="tablist">{(['ferhat', 'volkan'] as Taraf[]).map((k) => <button key={k} type="button" role="tab" aria-selected={t === k} onClick={() => setT(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
-      <dl className="ist-ozet"><div><dt>Kasa</dt><dd>{para(bakiye[t])}</dd></div><div><dt>Maç başına kira</dt><dd>{para(o.kira)}</dd></div><div><dt>Semt</dt><dd>{o.semt}</dd></div><div><dt>Otel</dt><dd>{o.otel}{o.kapilan ? <small> ({o.kapilan} kapılmış)</small> : null}</dd></div></dl>
+      <dl className="ist-ozet"><div><dt>Kasa</dt><dd>{para(bakiye[t])}</dd></div><div><dt>Maç başına kira</dt><dd>{para(o.kira)}</dd></div><div><dt>Semt</dt><dd>{o.semt}</dd></div><div><dt>Otel</dt><dd>{o.otel}{o.kapilan ? <small> ({o.kapilan} kapılmış)</small> : null}</dd></div><div><dt>Şehir değeri</dt><dd>{o.deger.toLocaleString('tr-TR')}</dd></div><div><dt>Ev</dt><dd>{o.ev}</dd></div></dl>
+      <button type="button" className="ist-satir ist-baskan-satir" onClick={onBaskan}><Makam /><span className="ist-satir-ad"><b>{baskan ? `Belediye başkanı ${adi(baskan)}` : 'Belediye başkanı yok'}</b><small>Ay sonunda en değerli şehrin sahibi başkan olur</small></span><Ikon ad="ok" /></button>
+      {haklar.length > 0 && <><h3>Kartlardan kalan haklar</h3><ul className="ist-etki">{haklar.map((h) => <li key={h}><Ikon ad="olay" /><span>{h}</span></li>)}</ul></>}
+      <h3>Rozetler, {kazanilan(rozetler[t]).length} / {rozetler[t].length}</h3><RozetVitrini l={rozetler[t]} />
       {simge.length > 0 && <><h3>Simge yapılar</h3><div className="ist-hapler">{simge.map((s) => <button key={s.id} type="button" onClick={() => onSimge(s.id)}>{s.ad}</button>)}</div></>}
       {[5, 4, 3, 2, 1].map((g) => { const l = semtler.filter((s) => s.grup === g); return l.length ? <div key={g}><h3>{g}. değer <Deger grup={g} /></h3><ul className="ist-liste">{l.map((s) => { const k = d.semtler[s.id].kapilan; return <SemtSatir key={s.id} s={s} kim={t} onSec={() => onSemt(s.id)} sag={<span className="ist-sag">{para((otelSayisi(s) - k) * otelKirasi(s))}{k ? <small>{k} oteli kapılmış</small> : null}</span>} />; })}</ul></div> : null; })}
       {kapik.length > 0 && <><h3>{adinin(rakip(t))} semtlerinde kaptıkları</h3><ul className="ist-liste">{kapik.map((s) => <SemtSatir key={s.id} s={s} kim={rakip(t)} onSec={() => onSemt(s.id)} sag={<span className="ist-sag">{d.semtler[s.id].kapilan} otel<small>en çok {kapmaSiniri(s)}</small></span>} />)}</ul></>}
       {!semtler.length && <p className="ist-aciklama">{adi(t)} henüz semt almadı. İlk maçı kazanınca {adina(t)} ödül hakkı doğar.</p>}
+    </Panel>
+  );
+}
+
+export function Baskanlik({ oyun, ozet, onKapat }: { oyun: Oyun; ozet: Record<Taraf, Varlik>; onKapat: () => void }) {
+  const d = oyun.durum, l = [...d.baskanlar].reverse(), en = Math.max(1, ozet.ferhat.deger, ozet.volkan.deger), fark = ozet.ferhat.deger - ozet.volkan.deger, once = fark > 0 ? 'ferhat' : fark < 0 ? 'volkan' : d.baskan;
+  return (
+    <Panel ust="Aylık başkanlık" baslik={d.baskan ? `Başkan ${adi(d.baskan)}` : 'Makam boş'} onKapat={onKapat}>
+      <p className="ist-aciklama">Ay bitince (İstanbul saati) en değerli şehrin sahibi {UNVAN} olur. Ertesi ay rakibi, ödenen her kiranın %{ORANLAR.baskanlik.vergi}’unu vergi verir.</p>
+      <h3>Bu ayın durumu</h3>
+      {(['ferhat', 'volkan'] as Taraf[]).map((t) => <div key={t} className={`ist-yaris ${t}`}><span><Isaret kim={t} />{adi(t)}</span><b>{deger(ozet[t].deger)}</b><i style={{ transform: `scaleX(${ozet[t].deger / en})` }} /></div>)}
+      <p className="ist-soluk">{once ? `Ay bugün bitse başkan ${adi(once)} olur.` : 'Değerler eşit; makam boş kalır.'}</p>
+      <h3>Geçmiş başkanlar</h3>
+      {l.length ? <ul className="ist-liste ist-baskanlar">{l.map((b) => <li key={b.ay}><Isaret kim={b.kim} /><span className="ist-satir-ad"><b>{b.kim ? adi(b.kim) : 'Makam boş'}</b><small>{ayAdi(b.ay)}</small></span><span className="ist-sag">{deger(b.deger.ferhat)}<small>{deger(b.deger.volkan)}</small></span></li>)}</ul> : <p className="ist-soluk">İlk tören ay sonunda yapılır.</p>}
     </Panel>
   );
 }
