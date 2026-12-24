@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uydurma örnek haberler: yalnız süzgeci ve kalıpları sınamak için. Gerçek olay değildir. -->
+<rss version="2.0"><channel><title>Örnek veri</title>
+<item><title>Örnek: Fatih Sultan Mehmet Köprüsü'nde çarpışma, 2 yaralı</title><description>Köprü trafiğe kapandı.</description><pubDate>Thu, 24 Dec 2026 08:00:00 +0300</pubDate></item>
+<item><title>Örnek: İstanbul Boğazı'nda tanker makine arızası yaptı</title><description>Gemi römorkörlerle demir yerine çekiliyor.</description><pubDate>Thu, 24 Dec 2026 08:10:00 +0300</pubDate></item>
+<item><title>Örnek: Harbiye Açıkhava'da bu akşam konser var</title><description>İstanbul</description><pubDate>Thu, 24 Dec 2026 08:20:00 +0300</pubDate></item>
+<item><title>Örnek: Belediye başkanı Taksim'de festival açılışında konuştu</title><description></description><pubDate>Thu, 24 Dec 2026 08:30:00 +0300</pubDate></item>
+</channel></rss>

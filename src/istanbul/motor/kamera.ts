@@ -5,14 +5,19 @@ const sin = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), yu
 export class Kamera {
   readonly kam = new THREE.PerspectiveCamera(38, 1, 1, 250000); readonly hedef: Bakis = { x: 1300, z: -300, uz: 1500, az: 0, eg: 0.6 }; readonly su: Bakis = { ...this.hedef }; readonly odak = new THREE.Vector3(); y = 0; private ucus: { a: Bakis; b: Bakis; t: number; s: number; bitti?: () => void } | null = null;
   enAz = 60; enCok = 95000; kilit = false; dokunuldu = 0; sallanti = 0; private isin = new THREE.Vector3(); private hiz = { x: 0, z: 0, az: 0, eg: 0 }; private parmak = new Map<number, { x: number; y: number }>(); private kip: '' | 'kaydir' | 'don' | 'iki' = ''; private son = { x: 0, y: 0, m: 0, a: 0, t: 0 }; private birakici: (() => void)[] = []; private tutma: THREE.Vector3 | null = null; surukledi = false;
-  tikla?: (x: number, y: number) => void;
+  tikla?: (x: number, y: number) => void; /** Çift tıklama ya da çift dokunma. ciftAcik false dönerse tek tıklama beklemeden işler (semt seçerken). */ cift?: (x: number, y: number) => void; ciftAcik?: () => boolean; private ilk: { x: number; y: number; t: number; id: number } | null = null;
+  private vurus(x: number, y: number, dokunma: boolean) {
+    if (!this.cift || !(this.ciftAcik?.() ?? true)) { this.tikla?.(x, y); return; } const i = this.ilk, t = performance.now();
+    if (i && t - i.t < 330 && Math.hypot(x - i.x, y - i.y) < (dokunma ? 34 : 12)) { clearTimeout(i.id); this.ilk = null; this.cift(x, y); return; }
+    if (i) { clearTimeout(i.id); this.ilk = null; } this.ilk = { x, y, t, id: window.setTimeout(() => { this.ilk = null; this.tikla?.(x, y); }, dokunma ? 280 : 230) };
+  }
   constructor(readonly el: HTMLElement, readonly yuk: (x: number, z: number) => number, readonly sinir: { x0: number; z0: number; x1: number; z1: number }) {
     const dinle = <K extends keyof HTMLElementEventMap>(ad: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { el.addEventListener(ad, f as EventListener, o); this.birakici.push(() => el.removeEventListener(ad, f as EventListener)); };
     dinle('contextmenu', (e) => e.preventDefault());
     dinle('pointerdown', (e) => { if (this.kilit) return; this.ucus = null; this.dokunuldu = performance.now(); el.setPointerCapture(e.pointerId); this.parmak.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); this.hiz.x = this.hiz.z = this.hiz.az = this.hiz.eg = 0; if (this.parmak.size === 1) { this.surukledi = false; this.kip = e.button === 2 || e.ctrlKey || e.shiftKey || e.button === 1 ? 'don' : 'kaydir'; this.son.x = e.offsetX; this.son.y = e.offsetY; this.tutma = this.kip === 'kaydir' ? this.yerNokta(e.offsetX, e.offsetY) : null; } else if (this.parmak.size === 2) { this.kip = 'iki'; this.surukledi = true; const o = this.iki(); Object.assign(this.son, o); this.tutma = this.yerNokta(o.x, o.y); } });
     dinle('pointermove', (e) => { const p = this.parmak.get(e.pointerId); if (!p) return; const dx = e.offsetX - p.x, dy = e.offsetY - p.y; if (this.kip !== 'iki') { if (!this.surukledi && Math.hypot(e.offsetX - this.son.x, e.offsetY - this.son.y) < (e.pointerType === 'touch' ? 9 : 4)) return; this.surukledi = true; } p.x = e.offsetX; p.y = e.offsetY; this.dokunuldu = performance.now();
       if (this.kip === 'don') this.dondur(-dx * 0.0052, dy * 0.0042); else if (this.kip === 'kaydir') this.tasi(p.x, p.y); else if (this.kip === 'iki' && this.parmak.size === 2) { const o = this.iki(), da = Math.atan2(Math.sin(o.a - this.son.a), Math.cos(o.a - this.son.a)), or = this.son.m / Math.max(20, o.m), sy = o.y - this.son.y; this.yaklas(or, o.x, o.y); this.dondur(da, Math.abs(or - 1) < 0.02 && Math.abs(da) < 0.02 ? sy * 0.004 : 0); if (Math.abs(or - 1) >= 0.02 || Math.abs(o.x - this.son.x) > Math.abs(sy)) this.tasi(o.x, o.y); else this.tutma = this.yerNokta(o.x, o.y); Object.assign(this.son, o); } });
-    const birak = (e: PointerEvent) => { if (!this.parmak.delete(e.pointerId)) return; if (!this.surukledi && this.kip === 'kaydir') this.tikla?.(e.offsetX, e.offsetY); if (this.parmak.size === 1) { const [q] = this.parmak.values(); this.kip = 'kaydir'; this.tutma = this.yerNokta(q.x, q.y); } else if (!this.parmak.size) { this.kip = ''; this.tutma = null; } };
+    const birak = (e: PointerEvent) => { if (!this.parmak.delete(e.pointerId)) return; if (!this.surukledi && this.kip === 'kaydir') this.vurus(e.offsetX, e.offsetY, e.pointerType === 'touch'); if (this.parmak.size === 1) { const [q] = this.parmak.values(); this.kip = 'kaydir'; this.tutma = this.yerNokta(q.x, q.y); } else if (!this.parmak.size) { this.kip = ''; this.tutma = null; } };
     dinle('pointerup', birak); dinle('pointercancel', (e) => { this.surukledi = true; birak(e); });
     dinle('wheel', (e) => { e.preventDefault(); if (this.kilit) return; this.ucus = null; this.dokunuldu = performance.now(); if (e.shiftKey && !e.ctrlKey) { this.dondur(e.deltaX * 0.004, e.deltaY * 0.003); return; } this.yaklas(Math.exp(sin(e.deltaY * (e.ctrlKey ? 0.011 : e.deltaMode ? 0.05 : 0.0017), -0.5, 0.5)), e.offsetX, e.offsetY); }, { passive: false });
   }
@@ -34,5 +39,5 @@ export class Kamera {
   /** Dar ve geniş şeritte (canlı maç) dikey görüş açısı; 0: kendisi seçer */
   gorus = 0;
   boyut(w: number, h: number) { this.kam.aspect = w / h; this.kam.fov = this.gorus || (w < h ? 50 : 38); this.kam.updateProjectionMatrix(); }
-  birak() { for (const f of this.birakici) f(); }
+  birak() { if (this.ilk) clearTimeout(this.ilk.id); for (const f of this.birakici) f(); }
 }

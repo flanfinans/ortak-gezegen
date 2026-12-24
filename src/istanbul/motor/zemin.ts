@@ -35,6 +35,7 @@ void main(){
     { float cw=max(px,.12); vec2 cd=(1.-C.gb/kap)*8.; float gen=min(max(.16,px*1.05),5.5),so=smoothstep(3400.,2300.,m); vec2 ln=(1.-smoothstep(gen-cw,gen+cw,cd))*step(.02,C.gb),hl=exp(-cd*mix(1.5,.6,smoothstep(.1,1.2,px)))*step(.02,C.gb); vec3 lc=ln.x>=ln.y?ALTIN:KIRMIZI; float lk=max(ln.x,ln.y)*so*(1.-su); isi+=mix(lc,vec3(1.),.25*uGece)*lk*mix(1.35,2.3,uGece)+(ALTIN*hl.x+KIRMIZI*hl.y)*so*(1.-su)*mix(.22,.5,uGece); }
     isikH*=1.-kap*smoothstep(4200.,1800.,m);
   }
+  { float yo=kap>.001?smoothstep(.0,.4,(A.r/kap-.5)*16.)*min(kap,1.):0.; KARPAY=mix(1.,.34,yo)*mix(.72,1.,smoothstep(.40,.56,texture(uBulut,p/93.).r)); float is=uHava.y*(1.-uHava.z*.8)*smoothstep(2600.,900.,m); puruz=mix(puruz,mix(.62,.30,yo)-.16*yo*smoothstep(.5,.62,texture(uBulut,p/27.).r),is*mix(.35,1.,yo)); a*=1.-.22*is*yo; }
   isi+=LAMBA*vec3(1.,1.12,1.4)*isikH*isikH*isikGuc(p)*1.5*mix(vec3(1.),sr*1.3,sv*.45);
   float g=golge(vD,n)*bulutGolge(vD); vec3 c;
   if(uHarita>.0){ float l=dot(a,vec3(.3,.55,.15)); vec3 h=mix(vec3(l)*vec3(.92,.95,1.)*.85+.05,sr*(.16+l*1.35),sv); a=mix(a,h,uHarita*(1.-su)); isi+=sr*sv*uHarita*.06; }

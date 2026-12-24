@@ -1,0 +1,8 @@
+{
+  "not": "Hepsi anahtarsızdır. acik:false olan kaynak okunmaz. Bir haber kaynağını açmadan önce adresini ve kullanım şartını elle doğrula (VARLIKLAR.md).",
+  "hava": { "ad": "Open-Meteo", "acik": true, "adres": "https://api.open-meteo.com/v1/forecast", "site": "https://open-meteo.com", "sart": "CC BY 4.0, ücretsiz kullanım ticari olmayan işler için" },
+  "haberler": [
+    { "ad": "TRT Haber", "acik": false, "adres": "https://www.trthaber.com/turkiye_articles.rss", "site": "https://www.trthaber.com", "sart": "doğrulanmadı" },
+    { "ad": "Anadolu Ajansı", "acik": false, "adres": "https://www.aa.com.tr/tr/rss/default?cat=guncel", "site": "https://www.aa.com.tr", "sart": "doğrulanmadı" }
+  ]
+}

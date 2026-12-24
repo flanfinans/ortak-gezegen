@@ -3,6 +3,8 @@
 | Varlık | Kaynak | Lisans | Nerede kullanıldı |
 |---|---|---|---|
 | Yollar, binalar, kıyı, parklar, semt ve ilçe sınırları, vapur hatları | OpenStreetMap, Geofabrik Türkiye özeti (`turkey-latest.osm.pbf`) | ODbL 1.0. "Harita verisi © OpenStreetMap katkıcıları" yazısı oyunun içinde hep görünür | `varliklar/` içindeki şehir paketleri, `semtler.json` |
+| Sokak çizgileri ve adları (`y-*.bin`) | OpenStreetMap, aynı özet | ODbL 1.0, aynı kaynak yazısı | Çift tıklayınca çıkan sokak kartı |
+| Saatlik hava (varlık değil, günlük veri) | Open-Meteo (api.open-meteo.com), anahtarsız | CC BY 4.0; ücretsiz uç yalnız ticari olmayan kullanım için, günlük istek sınırı var. Oyunda "Hava: Open-Meteo" yazar. **Bu şart bu turda sitesinden yeniden okunmadı, canlıya almadan önce bak: https://open-meteo.com/en/terms** | Haritadaki hava, hava kaynaklı olaylar |
 | Arazi yüksekliği | AWS Terrain Tiles (terrarium, z12) | Açık veri; kaynak veri setlerinin (SRTM ve diğerleri) kaynak gösterme şartı geçerlidir: https://github.com/tilezen/joerd/blob/master/docs/attribution.md | Arazi |
 | Sıva, taş, asfalt, kaldırım, çim, kiremit, mermer dokuları | Poly Haven (polyhaven.com) | CC0 | `ayrinti.webp`, cephe ve ağaç dokuları |
 
@@ -15,3 +17,6 @@ Bu projede üretilenler: bütün simge yapılar, köprüler, camiler, taşıtlar
 Kütüphaneler: three.js, React (ikisi de MIT). Yazı tipi eklenmedi, cihazın kendi yazı tipleri kullanılır.
 
 ODbL notu: türetilmiş harita verisini (`varliklar/` paketleri) herkese açık yayınlamak, o verinin de ODbL ile sunulmasını gerektirir. Oyunun kodu ve modelleri bundan etkilenmez.
+
+Haber kaynakları (`scripts/istanbul/olay/kaynaklar.json`): TRT Haber ve Anadolu Ajansı RSS adresleri yazılı ama **kapalı** (`acik: false`); adresleri ve kullanım şartları doğrulanmadı. Betik haberin başlığını, metnini ya da görselini oyuna almaz.
+Google Sokak Görünümü: görüntü alınmaz ve saklanmaz, yalnız anahtarsız resmî bağlantı ayrı pencerede açılır.

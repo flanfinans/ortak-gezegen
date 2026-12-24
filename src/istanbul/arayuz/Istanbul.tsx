@@ -22,10 +22,14 @@ import { Hazirlik } from '../mac/Hazirlik';
 import { IzleyiciDavet, useIzleyiciler } from '../mac/Izleyici';
 import { macAc, macHesapla, type MacOlayi } from '../../ortak/istanbul/mac';
 import { kaynakBul } from '../mac/kaynak';
+import { HaberBandi, SokakKarti, olayYeri, surenOlaylar, useYasayanSehir, type SokakBilgi } from './yasayan';
+import { sokakBul } from '../motor/sokak';
+import { enlemBoylam } from '../../ortak/istanbul/konum';
+import type { SehirOlayi } from '../../ortak/istanbul/kurallar';
 import './istanbul.css';
 
 type PanelTuru = { tur: 'tapu'; semt: string } | { tur: 'odul'; semt: string | null } | { tur: 'simge' } | { tur: 'duello'; semt: string | null } | { tur: 'varlik' } | { tur: 'gecmis' } | { tur: 'arama' } | { tur: 'mac' } | { tur: 'baskan' } | null;
-const GORULEN = 'ist-gorulen', ZAMAN = 'ist-zaman';
+const GORULEN = 'ist-gorulen', ZAMAN = 'ist-zaman', HAVA = 'ist-hava';
 const BASLANGIC: Bakis = { x: 1750, z: -900, uz: 2300, az: 0.62, eg: 0.23 };
 const ZAMANLAR: { z: Zaman; ad: string }[] = [{ z: 'gunduz', ad: 'Gündüz' }, { z: 'gunbatimi', ad: 'Gün batımı' }, { z: 'gece', ad: 'Gece' }];
 type Motor = { S: Sehir; et: Etiketler; yon: Yonetmen; kaydir: { x: number; y: number }; akis: Akicilik };
@@ -53,6 +57,18 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
   const macBitir = (kaydedildi: boolean, birakildi = false) => { if (kaydedildi) iz.birak(); else if (birakildi && iz.davet) void iz.iptal(); setMac(null); const m = motor.current; m?.S.zamanSec(zamanRef.current); if (m) { const s = m.S.kamera.su; m.S.kamera.git({ x: s.x, z: s.z, uz: 1600, az: s.az, eg: 0.36 }, az ? 0.01 : 2.4); } if (kaydedildi) { izle.current = true; setIzleSay((k) => k + 1); } };
   useEffect(() => kopru.durumDinle((d) => { if (deneme && d.deneme) setKomut((k) => (k?.no === d.deneme!.no ? k : d.deneme!)); }), [deneme]);
   useEffect(() => { if (komut?.ad === 'mac' && !macRef.current && hazir && oyun.hazir) macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'sim', ucret: 2000 }); if (komut?.ad === 'izleyici' && hazir && !iz.davet) void iz.ac(); }, [komut, hazir, oyun.hazir]); // eslint-disable-line react-hooks/exhaustive-deps
+  // —— yaşayan şehir: hava, süren olaylar, sokak görüntüsü
+  const [havaAcik, setHavaAcik] = useState(() => yerelBellek.oku(HAVA) !== '0'), [zorlaKar, setZorlaKar] = useState(false), [sokak, setSokak] = useState<SokakBilgi | null>(null), sokakRef = useRef(sokak), [sokakHata, setSokakHata] = useState(''), igne = useRef<HTMLDivElement>(null), sokakNo = useRef(0); sokakRef.current = sokak;
+  const suren = useMemo(() => surenOlaylar(oyun.girdi.olaylar, olaylar, oyun.simdi), [oyun.girdi.olaylar, olaylar, oyun.simdi]), havaSaati = useYasayanSehir(hazir ? motor.current?.S ?? null : null, oyun.hava, suren, oyun.simdi, havaAcik, zorlaKar ? 'kar' : null);
+  useEffect(() => { if (komut?.ad === 'kar') setZorlaKar((k) => !k); }, [komut]);
+  const olayaGit = (o: SehirOlayi) => { const m = motor.current; if (!m || m.yon.suren || harita) return; const y = olayYeri(o); setSokak(null); const deniz = o.tur === 'tanker' ? m.S.canli.ariza : null; m.S.kamera.git({ x: deniz?.x ?? y.x, z: deniz?.z ?? y.z, uz: o.tur === 'elektrik' || o.tur === 'trafik' ? 1500 : 1100, eg: 0.42 }, az ? 0.01 : 2.4); };
+  const sokagaBak = (x: number, y: number) => {
+    const m = motor.current; if (!m || m.yon.suren || haritaRef.current) return; const p = m.S.kamera.yerNokta(x, y), i = p ? m.S.veri.semtBul(p.x, p.z) : -1; if (!p || i < 0) return; const no = ++sokakNo.current, s = semtBul(YERLER[i].id), ilk = { semt: s.ad, ilce: s.ilce, x: p.x, z: p.z, ...enlemBoylam(p.x, p.z) };
+    setPanel(null); m.et.sec(-1); m.S.secimYap(-1); setSokakHata(''); setSokak({ ...ilk, ad: null, durum: 'araniyor' }); m.S.kamera.git({ x: p.x, z: p.z, uz: 210, eg: 0.62 }, az ? 0.01 : 1.9);
+    sokakBul((ad) => kopru.istek('varlik', { ad }), p.x, p.z).then((q) => { if (no !== sokakNo.current) return; setSokak(q ? { ...ilk, x: q.x, z: q.z, ad: q.ad, ...enlemBoylam(q.x, q.z), durum: 'var' } : { ...ilk, ad: null, durum: 'yok' }); }, () => { if (no === sokakNo.current) { setSokak({ ...ilk, ad: null, durum: 'yok' }); setSokakHata('Sokak listesi yüklenemedi. Yeniden çift tıkla.'); } });
+  };
+  const sokakKapa = () => { sokakNo.current++; setSokak(null); }, sokagaBakRef = useRef(sokagaBak); sokagaBakRef.current = sokagaBak;
+  const sokagaIn = () => { if (sokak?.durum !== 'var') return; setSokakHata(''); kopru.istek('sokak', { enlem: Math.round(sokak.enlem * 1e6) / 1e6, boylam: Math.round(sokak.boylam * 1e6) / 1e6 }).catch((e: Error) => setSokakHata(e.message || 'Açılamadı.')); };
   // —— şehir
   const bak = useCallback((id: string | null, yakin = true) => { const m = motor.current; if (!m) return; const i = id ? SIRA.get(id) ?? -1 : -1; m.et.sec(i); m.S.secimYap(i); if (i < 0) return; const b = semtBakisi(m.S, i, true), s = m.S.kamera.su, u = Math.hypot(b.x - s.x, b.z - s.z); if (haritaRef.current) return; if (yakin || u > s.uz) m.S.kamera.git(b, ev.azHareket ? 0.01 : Math.min(3.4, 1.3 + Math.log10(1 + u / 300))); }, [ev.azHareket]);
   const semtAc = useCallback((id: string, uc = true) => {
@@ -72,14 +88,15 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
     S.basla((o) => { if (!bitti) setIlerleme(o); }).then(() => {
       if (bitti) { S.birak(); return; }
       S.zamanKoy(zaman); const et = new Etiketler(k, S, (i) => semtAcRef.current(YERLER[i].id, S.kamera.su.uz > 2600), (i) => simgeAcRef.current(i), telefon), yon = new Yonetmen(S, setSahne, !!ev.azHareket), akis = new Akicilik(S, kal), m: Motor = { S, et, yon, kaydir: { x: 0, y: 0 }, akis }; motor.current = m;
-      S.kamera.tikla = (x, y) => { if (yon.suren) return; const p = S.kamera.yerNokta(x, y), i = p ? S.veri.semtBul(p.x, p.z) : -1; if (i >= 0) semtAcRef.current(YERLER[i].id, S.kamera.su.uz > 2600); else if (!adayRef.current) { setPanel((q) => (q?.tur === 'tapu' ? null : q)); et.sec(-1); S.secimYap(-1); } };
+      S.kamera.ciftAcik = () => !adayRef.current && !macRef.current && !yon.suren; S.kamera.cift = (x, y) => sokagaBakRef.current(x, y);
+      S.kamera.tikla = (x, y) => { if (yon.suren) return; if (sokakRef.current) { sokakNo.current++; setSokak(null); } const p = S.kamera.yerNokta(x, y), i = p ? S.veri.semtBul(p.x, p.z) : -1; if (i >= 0) semtAcRef.current(YERLER[i].id, S.kamera.su.uz > 2600); else if (!adayRef.current) { setPanel((q) => (q?.tur === 'tapu' ? null : q)); et.sec(-1); S.secimYap(-1); } };
       const dar = tuval.clientWidth < tuval.clientHeight; if (ev.azHareket) S.kamera.koy(BASLANGIC); else { S.kamera.koy({ ...BASLANGIC, uz: 9000, eg: 0.75, az: 0.2 }); S.kamera.git({ ...BASLANGIC, uz: BASLANGIC.uz * (dar ? 1.25 : 1) }, 5.2); }
       ro.observe(tuval); if (yerelBellek.oku('ist-denetim') === '1') Object.assign(window, { __ist: m });
       let son = performance.now(), yerZ = 0; const ofs = { x: 0, y: 0 };
       const don = (t: number) => {
         if (bitti) return; kare = requestAnimationFrame(don); const ham = t - son, dt = Math.min(0.1, Math.max(0.001, ham / 1000)); son = t;
         ofs.x += (m.kaydir.x - ofs.x) * (1 - Math.exp(-dt * 6)); ofs.y += (m.kaydir.y - ofs.y) * (1 - Math.exp(-dt * 6)); const w = tuval.clientWidth || 1, h = tuval.clientHeight || 1; if (Math.abs(ofs.x) + Math.abs(ofs.y) > 0.5) S.kamera.kam.setViewOffset(w, h, ofs.x, ofs.y, w, h); else if (S.kamera.kam.view?.enabled) S.kamera.kam.clearViewOffset();
-        yon.kare(dt); S.kare(dt); const yk = S.kamera.kam.position.y; et.guncelle(t, yk); akis.kare(ham);
+        yon.kare(dt); S.kare(dt); const yk = S.kamera.kam.position.y; et.guncelle(t, yk); akis.kare(ham); { const s = sokakRef.current, g = igne.current; if (s && g) { const q = S.ekranda(s.x, Math.max(0, S.veri.yukseklik(s.x, s.z)) + 1, s.z); g.style.visibility = q ? 'visible' : 'hidden'; if (q) g.style.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`; } }
         if (t - yerZ > 400) { yerZ = t; const s = S.kamera.su, i = s.uz < 5200 ? S.veri.semtBul(s.x, s.z) : -1; setYer(i >= 0 ? YERLER[i].id : ''); }
       };
       kare = requestAnimationFrame(don); setHazir(true);
@@ -103,7 +120,7 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
     if (!hazir || mac || goster < 0 || oynuyor || secimAcik || mesgul || goster >= olaylar.length || (kacan > 0 && !izle.current)) return;
     const m = motor.current!, o = olaylar[goster], n = goster; setOynuyor(true); setPanel(null); m.et.sec(-1); m.S.secimYap(-1); m.et.gizli = buyukSahne(o); if (haritaRef.current && buyukSahne(o)) { setHarita(false); m.S.haritaSec(false); oncekiBakis.current = null; }
     let yazildi = false; const uygula = () => { if (yazildi) return; yazildi = true; sahiplikYaz(yansit(olaylar, n + 1)); setGoster((g) => (g === n ? n + 1 : g)); };
-    void m.yon.oyna(o, uygula).finally(() => { if (!motor.current) return; uygula(); m.et.gizli = false; if (o.tur === 'semt' || o.tur === 'otel') { if (n + 1 >= kimlikler.current.length) setPanel({ tur: 'tapu', semt: o.semt }); } else if (o.tur === 'duello' && n + 1 >= kimlikler.current.length) setPanel({ tur: 'tapu', semt: o.degisen }); setKacan((k) => { const y = Math.max(0, k - 1); if (!y) izle.current = false; return y; }); setOynuyor(false); });
+    setSokak(null); void m.yon.oyna(o, uygula).finally(() => { if (!motor.current) return; uygula(); m.et.gizli = false; if (o.tur === 'semt' || o.tur === 'otel') { if (n + 1 >= kimlikler.current.length) setPanel({ tur: 'tapu', semt: o.semt }); } else if (o.tur === 'duello' && n + 1 >= kimlikler.current.length) setPanel({ tur: 'tapu', semt: o.degisen }); setKacan((k) => { const y = Math.max(0, k - 1); if (!y) izle.current = false; return y; }); setOynuyor(false); });
   }, [hazir, goster, olaylar, oynuyor, secimAcik, mesgul, kacan, sahiplikYaz, izleSay, mac]);
   const kacaniGec = () => { izle.current = false; setKacan(0); setGoster(olaylar.length); };
   const tekrarIzle = (o: Olay) => { const m = motor.current; if (!m || m.yon.suren) return; const id = o.tur === 'semt' || o.tur === 'otel' ? o.semt : o.tur === 'duello' ? o.degisen : null; if (id) semtAc(id); else if (o.tur === 'simge') { setPanel(null); simgeAc(SIMGE_YER.findIndex((s) => s.id === o.simge)); } };
@@ -118,7 +135,7 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
   useEffect(() => { if (panel?.tur === 'odul' && !odul) setPanel(null); if (panel?.tur === 'simge' && !simgeHak) setPanel(null); }, [panel, odul, simgeHak]);
   const gonder = async (is: () => Promise<void>, sonra?: () => void) => { if (mesgul) return; setMesgul(true); setIslemHata(''); try { await is(); sonra?.(); } catch (e) { setIslemHata((e as Error).message || 'Kaydedilemedi.'); void oyun.yenile(); } finally { setMesgul(false); } };
   const kapa = () => { setPanel(null); }; const [defter, setDefter] = useState(false), defterRef = useRef(false); useEffect(() => { defterRef.current = defter; }, [defter]);
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (macRef.current || (e.target as HTMLElement)?.tagName === 'INPUT') return; if (e.key === 'Escape') { if (motor.current?.yon.suren) motor.current.yon.gec(); else if (defterRef.current) setDefter(false); else if (panelRef.current) setPanel(null); } else if (e.key === '/' && !motor.current?.yon.suren) { e.preventDefault(); setPanel({ tur: 'arama' }); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (macRef.current || (e.target as HTMLElement)?.tagName === 'INPUT') return; if (e.key === 'Escape') { if (motor.current?.yon.suren) motor.current.yon.gec(); else if (defterRef.current) setDefter(false); else if (panelRef.current) setPanel(null); else if (sokakRef.current) { sokakNo.current++; setSokak(null); } } else if (e.key === '/' && !motor.current?.yon.suren) { e.preventDefault(); setPanel({ tur: 'arama' }); } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
 
   const rozetler = useMemo(() => rozetleriHesapla(oyun.girdi, durum), [oyun.girdi, durum]);
   const ozet = useMemo(() => ({ ferhat: varlikOzeti(gorunen, 'ferhat', { etkiler: durum.etkiler, an: durum.an }), volkan: varlikOzeti(gorunen, 'volkan', { etkiler: durum.etkiler, an: durum.an }) }), [gorunen, durum]), yerSemt = yer ? semtBul(yer) : null, tamSahne = !!sahne && buyukSahne(sahne.olay);
@@ -148,6 +165,8 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
               : rakipHak ? <p className="ist-cam ist-cagri"><span><small>{adi(rakip(ben))} ödülünü henüz seçmedi</small></span></p> : null)}
         </div>
         {yerSemt && !harita && <button type="button" className="ist-yer" onClick={() => semtAc(yerSemt.id, false)}><Isaret kim={durum.semtler[yerSemt.id].sahip} /><b>{yerSemt.ad}</b><span>{yerSemt.ilce}</span></button>}
+        {!harita && !panel && <HaberBandi hava={oyun.hava} saat={havaSaati} acik={havaAcik} onHava={() => { setHavaAcik(!havaAcik); yerelBellek.yaz(HAVA, havaAcik ? '0' : null); }} olaylar={suren} an={oyun.simdi} azHareket={az} onOlay={olayaGit} />}
+        {sokak && !panel && !harita && <><div className="ist-igne" ref={igne} aria-hidden><i /></div><SokakKarti s={sokak} acabilir={kopru.yetenek('sokak')} hata={sokakHata} onIn={sokagaIn} onKapat={sokakKapa} /></>}
         {harita && <p className="ist-cam ist-aciklik"><span><Isaret kim="ferhat" />{adi('ferhat')}</span><span><Isaret kim="volkan" />{adi('volkan')}</span><span><Isaret kim={null} />Boş</span></p>}
         <p className="ist-kaynak">Harita verisi © OpenStreetMap katkıcıları</p>
         {panel && <div className={`ist-yan ist-yan-${panel.tur}`} key={panel.tur}>

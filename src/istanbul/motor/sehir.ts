@@ -1,7 +1,10 @@
 /** İstanbul sahnesi: bütün parçaları kurar, her karede sırayla günceller. */
 import * as THREE from 'three';
 import { SEMTLER } from '../../ortak/istanbul/kurallar';
-import { ISIK, pusYukseklik, zamanUygula, type Zaman } from './isik';
+import { HAVA, ISIK, havaUygula, pusYukseklik, zamanUygula, type Zaman } from './isik';
+import { ACIK_HAVA, type Hava } from '../../ortak/istanbul/hava';
+import { Yagis } from './yagis';
+import { SehirOlaylari, type OlayYeri } from './olay';
 import { D, Veri, resim, resimDokusu, type Paket, type VarlikAl } from './veri';
 import { ZeminDoku } from './doku';
 import { Zemin, type ZeminOrtak } from './zemin';
@@ -38,11 +41,21 @@ export class Sehir {
     const { ix, iz } = this.veri.genel.b; this.sahipVeri = new Uint8Array(ix * iz * 2); const st = (this.sahipDoku = new THREE.DataTexture(this.sahipVeri, ix, iz, THREE.RGFormat)); st.minFilter = st.magFilter = THREE.LinearFilter; st.generateMipmaps = false; st.needsUpdate = true; this.ortak.uSahip.value = st; this.ortak.uSahipK.value.set(D.x0 - 31.25, D.z0 - 31.25, 1 / (ix * 62.5), 1 / (iz * 62.5)); this.otelVeri = new Uint8Array(16 * 512); const ot = (this.otelDoku = new THREE.DataTexture(this.otelVeri, 16, 512, THREE.RedFormat)); ot.needsUpdate = true; BINA_U.uSahipT.value = ot;
     this.doku = new ZeminDoku(k.zemin, this.uSemt); this.doku.sinirlar(this.veri); this.golge = new Golge(k.golge); this.zemin = new Zemin(this.veri, this.ortak, this.doku, k.bolgeDoku); this.su = new Su({ uGenelV: this.ortak.uGenelV, uDunya: this.ortak.uDunya }); this.bina = new Binalar(this.veri, this.golge, this.doku); BINA_U.uYogun.value.set(...k.yogun);
     const cd = await cepheDokulari({ 'cephe-renk.webp': cr, 'cephe-veri.webp': cv, 'cephe-normal.webp': cn }, k.cephe); BINA_U.uCepheRenk.value = cd.renk; BINA_U.uCepheVeri.value = cd.veri; il(0.7);
-    this.simge = new Simgeler(this.veri, this.golge); await this.simge.yukle(); this.canli = new Canli(this.veri, this.simge); this.canli.kur(); this.isaret = new Isaretler(this.veri); this.sahne.add(this.isaret.grup, this.zemin.grup, this.bina.grup, this.simge.grup, this.canli.grup, this.su.deniz, this.su.gok); this.kamera = new Kamera(this.tuval, (x, z) => this.veri.yukseklik(x, z), { x0: D.x0 + 3000, z0: D.z0 + 3000, x1: D.x1 - 3000, z1: D.z1 - 3000 });
+    this.simge = new Simgeler(this.veri, this.golge); await this.simge.yukle(); this.canli = new Canli(this.veri, this.simge); this.canli.kur(); this.yagis = new Yagis(k.ad === 'telefon' ? 3200 : 10000); this.olay = new SehirOlaylari(this.canli, (x, z) => this.veri.yukseklik(x, z)); this.sahne.add(this.yagis.ag, this.olay.grup); this.isaret = new Isaretler(this.veri); this.sahne.add(this.isaret.grup, this.zemin.grup, this.bina.grup, this.simge.grup, this.canli.grup, this.su.deniz, this.su.gok); this.kamera = new Kamera(this.tuval, (x, z) => this.veri.yukseklik(x, z), { x0: D.x0 + 3000, z0: D.z0 + 3000, x1: D.x1 - 3000, z1: D.z1 - 3000 });
     this.veri.paketGeldi = (p) => { this.zemin.paketGeldi(p); this.doku.paketEkle(p); this.bina.paketGeldi(p); this.canli.paketEkle(p); this.isaret.paketEkle(p); this.agacEkle(p); }; this.veri.paketGitti = (p) => { this.zemin.paketGitti(p); this.doku.paketCikar(p); this.bina.paketGitti(p); this.canli.paketCikar(p); this.isaret.paketCikar(p); this.agac?.karoCikar(`${p.i}-${p.j}`); }; this.veri.bolgeGeldi = (b) => { this.zemin.bolgeGeldi(b); this.bina.bolgeGeldi(b); };
     Promise.all(AGAC_VARLIK.map(async (a) => [a, await this.al(a)] as const)).then((l) => Agaclar.yukle(Object.fromEntries(l))).then((a) => { this.agac = a; this.sahne.add(a.grup); for (const p of this.veri.paketler.values()) this.agacEkle(p); this.golge.kirle(); }).catch((e) => console.warn('ağaçlar', e));
     this.boyut(); this.hazir = true; il(1);
   }
+  // —— hava ve olaylar
+  private yagis!: Yagis; private olay!: SehirOlaylari; private havaHedef: Hava = { ...ACIK_HAVA }; private havaYolda = false;
+  /** Hava birkaç saniyede yumuşakça değişir; hemen: geçişsiz */
+  havaSec(h: Hava, hemen = false) { this.havaHedef = { ...h }; this.havaYolda = true; if (hemen) this.havaAdim(1e3); }
+  private havaAdim(dt: number) {
+    if (!this.havaYolda) return; const h = this.havaHedef, k = 1 - Math.exp(-dt * 0.9), k2 = 1 - Math.exp(-dt * 0.35); let fark = 0; const y = (a: keyof typeof HAVA, v: number, u: number) => { const d = v - HAVA[a]; fark = Math.max(fark, Math.abs(d)); HAVA[a] += d * u; };
+    for (const a of ['bulut', 'yagmur', 'kar', 'sis', 'ruzgar'] as const) y(a, h[a], k); y('ortu', h.ortu, k2); y('islak', Math.min(1, h.yagmur * 2.2 + h.kar * 0.4), k2); HAVA.yon = h.yon; if (fark < 0.002) this.havaYolda = false; havaUygula();
+  }
+  /** Süren şehir olayları: köprü boşalır, trafik kilitlenir, tanker demirler, semt kararır, konser ışıkları yanar */
+  olaylariKoy(l: OlayYeri[]) { this.olay.koy(l); }
   sahipVeri!: Uint8Array; sahipDoku!: THREE.DataTexture; otelVeri!: Uint8Array; otelDoku!: THREE.DataTexture;
   /** sahip[semt] 0/1/2; otel[semt][no] kapan (0: sahibinin) */
   sahiplik(sahip: ArrayLike<number>, otel?: (semt: number, no: number) => number) { const id = this.veri.genel.d.id, v = this.sahipVeri; for (let i = 0; i < id.length; i++) { const s = id[i] ? sahip[id[i] - 1] : 0; v[i * 2] = s === 1 ? 255 : 0; v[i * 2 + 1] = s === 2 ? 255 : 0; } this.sahipDoku.needsUpdate = true; for (let s = 0; s < sahip.length; s++) { this.otelVeri[s * 16] = sahip[s]; for (let n = 1; n < 16; n++) this.otelVeri[s * 16 + n] = otel?.(s, n) || sahip[s]; } this.otelDoku.needsUpdate = true; this.doku.hepsiKirli(); }
@@ -80,15 +93,15 @@ export class Sehir {
   get dolu() { return this.veri.kuyruk.dolu > 0 || this.bina.isVar; }
   kare(dt: number, bol = 1) {
     if (!this.hazir) return; const t0 = performance.now(), k = this.kalite; this.t += dt; ISIK.uSaat.value = this.t; if (this.gecis) { const g = this.gecis; g.t = Math.min(1, g.t + dt / 2.2); zamanUygula(g.a, g.b, g.t * g.t * (3 - 2 * g.t)); if (g.t >= 1) this.gecis = null; }
-    this.ortak.uHarita.value += (this.haritaHedef - this.ortak.uHarita.value) * (1 - Math.exp(-dt * 5)); if (this.vur) { const u = this.vur; u.t = Math.min(1, u.t + dt / u.s); const v = SAHIP_U.uVurgu.value; v.z = Math.min(1, u.t * 1.35); v.w = Math.sin(Math.min(1, u.t) * Math.PI) ** 0.7; if (u.t >= 1) { this.vur = null; v.set(-1, 0, 1, 0); u.bitti?.(); } }
+    this.havaAdim(dt); this.ortak.uHarita.value += (this.haritaHedef - this.ortak.uHarita.value) * (1 - Math.exp(-dt * 5)); if (this.vur) { const u = this.vur; u.t = Math.min(1, u.t + dt / u.s); const v = SAHIP_U.uVurgu.value; v.z = Math.min(1, u.t * 1.35); v.w = Math.sin(Math.min(1, u.t) * Math.PI) ** 0.7; if (u.t >= 1) { this.vur = null; v.set(-1, 0, 1, 0); u.bitti?.(); } }
     if (this.senlikSure) { this.senlikT += dt; const u = this.senlikT / this.senlikSure; ISIK.uSenlik.value = u >= 1 ? 0 : Math.min(1, u * 5) * Math.min(1, (1 - u) * 2.2) * (0.82 + 0.18 * Math.sin(this.senlikT * 4.2)); if (u >= 1) this.senlikSure = 0; }
     this.kamera.guncelle(dt); const c = this.kamera.kam, p = c.position, o = this.kamera.odak, uz = this.kamera.su.uz; ISIK.uKam.value.copy(p); pusYukseklik(p.y); const yk = p.y - Math.max(0, this.veri.yukseklik(p.x, p.z)), ileri = Math.min(uz * 0.8, k.r1 * 0.45), dx = o.x - p.x, dz = o.z - p.z, l = Math.hypot(dx, dz) || 1, fx = p.x + (dx / l) * Math.min(l, ileri), fz = p.z + (dz / l) * Math.min(l, ileri);
-    this.veri.guncelle(fx, fz, yk < k.r1 * 1.05 ? k.r1 * 0.92 : 0, k.bolge); this.zemin.guncelle(p.x, p.z, dt); this.bina.guncelle(p, k.r1, k.r0, k.insaat * bol); this.su.guncelle(p); this.simge.guncelle(p, k.ad === 'telefon' ? 0.6 : 1); this.canli.guncelle(c, o, this.t, k.ad === 'telefon' ? 0.6 : 1, yk); this.isaret.guncelle(c, this.tuval.clientHeight, yk); this.secimC?.guncelle(c, this.tuval.clientHeight, this.t); for (const s of this.senlikler) s.guncelle(this.t);
+    this.veri.guncelle(fx, fz, yk < k.r1 * 1.05 ? k.r1 * 0.92 : 0, k.bolge); this.zemin.guncelle(p.x, p.z, dt); this.bina.guncelle(p, k.r1, k.r0, k.insaat * bol); this.su.guncelle(p); this.simge.guncelle(p, k.ad === 'telefon' ? 0.6 : 1); this.canli.guncelle(c, o, this.t, k.ad === 'telefon' ? 0.6 : 1, yk); this.isaret.guncelle(c, this.tuval.clientHeight, yk); this.secimC?.guncelle(c, this.tuval.clientHeight, this.t); for (const s of this.senlikler) s.guncelle(this.t); this.yagis.guncelle(c, uz, yk, this.tuval.clientHeight); this.olay.guncelle(this.t, dt);
     // zemin dokusunun odağı: yakın katlar bakılan yere, uzak kat ikisinin arasına
     const oz = Math.min(l, 150 + yk * 0.9); this.doku.guncelle(this.r, p.x + (dx / l) * oz, p.z + (dz / l) * oz, yk);
     if (this.agac) this.agac.guncelle(c, k.agac); this.golge.seyrek = this.golgeSeyrek; const go = new THREE.Vector3(p.x + (dx / l) * Math.min(l, uz * 0.9), o.y, p.z + (dz / l) * Math.min(l, uz * 0.9)); this.golge.guncelle(this.r, go, uz, this.t, (yakin) => { this.bina.golgeOncesi(yakin); if (this.agac) { if (this.agac.grup.parent !== this.golge.sahne) this.golge.sahne.add(this.agac.grup); this.agac.golgeyeHazirla(true); this.agacGolgede = true; } });
     if (this.agacGolgede && this.agac) { this.agac.golgeyeHazirla(false); this.sahne.add(this.agac.grup); this.agacGolgede = false; }
-    this.r.info.reset(); this.yan.guncelle(this.r, this.sahne, c, p.y, this.yansima, k.ad === 'telefon' ? 0.34 : 0.5, [this.su.deniz, this.su.gok, this.secimC?.ag, ...this.senlikler.map((s) => s.ag)]); this.r.setRenderTarget(null); this.r.render(this.sahne, c); this.olcum.cpu = performance.now() - t0; this.olcum.kare++;
+    this.r.info.reset(); this.yan.guncelle(this.r, this.sahne, c, p.y, this.yansima, k.ad === 'telefon' ? 0.34 : 0.5, [this.su.deniz, this.su.gok, this.secimC?.ag, ...this.senlikler.map((s) => s.ag), this.yagis.ag]); this.r.setRenderTarget(null); this.r.render(this.sahne, c); this.olcum.cpu = performance.now() - t0; this.olcum.kare++;
   }
   private agacGolgede = false;
   birak() { this.yan.birak(); this.kamera?.birak(); this.zemin?.birak(); this.bina?.birak(); this.golge?.birak(); this.doku?.birak(); this.agac?.birak(); this.r.dispose(); }

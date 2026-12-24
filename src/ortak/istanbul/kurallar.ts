@@ -66,7 +66,7 @@ export type Hamle = {
 export type SehirOlayTuru = 'hava' | 'trafik' | 'kopru' | 'bogaz' | 'tanker' | 'mac-gunu' | 'konser' | 'festival' | 'elektrik' | 'su' | 'sira-disi';
 export const SEHIR_OLAY_TURLERI: SehirOlayTuru[] = ['hava', 'trafik', 'kopru', 'bogaz', 'tanker', 'mac-gunu', 'konser', 'festival', 'elektrik', 'su', 'sira-disi'];
 /** Şehirde olan bir şey: toplama betiği yazar, iki taraf da aynı satırı okur */
-export type SehirOlayi = { id: number; zaman: string; boy: 'buyuk' | 'kucuk'; tur: SehirOlayTuru; baslik: string; kaynak: string; adres?: string | null; semtler: string[]; /** bir hafta kira yüzdesi */ yuzde: number; ornek?: boolean };
+export type SehirOlayi = { id: number; zaman: string; boy: 'buyuk' | 'kucuk'; tur: SehirOlayTuru; baslik: string; kaynak: string; adres?: string | null; semtler: string[]; /** bir hafta kira yüzdesi */ yuzde: number; ornek?: boolean; /** haritadaki yeri (yapı kimliği); yalnız görüntü için, hesaba girmez */ yer?: string | null };
 export type Girdi = { maclar: KuralMac[]; seriler: KuralSeri[]; hamleler: Hamle[]; olaylar?: SehirOlayi[]; /** şu an (ms): ay sonunun geldiğini bilmek için */ simdi?: number };
 
 export type SemtDurum = {

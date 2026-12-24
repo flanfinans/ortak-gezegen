@@ -5,6 +5,7 @@
  * Ev sahibi → modül:  baslat { ev }  ·  durum { veri: DurumDTO }  ·  cevap { id, ok, veri | hata }
  * Modül → ev sahibi:  hazir { surum }  ·  hata { mesaj }  ·  istek { id, islem, veri }  ·  kapat
  */
+import type { HavaDTO } from './istanbul/hava';
 import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
 import type { Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
@@ -25,7 +26,7 @@ export type EvBilgi = {
   /**
    * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
    * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
-   * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'sokak' (Google Sokak Görünümü'nü ayrı pencerede açar; kopru-ev) ·
+   * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'sokak' (Google Sokak Görünümü'nü ayrı pencerede açar; kopru-ev; oyun içinde açılan sürüm için 'sokak-gomulu' adı ayrıldı, şimdi yok) ·
    * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'deneme' (yerel deneme: örnek veri)
    */
   yetenekler?: string[];
@@ -89,7 +90,7 @@ export type IslemCevap = {
   'sahne-degistir': SahneBilgi; 'sahne-gecmis': SahneGecmis[]; 'sahne-geri-al': SahneBilgi;
   'yerel-yaz': unknown;
   varlik: ArrayBuffer;
-  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number } | { surum: string; degismedi: true };
+  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number; /** gerçek hava (saatlik); yalnız görüntü, kurallara girmez */ hava?: HavaDTO | null } | { surum: string; degismedi: true };
   'istanbul-hamle': { id: number };
   ekran: { tam: boolean; uyanik: boolean };
   'izleyici-davet': { baglanti: string; kapanir: number };

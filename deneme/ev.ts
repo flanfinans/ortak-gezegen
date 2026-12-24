@@ -9,6 +9,8 @@ import {
   RED_METNI, SEMTLER, an, duelloSecenekleri, hesapla, odulSecenekleri, rakip, type Hamle, type HamleTur, type Taraf,
 } from '../src/ortak/istanbul/kurallar';
 import { AD, denemeVerisi, hamleEkle, macKur, type Alan } from './veri';
+import { ORNEK_OLAYLAR, ornekHava } from './olaylar';
+import type { HavaDTO } from '../src/ortak/istanbul/hava';
 
 const sorgu = new URLSearchParams(location.search);
 const kalite = (['dusuk', 'orta', 'yuksek'] as const).find((k) => k === sorgu.get('kalite')) ?? 'yuksek';
@@ -28,6 +30,9 @@ const yerel = new Map<string, string>();
 /** Deneme saati: "Ay sonu" düğmesi ileri alır */
 let kay = 0;
 const saat = () => Date.now() + kay;
+/** Toplama betiğinin yazdığı gerçek hava (varsa); yoksa örnek hava */
+let hava: HavaDTO | null = null;
+void fetch('/deneme/hava').then((r) => (r.status === 200 ? r.json() : null)).then((h) => { if (h) { hava = h; degisti(); } }).catch(() => {});
 let komutNo = 0, komut: { no: number; ad: string } | null = null;
 const sifirla = () => {
   alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
@@ -119,8 +124,8 @@ async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
     }
     case 'sahne-gecmis': return [];
     case 'istanbul-durum': {
-      const s = `i${alan.hamleler.length}.${alan.olaylar?.length ?? 0}.${kay}`;
-      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN, olaylar: alan.olaylar ?? [], simdi: saat() });
+      const s = `i${alan.hamleler.length}.${alan.olaylar?.length ?? 0}.${kay}.${hava ? 1 : 0}`;
+      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN, olaylar: alan.olaylar ?? [], simdi: saat(), hava: hava ?? ornekHava(saat()) });
     }
     case 'istanbul-hamle': {
       const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
@@ -209,6 +214,14 @@ $('anlik').onclick = () => { komutVer('firsat'); bildir('Anlık düello teklifi:
 /** İstanbul saatiyle gelecek ayın ilk dakikası */
 const aySonu = () => { const [y, a] = new Date(saat()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).split('-').map(Number); return Date.UTC(a === 12 ? y + 1 : y, a === 12 ? 0 : a, 1) - 3 * 3_600_000 + 60_000; };
 $('ay').onclick = () => { kay += aySonu() - saat(); degisti(); bildir('Deneme saati ay sonuna alındı: devir töreni birkaç saniye içinde oynar.'); };
+/** Örnek olay: bir büyük bir küçük sırayla; haftada bir büyük kuralı takılmasın diye deneme saati ilerler */
+let olayNo = 0;
+$('olay').onclick = () => {
+  const o = ORNEK_OLAYLAR[olayNo++ % ORNEK_OLAYLAR.length], l = (alan.olaylar ??= []), ayni = l.filter((x) => x.boy === o.boy).map((x) => Date.parse(x.zaman)), son = Math.max(0, ...ayni), ara = (o.boy === 'buyuk' ? 7 : 1) * 86_400_000 + 60_000;
+  if (son && saat() - son < ara) kay += ara - (saat() - son); l.push({ ...o, id: l.length + 1, zaman: simdiIso(), kaynak: 'örnek veri', ornek: true }); degisti();
+  bildir(`${o.baslik}. Örnek olaydır; semtlerin kirası bir hafta değişir, sağ alttaki banttan yerine gidilir.`);
+};
+$('kar').onclick = () => { komutVer('kar'); bildir('Kar açıldı ya da kapandı; yalnız görüntü, oyunu değiştirmez.'); };
 $('bastan').onclick = () => { sifirla(); ac(); bildir('Deneme verisi başa alındı.'); };
 $('eski').onclick = () => { eskiPanel = !eskiPanel; ac(); bildir(eskiPanel ? 'Eski panel: İstanbul yeteneği yok; gezegen ve dart aynen çalışmalı.' : 'Yeni panel: İstanbul açık.'); };
 // Oyun alanı deneme çubuğunun üstünde kalır (hiçbir şeyi örtmesin)

@@ -4,6 +4,7 @@
  * `out vec3 vD;` (dünya konumu, metre) yazar. Renkler doğrusal (linear) işlenir, `cikis()` ekrana çevirir.
  */
 import * as THREE from 'three';
+import { ACIK_HAVA, type Hava } from '../../ortak/istanbul/hava';
 export type Zaman = 'gunduz' | 'gunbatimi' | 'gece';
 const v3 = () => ({ value: new THREE.Vector3() });
 const tekPiksel = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
@@ -12,6 +13,9 @@ export const ISIK = {
   uGunes: v3(), uGunesRenk: v3(), uGokUst: v3(), uGokUfuk: v3(), uYer: v3(), uPusRenk: v3(), uGunesPus: v3(),
   uPus: { value: new THREE.Vector2(1 / 60000, 0.5) }, // yoğunluk (1/m), en çok
   uKam: v3(), uPoz: { value: 1 }, uGece: { value: 0 }, uSaat: { value: 0 }, uSenlik: { value: 0 }, // uSenlik: kutlamada şehir ışıklarının artışı (0–1, yavaş)
+  uHava: { value: new THREE.Vector4(ACIK_HAVA.bulut, 0, 0, 0) }, // bulut, ıslaklık, kar örtüsü, kapalılık
+  uRuzgar: { value: new THREE.Vector4(0, 1, ACIK_HAVA.ruzgar, 0) }, // estiği yön (x, z), güç, yağış
+  uKesinti: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, // elektriği kesik yerler: x, z, yarıçap, güç
   uBulut: { value: tekPiksel(0, 0, 0) as THREE.Texture }, uBulutGuc: { value: 0.3 },
   uGolgeA: { value: bosGolge() as THREE.Texture }, uGolgeB: { value: bosGolge() as THREE.Texture },
   uGolgeMA: { value: new THREE.Matrix4() }, uGolgeMB: { value: new THREE.Matrix4() }, uGolgeVar: { value: new THREE.Vector4(0, 0, 1 / 2048, 1 / 2048) }, // A var, B var, piksel boyları
@@ -27,20 +31,33 @@ export const ZAMANLAR: Record<Zaman, { azimut: number; yukselti: number; gunes: 
   gunbatimi: { azimut: 258, yukselti: 13, gunes: d('#ffa95c', 7.6), ust: d('#5b83c4', 0.66), ufuk: d('#ffc382', 0.7), yer: d('#6b5648', 0.26), pus: d('#e8ad72', 0.52), gunesPus: d('#ff8a35', 1.05), poz: 1.04, gece: 0.34, bulut: 0.16, pusEn: 0.34, pusUzak: 118000 },
   gece: { azimut: 150, yukselti: 42, gunes: d('#a9c0f0', 0.5), ust: d('#0c1c42', 0.42), ufuk: d('#24386a', 0.56), yer: d('#3a3226', 0.3), pus: d('#16244a', 0.4), gunesPus: d('#5674b4', 0.1), poz: 1.42, gece: 1, bulut: 0.1, pusEn: 0.42, pusUzak: 56000 },
 };
+/** Havanın o anki (yumuşatılmış) hâli; zamanUygula her çağrıda bunu ışığa işler */
+export const HAVA: Hava & { islak: number } = { ...ACIK_HAVA, islak: 0 };
+const SON: { a: Zaman; b: Zaman; t: number } = { a: 'gunduz', b: 'gunduz', t: 0 }, gri = new THREE.Vector3(), ys = (x: number, a: number, b: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+/** Işığı son zamanla ve güncel havayla yeniden kurar */
+export const havaUygula = () => zamanUygula(SON.a, SON.b, SON.t);
+function havaIsle() {
+  const h = HAVA, k = Math.max(ys(h.bulut, 0.55, 1), Math.min(1, h.sis * 0.9)), I = ISIK, gece = I.uGece.value, uf = I.uGokUfuk.value, L = uf.x * 0.3 + uf.y * 0.55 + uf.z * 0.15;
+  I.uHava.value.set(h.bulut, h.islak, h.ortu, k); const a = THREE.MathUtils.degToRad(h.yon + 180); I.uRuzgar.value.set(Math.sin(a), -Math.cos(a), h.ruzgar, Math.max(h.yagmur, h.kar));
+  I.uGunesRenk.value.multiplyScalar(1 - 0.8 * k); gri.set(L * 0.93, L * 1.0, L * 1.08).multiplyScalar(1 - 0.16 * h.yagmur); gri.x += 0.02 * gece * k * (1 + 1.6 * h.ortu); gri.y += 0.019 * gece * k * (1 + 1.6 * h.ortu); gri.z += 0.022 * gece * k * (1 + 1.6 * h.ortu); I.uGokUst.value.lerp(gri.clone().multiplyScalar(0.8), k * 0.86); I.uGokUfuk.value.lerp(gri.clone().multiplyScalar(1.04), k * 0.84);
+  I.uYer.value.multiplyScalar(1 + 0.5 * k).lerp(gri, 0.55 * h.ortu); I.uGunesPus.value.multiplyScalar(1 - 0.9 * k); I.uPusRenk.value.lerp(gri.clone().multiplyScalar(0.98), k * 0.9); I.uPoz.value *= 1 + 0.2 * k * (1 - gece);
+  I.uBulutGuc.value *= h.bulut < 0.35 ? h.bulut / 0.35 : 1 - k; PUS.y *= 1 + h.sis * 9 + h.yagmur * 1.6 + h.kar * 2.6; I.uPus.value.set(PUS.y * PUS.carpan, Math.max(I.uPus.value.y, 0.46 + 0.2 * Math.max(h.sis, h.kar * 0.6, h.yagmur * 0.4)));
+}
 /** Azimut: kuzeyden saat yönünde derece */
 export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
-  const p = ZAMANLAR[a], q = ZAMANLAR[b], k = (x: number, y: number) => x + (y - x) * t, az = THREE.MathUtils.degToRad(k(p.azimut, q.azimut)), yk = THREE.MathUtils.degToRad(k(p.yukselti, q.yukselti));
+  SON.a = a; SON.b = b; SON.t = t; const p = ZAMANLAR[a], q = ZAMANLAR[b], k = (x: number, y: number) => x + (y - x) * t, az = THREE.MathUtils.degToRad(k(p.azimut, q.azimut)), yk = THREE.MathUtils.degToRad(k(p.yukselti, q.yukselti));
   ISIK.uGunes.value.set(Math.sin(az) * Math.cos(yk), Math.sin(yk), -Math.cos(az) * Math.cos(yk));
   ISIK.uGunesRenk.value.lerpVectors(p.gunes, q.gunes, t); ISIK.uGokUst.value.lerpVectors(p.ust, q.ust, t); ISIK.uGokUfuk.value.lerpVectors(p.ufuk, q.ufuk, t); ISIK.uYer.value.lerpVectors(p.yer, q.yer, t);
-  ISIK.uPusRenk.value.lerpVectors(p.pus, q.pus, t); ISIK.uGunesPus.value.lerpVectors(p.gunesPus, q.gunesPus, t); ISIK.uPoz.value = k(p.poz, q.poz); ISIK.uGece.value = k(p.gece, q.gece); ISIK.uBulutGuc.value = k(p.bulut, q.bulut); PUS.y = 1 / k(p.pusUzak, q.pusUzak); ISIK.uPus.value.set(PUS.y * PUS.carpan, k(p.pusEn, q.pusEn));
+  ISIK.uPusRenk.value.lerpVectors(p.pus, q.pus, t); ISIK.uGunesPus.value.lerpVectors(p.gunesPus, q.gunesPus, t); ISIK.uPoz.value = k(p.poz, q.poz); ISIK.uGece.value = k(p.gece, q.gece); ISIK.uBulutGuc.value = k(p.bulut, q.bulut); PUS.y = 1 / k(p.pusUzak, q.pusUzak); ISIK.uPus.value.set(PUS.y * PUS.carpan, k(p.pusEn, q.pusEn)); havaIsle();
 }
 export const ISIK_GLSL = /* glsl */ `
 precision highp float; precision highp sampler2DShadow; precision highp sampler2DArray;
-uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik;
+uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik; uniform vec4 uHava,uRuzgar,uKesinti[4];
 uniform sampler2D uBulut; uniform sampler2DShadow uGolgeA,uGolgeB; uniform mat4 uGolgeMA,uGolgeMB; uniform vec4 uGolgeVar;
 float kare(float x){return x*x;}
 /** Yapay ışık gücü: gece 1; merkezde yoğun, kıyı ilçelerde seyrek; kutlamada artar */
-float isikGuc(vec2 p){ return uGece*(1.+uSenlik*.9)*mix(.72,1.25,exp(-dot(p,p)*7.5e-9)); }
+float kesinti(vec2 p){ float k=0.; for(int i=0;i<4;i++){ vec4 q=uKesinti[i]; if(q.w>0.) k=max(k,q.w*smoothstep(q.z,q.z*.72,distance(p,q.xy))); } return 1.-k; }
+float isikGuc(vec2 p){ return kesinti(p)*uGece*(1.+uSenlik*.9)*mix(.72,1.25,exp(-dot(p,p)*7.5e-9)); }
 /** Sokak lambası: sıcak sarı; parlayınca limona kaymasın diye yeşili kısık */
 const vec3 LAMBA=vec3(1.,.56,.215);
 float karma(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -62,8 +79,12 @@ float bulutGolge(vec3 p){ float b=texture(uBulut,p.xz*.000085+vec2(uSaat*.00042,
 vec3 gokAydinlik(vec3 n){ float u=n.y*.5+.5,g=dot(n,uGunes)*.5+.5; vec3 uf=mix(uGokUfuk,uGokUst*1.05,.7*(1.-g)*smoothstep(.02,.3,uGece)); return mix(mix(uYer,uf,smoothstep(0.,.55,u)),mix(uf,uGokUst,.62),smoothstep(.5,1.,u)); }
 /** Yansıma ve kubbe için gök rengi (bulutsuz) */
 vec3 gokRengi(vec3 v){ float h=max(v.y,0.); vec3 c=mix(uGokUfuk,uGokUst,1.-exp(-h*3.4)); float s=max(dot(v,uGunes),0.); c+=uGunesPus*(pow(s,6.)*.18+pow(s,48.)*.35)*(1.-h*.5); c+=vec3(.085,.055,.034)*uGece*uGece*uGece*exp(-h*11.); return c; }
+/** Karın tutunma payı: yolda ve suda azaltılır */
+float KARPAY=1.;
+vec3 karla(vec3 a,vec3 n){ a*=1.-.20*uHava.y*(1.-uHava.z); return mix(a,vec3(.70,.745,.80),uHava.z*KARPAY*smoothstep(.42,.86,n.y)*.92); }
 /** Ana ışıklandırma: albedo doğrusal; puruz 0–1; f0 yansıma; ao ortam örtüsü; g güneş görünürlüğü */
 vec3 isikla(vec3 a,vec3 n,vec3 v,float puruz,float f0,float ao,float g){
+  a=karla(a,n);
   float nl=max(dot(n,uGunes),0.),nv=max(dot(n,v),.02); vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);
   float al=max(puruz*puruz,.012),d2=al*al/(3.14159*kare(nh*nh*(al*al-1.)+1.)),k=(puruz+1.)*(puruz+1.)*.125,vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k)),F=f0+(1.-f0)*pow(1.-vh,5.);
   vec3 dif=a*(uGunesRenk*nl*g*.318+gokAydinlik(n)*ao*(.55+.45*ao)); vec3 sp=uGunesRenk*min(d2*vis,40.)*F*nl*g;

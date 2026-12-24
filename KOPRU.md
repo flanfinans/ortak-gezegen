@@ -116,6 +116,24 @@ kayıtlarından her cihazda yeniden hesaplanır. Panel sunucusunun yapacakları:
    başlangıç anı; dart programı kendiliğinden gönderir).
 4. `istanbul-durum` cevabındaki `Hamle`: `{ id, tur, kim: 'ferhat'|'volkan', zaman, hedef, semt, konan, baslangic }`.
 
+5. `istanbul-durum` cevabına üç isteğe bağlı alan eklenebilir: `olaylar` (kayda geçmiş şehir olayları, kira etkisi bunlardan
+   hesaplanır), `simdi` (sunucunun saati, ms; ay sonu ve süreli etkiler iki tarafta aynı anda işler), `hava` (saatlik hava, yalnız
+   görüntü). Alanlar yoksa oyun eskisi gibi çalışır.
+6. `tur: 'dokum'`: canlı maçın tur puanları (`veri`). İzleyici seçimleri (`veri.i`, `veri.a`) istekten **okunmaz**, sunucu kendi
+   davet kaydından ekler.
+
+### İzleyici sayfası (yetenek: `izleyici`)
+
+Panel `ev-sahibi/izleyici-sunucu.ts` işlevini `/izle` altında sunar; sayfa dosyaları modülün yayınlanmış sürümünden gelir.
+`izleyici-davet` → `{ baglanti, kapanir }`, `izleyici-yay` → canlı skoru yazar ve sayıları döner, `izleyici-kapat` → iptal.
+Bağlantı `https://<panel>/izle#<22 harflik kod>` biçimindedir; kod sunucuda yalnız SHA-256 özetiyle durur. Yetenek bildirilmezse
+davet düğmesi hiç görünmez.
+
+### Sokak görüntüsü (yetenek: `sokak`, `kopru-ev.ts` kendisi bildirir)
+
+Modül yalnız `{ enlem, boylam }` gönderir. Sayıları ve İstanbul sınırını ev sahibi doğrular, bağlantıyı kendisi kurar. Çerçeveye yeni izin
+verilmez, sunucuya bir şey gitmez. Oyunun içinde açılan sürüm için `sokak-gomulu` adı ve kartta yer ayrıldı (Maps Embed API, anahtar ister).
+
 Python karşılığı değişince `testler/istanbul_vektor_testi.py` geçmelidir (`npm test` ikisini de sınar).
 
 ## Sürüm seçimi ve geri dönüş

@@ -37,10 +37,10 @@ void main(){
   vec3 p=D*position*ol,o=D*kose*(ol*b),n=D*isikN.xyz,V=bakis(iA.xyz+p); float es=ek.y;
   if(dot(kartN.xyz,kartN.xyz)>.1){ // kart kısmen bakana döner: yandan çizgi gibi görünmez
     vec3 k=D*kartN.xyz,h=normalize(k*.42+V*.58),w=cross(k,h); float ct=dot(k,h); o+=cross(w,o)+cross(w,cross(w,o))/(1.+ct+1e-3);
-    float a=sin(uSaat*2.7+dot(position,vec3(1.7,2.3,1.1))+iB.z*40.)*.055*es*smoothstep(.8,.2,uz/uMenzil.y); o+=cross(h,o)*a;
+    float a=sin(uSaat*2.7+dot(position,vec3(1.7,2.3,1.1))+iB.z*40.)*.055*(.7+2.*uRuzgar.z)*es*smoothstep(.8,.2,uz/uMenzil.y); o+=cross(h,o)*a;
     n=normalize(n+o/(length(o)+1e-4)*.42*kartN.w+V*.12);
   }
-  float f=dot(iA.xz,vec2(.043,.061)),ru=(sin(uSaat*.85+f)*.6+sin(uSaat*2.05+f*2.3+p.y*.21)*.28+.35)*es*es*smoothstep(.95,.35,uz/uMenzil.y);
+  float f=dot(iA.xz,vec2(.043,.061)),ru=(sin(uSaat*.85+f)*.6+sin(uSaat*2.05+f*2.3+p.y*.21)*.28+.35)*(.6+2.6*uRuzgar.z)*es*es*smoothstep(.95,.35,uz/uMenzil.y);
 #ifdef PISIR
   ru=0.;
 #endif
@@ -56,6 +56,7 @@ void main(){
 }`;
 const YAPRAK_ISIK = /* glsl */ `
 vec3 yaprakIsik(vec3 alb,vec3 n,vec3 v,float ao,float g,float gec){
+  alb*=1.-.15*uHava.y; alb=mix(alb,vec3(.66,.70,.76),uHava.z*smoothstep(-.1,.75,n.y)*.72);
   float ic=mix(.3,1.,smoothstep(.12,.8,ao)); vec3 c=alb*(uGunesRenk*max(dot(n,uGunes),0.)*g*ic*.318+gokAydinlik(n)*ao*(.55+.45*ao)); // isikla()'nın yayınık terimleri; yaprakta parlaklık yok sayılır (taç kenarı ağarmaz, %15 ucuz)
   float ark=pow(max(-dot(v,uGunes),0.),4.),sar=max(.42-dot(n,uGunes)*.58,0.); vec3 ic2=alb*sqrt(alb/max(max(alb.r,alb.g),max(alb.b,.001)))*1.5; // ışık yaprağın içinden geçince doygunlaşır
   return c+ic2*uGunesRenk*gec*(g*(sar*.13+ark*.4)*(.3+.7*ao)+.022*(.35+ao)*max(uGunes.y,.2)); // son terim: taç içinde saçılan ışık, gölge kapkara kalmaz

@@ -80,3 +80,17 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - İptal edilen davetin seçimleri sayılmaz. Evin konacağı semt maçın başlangıç anından hesaplanır, kimse seçemez.
 - Simülatör maçı gerçek panelde izleyiciye açılmaz (denemede açılır).
 - Sayfayı Ferhat'ın paneli sunar; davet kodu adreste "#" sonrasındadır, sunucu kayıtlarına düşmez.
+
+## Hava, olaylar, sokak görüntüsü (24.12.2026)
+- Hava yalnız görüntüdür, parayı değiştirmez. Para etkisi yalnız kayda geçen olay satırından hesaplanır.
+- Sis en yoğun hâlinde bile binaları örtmez (en çok üçte iki pus). Kar çatıyı beyazlatır, bayrak ve sahiplik çizgileri açıkta kalır.
+- Hava yazısına dokununca haritada açık havaya geçilir; tercih cihazda saklanır.
+- Olay yüzdelerini ben belirledim: köprü kapalı 60, köprüde bakım 80, arızalı gemi 130, Boğaz kapalı 85, maç günü 130, derbi 170, konser 130, festival 160, elektrik ve su kesintisi 75, fırtına 65, yoğun kar 60, sağanak 80, ilk kar 125, sis 85, yunuslar 125. Hepsi 50–200 arasında.
+- Hava olayının eşikleri: 24 saatte 5 cm kar, saatte 60 km rüzgâr, 35 mm yağmur, 4 saat 800 metrenin altında görüş.
+- Süzgeç kelime köküyle çalışır ve bilerek serttir: "kaza", "yangın", "polis", "bakan", "iddia" geçen haber hiç okunmaz. İyi haberi kaçırmak kötü haberi almaktan iyidir.
+- Oyuna haberin kendi sözü geçmez; başlığı kalıp yazar. Bu yüzden kişi, sanatçı ve takım adı giremez.
+- Haber kaynakları kapalı geldi: adresleri ve şartları doğrulanmadı. Şimdilik yalnız hava açık.
+- **Toplama betiği canlı kaynaklarla denenmedi:** bu çalışmada dış sitelere erişim izni verilmedi. Yalnız örnek dosyalarla sınandı (`--ornek`). İlk gerçek çalıştırma: `node scripts/istanbul/olay/topla.mjs --kuru`.
+- Çift tıklama sokak kartını açar. Tek tıklama bu yüzden saniyenin dörtte biri kadar bekler; semt seçerken beklemez, çift tıklama da kapalıdır.
+- Nokta önce adı olan sokağa oturur; otoyol ancak yakında başka sokak yoksa seçilir. Denizde kart çıkmaz.
+- Dokunma izni çerçeveden panele geçmezse panel kendi düğmesini gösterir; ona dokunan açar.

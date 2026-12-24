@@ -54,6 +54,8 @@ const sunucu = createServer(async (istek, cevap) => {
   if (yol === '/ev.js') return ver(200, { 'Content-Type': TUR.js }, `window.__DENEME=${JSON.stringify(I.yerelMi(istek) ? I.ANAHTAR : null)};\n${evJs}`);
   if (yol === '/cerceve') return ver(200, C.CERCEVE_BASLIKLARI, C.CERCEVE_HTML);
   if (yol === '/kanal.json') return ver(200, { 'Content-Type': TUR.json }, JSON.stringify({ guncel: 'yerel', gecmis: [] }));
+  // toplama betiğinin yazdığı gerçek hava (scripts/istanbul/olay/topla.mjs); yoksa deneme örnek hava gösterir
+  if (yol === '/deneme/hava') { try { return ver(200, { 'Content-Type': TUR.json }, await readFile(join(KOK, '.yerel-arac/olay/hava.json'))); } catch { return ver(204, {}, ''); } }
   const d = dosya(yol);
   if (d) {
     try { return ver(200, { 'Content-Type': TUR[d.split('.').pop()] }, await readFile(d)); }
