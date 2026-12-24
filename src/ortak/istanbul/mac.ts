@@ -142,3 +142,23 @@ export function kutlamaBul(once: MacDurumu, sonra: MacDurumu): Kutlama {
   const p = sonra.sonAtis!.puan; return p === 180 ? 'yuzseksen' : p >= 140 ? 'yuzkirk' : p >= 100 ? 'yuz' : null;
 }
 export const baslangicAni = (iso: string) => an(iso) / 1000;
+
+// ---------------------------------------------------------------- yarım maçın saklanması (ev sahibinde en çok 20.000 karakter)
+export type SaklananMac = { s: 1; b: number; z: number; ad: [string, string]; ba: No; p: number; k: string; /** tur puanı ≥ 0 · bitiren ok −1…−3 · kabul edilen fırsat */ e: (number | Firsat)[]; g: { o: number; t: string }[]; u: number };
+export function macPaketle(l: readonly MacOlayi[], ek: { k: string; g: { o: number; t: string }[]; u: number }): SaklananMac | null {
+  const e = etkinOlaylar(l), b = e.find((o) => o.tur === 'mac-basladi'); if (!b || b.tur !== 'mac-basladi') return null;
+  let z = b.zaman; const y: (number | Firsat)[] = [];
+  for (const o of e) { if (o.tur === 'atis') y.push(o.puan); else if (o.tur === 'oyun-bitti') { y.push(-o.ok); z = o.zaman; } else if (o.tur === 'firsat') y.push(o.firsat); }
+  return { s: 1, b: b.zaman, z, ad: b.oyuncular, ba: b.baslayan, p: b.puan, k: ek.k, e: y, g: ek.g, u: ek.u };
+}
+/** Saklanan maçı olaylara açar; bozuksa null */
+export function macAc(v: unknown): MacOlayi[] | null {
+  const d = v as SaklananMac | null; if (!d || typeof d !== 'object' || d.s !== 1 || !Number.isFinite(d.b) || !Number.isFinite(d.z) || !Array.isArray(d.e) || d.e.length > 2000 || !Array.isArray(d.ad) || d.ad.length !== 2 || (d.ba !== 1 && d.ba !== 2)) return null;
+  const l: MacOlayi[] = [{ tur: 'mac-basladi', zaman: d.b, oyuncular: [String(d.ad[0]), String(d.ad[1])], baslayan: d.ba, puan: Number(d.p) || BASLANGIC_PUANI }];
+  for (const x of d.e) {
+    if (typeof x === 'object' && x) { l.push({ tur: 'firsat', zaman: d.b, firsat: x }); continue; }
+    if (typeof x !== 'number' || !Number.isInteger(x) || x < -3 || x > 180) return null; const m = macHesapla(l);
+    if (x >= 0 && !Object.is(x, -0)) l.push({ tur: 'atis', zaman: d.b, oyuncu: m.sira, puan: x }); else if (m.bekleyen) l.push({ tur: 'oyun-bitti', zaman: d.z, oyuncu: m.bekleyen.oyuncu, ok: -x as 1 | 2 | 3 }); else return null;
+  }
+  return l;
+}

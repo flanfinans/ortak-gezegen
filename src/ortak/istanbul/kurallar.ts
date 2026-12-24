@@ -15,7 +15,7 @@
  */
 import oranlarJson from './oranlar.json';
 import semtlerJson from './semtler.json';
-import { dokumAc, karma32, type Dokum, type DokumOyun } from './dokum';
+import { dokumAc, karma32, type Dokum, type Firsat } from './dokum';
 
 export type Taraf = 'ferhat' | 'volkan';
 export const TARAFLAR: Taraf[] = ['ferhat', 'volkan'];
@@ -253,11 +253,11 @@ export function macDokumu(m: KuralMac, hamleler: Hamle[]) {
   return en;
 }
 /** Dökümdeki kart hakları, sırayla: 180 atan ya da tek okla bitiren (oyuncu başına sınırlı) */
-export function kartHaklari(oyunlar: DokumOyun[], o: Oranlar = ORANLAR) {
+export function kartHaklari(oyunlar: IcOyun[], o: Oranlar = ORANLAR) {
   const l: { oyuncu: 1 | 2; oyun: number; neden: '180' | 'tek-ok'; no: number }[] = [], say = [0, 0, 0];
   if (!o.sansKartlari.acik) return l;
   const ekle = (oyuncu: 1 | 2, oyun: number, neden: '180' | 'tek-ok') => { if (say[oyuncu] < o.sansKartlari.macBasinaEnFazla) l.push({ oyuncu, oyun, neden, no: ++say[oyuncu] }); };
-  oyunlar.forEach((x, i) => { for (const [k, p] of x.turlar) if (p === 180) ekle(k, i, '180'); if (x.ok === 1) ekle(x.kazanan, i, 'tek-ok'); });
+  oyunlar.forEach((x, i) => { for (const [k, p] of x.turlar) if (p === 180) ekle(k, i, '180'); if (x.ok === 1 && x.kazanan) ekle(x.kazanan, i, 'tek-ok'); });
   return l;
 }
 /** Kartı çeker (rastgele ama kayıttan yeniden hesaplanır): aynı maçta aynı oyuncuya aynı kart çıkmaz */
@@ -318,6 +318,44 @@ export function kartUygula(d: Durum, k: KartTanim, kim: Taraf, tohum: string, t:
 /** Anlık düello için ortaya konabilecek otel çiftleri: aynı değer grubundan, ikisi de kapılabilir */
 export function anlikDuelloUygun(d: Pick<Durum, 'semtler'>, a: SemtTanim | undefined, b: SemtTanim | undefined, o: Oranlar = ORANLAR) {
   return !!a && !!b && a.grup === b.grup && d.semtler[a.id].sahip === 'ferhat' && d.semtler[b.id].sahip === 'volkan' && d.semtler[a.id].kapilan < kapmaSiniri(a, o) && d.semtler[b.id].kapilan < kapmaSiniri(b, o);
+}
+
+/** Maç içi olayların okuduğu oyun: süren oyunda kazanan yok, ok 0 */
+export type IcOyun = { kazanan: 1 | 2 | null; ok: number; turlar: [1 | 2, number][] };
+/**
+ * Maç içi olaylar: oyun oyun kartlar, sonra o oyunun fırsatı. Durumu değiştirir, olayları d.olaylar'a yazar, maçın kira
+ * yüzdesini döndürür. Canlı ekran da süren maçı aynı işlevle önceden gösterir (kaybeden: henüz bilinmiyorsa null).
+ */
+export function macIciIsle(d: Durum, m: Pick<KuralMac, 'id' | 'oyuncu1' | 'oyuncu2' | 'baslangic' | 'bitis'>, y: Taraf | null, t: number, oyunlar: IcOyun[], tumFirsatlar: Firsat[], semtler: SemtTanim[] = SEMTLER, o: Oranlar = ORANLAR): number {
+  const z = m.bitis, no = (n: 1 | 2) => taraf(n === 1 ? m.oyuncu1 : m.oyuncu2, o)!, F = o.firsatlar, tanim = new Map(semtler.map((s) => [s.id, s]));
+  const hak = kartHaklari(oyunlar, o), cekilen: Record<Taraf, string[]> = { ferhat: [], volkan: [] }, skor: Record<Taraf, number> = { ferhat: 0, volkan: 0 };
+  const firsatlar = tumFirsatlar.slice(0, F.macBasinaEnFazla); let yuzde = 100, af = false;
+  oyunlar.forEach((oy, i) => {
+    for (const h of hak) if (h.oyun === i) {
+      const kim = no(h.oyuncu), kart = kartCek(m.baslangic, kim, h.no, cekilen[kim], o); cekilen[kim].push(kart.id);
+      const etki = kartUygula(d, kart, kim, `${Math.floor(an(m.baslangic) / 1000)}|${kim}|${h.no}`, t, semtler, o);
+      if (etki.kira !== undefined) yuzde = Math.floor((yuzde * etki.kira) / 100);
+      if (etki.af && kim === y) af = true;
+      d.olaylar.push({ tur: 'kart', zaman: z, macId: m.id, kim, kart: kart.id, neden: h.neden, oyun: i + 1, etki });
+    }
+    if (!oy.kazanan) return;
+    const kazanan = no(oy.kazanan), a = skor.ferhat, b = skor.volkan;
+    for (const f of ['duello', 'kira'] as const) {
+      const x = firsatlar.find((q) => q.o === i && q.t === f); if (!x) continue;
+      if (x.t === 'duello') {
+        if (a !== b || !F.duelloSkorlari.includes(a) || !anlikDuelloUygun(d, tanim.get(x.a), tanim.get(x.b), o)) continue;
+        const alinan = kazanan === 'ferhat' ? x.b : x.a; d.semtler[alinan].kapilan++;
+        d.olaylar.push({ tur: 'anlik-duello', zaman: z, macId: m.id, kazanan, oyun: i + 1, alinan, korunan: kazanan === 'ferhat' ? x.a : x.b });
+      } else {
+        if (Math.abs(a - b) < F.kiraFarki) continue;
+        const geride: Taraf = a < b ? 'ferhat' : 'volkan', tuttu = kazanan === geride;
+        if (geride === y) yuzde = Math.floor((yuzde * (tuttu ? F.kiraKazanirsa : F.kiraKaybederse)) / 100);
+        d.olaylar.push({ tur: 'kira-riski', zaman: z, macId: m.id, kim: geride, oyun: i + 1, tuttu });
+      }
+    }
+    skor[kazanan]++;
+  });
+  return af ? 0 : Math.min(yuzde, o.macKiraTavani);
 }
 
 /** Kayıtlardan oyunun tamamını hesaplar */
@@ -389,37 +427,6 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
   /** Semt el değiştirir: yeni sahibin orada kaptığı oteller semte katılır */
   const devret = (id: string, yeni: Taraf) => { const x = d.semtler[id]; if (x.sahip !== yeni) { x.sahip = yeni; x.kapilan = 0; } };
 
-  /** Maç içi olaylar: oyun oyun kartlar, sonra o oyunun fırsatı. Maçın kira yüzdesini döndürür. */
-  const macIci = (m: KuralMac, k: Taraf, t: number, dk: NonNullable<ReturnType<typeof macDokumu>>['d']) => {
-    const z = m.bitis, no = (n: 1 | 2) => taraf(n === 1 ? m.oyuncu1 : m.oyuncu2, o)!, y = rakip(k), F = o.firsatlar;
-    const hak = kartHaklari(dk.oyunlar, o), cekilen: Record<Taraf, string[]> = { ferhat: [], volkan: [] }, skor: Record<Taraf, number> = { ferhat: 0, volkan: 0 };
-    const firsatlar = dk.firsatlar.slice(0, F.macBasinaEnFazla); let yuzde = 100, af = false;
-    dk.oyunlar.forEach((oy, i) => {
-      for (const h of hak) if (h.oyun === i) {
-        const kim = no(h.oyuncu), kart = kartCek(m.baslangic, kim, h.no, cekilen[kim], o); cekilen[kim].push(kart.id);
-        const etki = kartUygula(d, kart, kim, `${Math.floor(an(m.baslangic) / 1000)}|${kim}|${h.no}`, t, semtler, o);
-        if (etki.kira !== undefined) yuzde = Math.floor((yuzde * etki.kira) / 100);
-        if (etki.af && kim === y) af = true;
-        d.olaylar.push({ tur: 'kart', zaman: z, macId: m.id, kim, kart: kart.id, neden: h.neden, oyun: i + 1, etki });
-      }
-      const kazanan = no(oy.kazanan), a = skor.ferhat, b = skor.volkan;
-      for (const f of ['duello', 'kira'] as const) {
-        const x = firsatlar.find((q) => q.o === i && q.t === f); if (!x) continue;
-        if (x.t === 'duello') {
-          if (a !== b || !F.duelloSkorlari.includes(a) || !anlikDuelloUygun(d, tanim.get(x.a), tanim.get(x.b), o)) continue;
-          const alinan = kazanan === 'ferhat' ? x.b : x.a; d.semtler[alinan].kapilan++;
-          d.olaylar.push({ tur: 'anlik-duello', zaman: z, macId: m.id, kazanan, oyun: i + 1, alinan, korunan: kazanan === 'ferhat' ? x.a : x.b });
-        } else {
-          if (Math.abs(a - b) < F.kiraFarki) continue;
-          const geride: Taraf = a < b ? 'ferhat' : 'volkan', tuttu = kazanan === geride;
-          if (geride === y) yuzde = Math.floor((yuzde * (tuttu ? F.kiraKazanirsa : F.kiraKaybederse)) / 100);
-          d.olaylar.push({ tur: 'kira-riski', zaman: z, macId: m.id, kim: geride, oyun: i + 1, tuttu });
-        }
-      }
-      skor[kazanan]++;
-    });
-    return af ? 0 : Math.min(yuzde, o.macKiraTavani);
-  };
   const izleyiciEvi = (m: KuralMac, k: Taraf, n: number) => {
     if (n < 1) return; const l = semtler.filter((s) => d.semtler[s.id].sahip === k && (d.semtler[s.id].ev ?? 0) + o.ev.izleyici <= o.ev.semtSiniri); if (!l.length) return;
     const s = l[karma32(`${Math.floor(an(m.baslangic) / 1000)}|${k}|ev`) % l.length]; d.semtler[s.id].ev = (d.semtler[s.id].ev ?? 0) + o.ev.izleyici;
@@ -449,7 +456,7 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
     const y = rakip(k), fark = Math.abs(m.skor1 - m.skor2), a1 = taraf(m.oyuncu1, o) === k;
     d.sayilanMac++;
     d.etkiler = d.etkiler.filter((e) => e.bitis > t);
-    const dk = macDokumu(m, dokumler.get(an(m.baslangic)) ?? [])?.d ?? null, yuzde = dk ? macIci(m, k, t, dk) : 100;
+    const dk = macDokumu(m, dokumler.get(an(m.baslangic)) ?? [])?.d ?? null, yuzde = dk ? macIciIsle(d, m, y, t, dk.oyunlar, dk.firsatlar, semtler, o) : 100;
     const hakKira = Math.floor((kiraToplami(d, k, semtler, o, t) * yuzde) / 100), kira = Math.min(hakKira, d.bakiye[y]);
     d.bakiye[y] -= kira; d.bakiye[k] += kira;
     let vergi: { kim: Taraf; tutar: number } | null = null;

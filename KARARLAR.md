@@ -47,3 +47,11 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Hiç maç oynanmadıysa ay sonunda tören yapılmaz.
 - Rozetlerde skora bağlı olanlar (0-4'ten dönüş, 5-0, seri) oyundan önceki maçlar için de verilir. 180 ve tek ok yalnız dökümü olan maçlardan sayılır.
 - "Bütün Boğaz semtleri": iki yakada kıyıdaki 28 semt.
+
+## Canlı maç ekranı
+- Maç açılınca şehir geceye geçer (koyu ekranla uyum), kapanınca eski ışığına döner.
+- İki ve üç haneli puan kendiliğinden girer; 18 ve altındaki sayılarda Enter gerekir. Bitirişte üç ok şartsa "kaçıncı okla?" sorulmaz.
+- Büyük kutlamalar: 180 5,6 saniye, 100 ve üstü bitiriş 4 saniye, maç kazanma 6,2 saniye. Yeni puan yazmak ya da Boşluk kutlamayı geçer.
+- Yarım maç yalnız o cihazda saklanır. Kaydederken önce aynı başlangıçlı maç var mı bakılır; ikinci kez yazılmaz.
+- Simülatör maçı yalnız deneme sayfasında, örnek veriye kaydedilebilir.
+- Rakam yazı tipi cihazdakidir (DIN Condensed); olmayan cihazda dar başka bir yazı tipi çıkar.

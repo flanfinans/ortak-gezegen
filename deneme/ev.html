@@ -11,6 +11,7 @@
   #cubuk, #ac { position: fixed; z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); }
   #cubuk { left: 0; right: 0; bottom: 0 !important; box-sizing: border-box; background: #0a0e1e; border-top: 1px solid #33406b; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
   #dugmeler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+  .ara { width: 1px; height: 22px; background: #33406b; }
   #cubuk b { color: #ffb347; }
   #not { margin: 4px 0 0; text-align: center; font-size: 12px; color: #9fb0e8; }
   button, select { font: inherit; color: inherit; background: #1b2547; border: 1px solid #3d4c80; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
@@ -30,6 +31,12 @@
     <button type="button" id="kaybet">Maç kaybettim</button>
     <button type="button" id="kap-otel">Otel kap</button>
     <button type="button" id="duello">Düello</button>
+    <span class="ara"></span>
+    <button type="button" id="canli">Canlı maç başlat</button>
+    <button type="button" id="yuzseksen">180 at</button>
+    <button type="button" id="kart">Şans kartı</button>
+    <button type="button" id="anlik">Anlık düello</button>
+    <span class="ara"></span>
     <button type="button" id="bastan">Başa al</button>
     <button type="button" id="eski">Eski panel gibi aç</button>
     <button type="button" id="gizle" aria-label="Deneme çubuğunu gizle">✕</button>

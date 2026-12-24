@@ -4,7 +4,7 @@
 
 ## İkinci görev · aşamalar
 - [x] 1 Kurallar: döküm, fırsatlar, kartlar, başkanlık, olaylar, izleyici evi, rozetler (TS + Python + vektör)
-- [ ] 2 Canlı maç ekranı, elle giriş, simülatör, kutlamalar, televizyon modu
+- [x] 2 Canlı maç ekranı, elle giriş, simülatör, kutlamalar, televizyon modu
 - [ ] 3 Fırsat ve şans kartı ekranları
 - [ ] 4 Şehir görseli (en az 12 semt, 5 tur)
 - [ ] 5 Rozet vitrini, başkanlık töreni, Defter

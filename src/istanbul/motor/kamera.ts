@@ -31,6 +31,8 @@ export class Kamera {
     else { const k = 1 - Math.exp(-dt * (this.kip === 'kaydir' ? 28 : 11)); s.x += (h.x - s.x) * k; s.z += (h.z - s.z) * k; s.uz *= Math.exp(Math.log(h.uz / s.uz) * k); s.az += (h.az - s.az) * k; s.eg += (h.eg - s.eg) * k; }
     const yy = Math.max(0, this.yuk(s.x, s.z)); this.y += (yy - this.y) * (1 - Math.exp(-dt * 5)); const c = this.kam, ce = Math.cos(s.eg); this.odak.set(s.x, this.y, s.z); c.position.set(s.x + Math.sin(s.az) * ce * s.uz, this.y + Math.sin(s.eg) * s.uz, s.z + Math.cos(s.az) * ce * s.uz); const yer = Math.max(0, this.yuk(c.position.x, c.position.z)); if (c.position.y < yer + 14) c.position.y = yer + 14; c.lookAt(this.odak.x, this.odak.y + Math.min(14, s.uz * 0.03), this.odak.z); const yk = c.position.y - yer; c.near = sin(Math.min(yk * 0.35, s.uz * 0.09), 1.5, 400); c.far = 260000; c.updateProjectionMatrix(); c.updateMatrixWorld();
   }
-  boyut(w: number, h: number) { this.kam.aspect = w / h; this.kam.fov = w < h ? 50 : 38; this.kam.updateProjectionMatrix(); }
+  /** Dar ve geniş şeritte (canlı maç) dikey görüş açısı; 0: kendisi seçer */
+  gorus = 0;
+  boyut(w: number, h: number) { this.kam.aspect = w / h; this.kam.fov = this.gorus || (w < h ? 50 : 38); this.kam.updateProjectionMatrix(); }
   birak() { for (const f of this.birakici) f(); }
 }

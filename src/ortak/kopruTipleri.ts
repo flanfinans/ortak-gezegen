@@ -7,7 +7,8 @@
  */
 import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
-import type { Hamle, HamleTur, Taraf } from './istanbul/kurallar';
+import type { Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
+import type { Dokum } from './istanbul/dokum';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
 export const KOPRU_PROTOKOL = 1;
@@ -23,6 +24,7 @@ export type EvBilgi = {
   /**
    * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
    * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
+   * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'deneme' (yerel deneme: örnek veri)
    */
   yetenekler?: string[];
 };
@@ -36,6 +38,8 @@ export type SahneGecmis = { id: number; anahtar: string; islem: string; eski: un
 export type DurumDTO = OrtakDurumTam & {
   /** "ortak_sahne" satırları: anahtar → değer (JSON nesnesi) */
   sahne?: { satirlar: Record<string, unknown>; bilgi: SahneBilgi[] } | null;
+  /** Yalnız yerel deneme: deneme çubuğunun isteği (no artar) */
+  deneme?: { no: number; ad: string };
 };
 
 /** İzinli işlemler ve verileri (ev sahibi başka hiçbir işlemi kabul etmez) */
@@ -63,7 +67,9 @@ export type IslemVeri = {
   varlik: { ad: string };
   'istanbul-durum': { surum?: string };
   /** Sahiplik istemciden gelmez: sunucu kimin yazdığını (kim) ve zamanı kendisi atar, hamleyi kurallarla doğrular */
-  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string };
+  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum };
+  /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
+  ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
 };
 export type IslemCevap = {
   'yapi-ekle': unknown; 'yapi-sil': unknown; telsiz: unknown; gece: unknown; tazele: unknown;
@@ -72,8 +78,9 @@ export type IslemCevap = {
   'sahne-degistir': SahneBilgi; 'sahne-gecmis': SahneGecmis[]; 'sahne-geri-al': SahneBilgi;
   'yerel-yaz': unknown;
   varlik: ArrayBuffer;
-  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf } | { surum: string; degismedi: true };
+  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number } | { surum: string; degismedi: true };
   'istanbul-hamle': { id: number };
+  ekran: { tam: boolean; uyanik: boolean };
 };
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran'];

@@ -47,7 +47,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -189,6 +189,29 @@ export function ortakGezegenAc(a: EvAyar) {
   let sira: string[] = [];
   const yerel = { ...a.yerelOku() };
 
+  // --- ekran: tam ekran ve uyanık ekran. Çerçevenin kendisine izin verilmez; ikisini de ev sahibi yapar (dokunma izni çerçeveden gelir)
+  let uyanikIstek = false, uyku: { release(): Promise<void> } | null = null;
+  const tamMi = () => document.fullscreenElement === a.kap || (document as { webkitFullscreenElement?: Element }).webkitFullscreenElement === a.kap;
+  const uyanikTut = async () => {
+    try {
+      if (!uyanikIstek || bitti) { const u = uyku; uyku = null; await u?.release(); }
+      else if (!uyku && document.visibilityState === 'visible') { const u = await navigator.wakeLock?.request('screen'); if (u) { if (!uyanikIstek || bitti) { await u.release(); return; } uyku = u; u.addEventListener('release', () => { if (uyku === u) uyku = null; }); } }
+    } catch { /* desteklenmiyor ya da pil tasarrufu: ekran uyuyabilir */ }
+  };
+  const gorunum = () => { if (document.visibilityState === 'visible') void uyanikTut(); };
+  document.addEventListener('visibilitychange', gorunum);
+  const ekranIsle = async (v: Record<string, unknown>) => {
+    if (v.sor !== true) {
+      if (typeof v.uyanik === 'boolean') { uyanikIstek = v.uyanik; await uyanikTut(); }
+      const k = a.kap as HTMLElement & { webkitRequestFullscreen?: () => void }, d = document as Document & { webkitExitFullscreen?: () => void };
+      try {
+        if (v.tam === true && !tamMi()) await (k.requestFullscreen ? k.requestFullscreen({ navigationUI: 'hide' }) : k.webkitRequestFullscreen?.());
+        else if (v.tam === false && tamMi()) await (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.());
+      } catch { /* tarayıcı izin vermedi: pencere içinde kalır */ }
+    }
+    return { tam: tamMi(), uyanik: !!uyku };
+  };
+
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
@@ -273,7 +296,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -320,6 +343,7 @@ export function ortakGezegenAc(a: EvAyar) {
       cevap(id, true, null);
       return;
     }
+    if (islem === 'ekran') { cevap(id, true, await ekranIsle(m.veri)); return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
       try {
@@ -343,7 +367,7 @@ export function ortakGezegenAc(a: EvAyar) {
     surum: () => (hazir ? surum : ''),
     /** Yeniden dene (hata ekranından) */
     yeniden() { surum = ''; void adaylar(a).then((l) => { sira = l; sonraki('yeniden'); }); },
-    birak() { bitti = true; removeEventListener('message', dinle); kaldir(); },
+    birak() { bitti = true; removeEventListener('message', dinle); document.removeEventListener('visibilitychange', gorunum); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
   };
 }
 export type OrtakGezegenEv = ReturnType<typeof ortakGezegenAc>;

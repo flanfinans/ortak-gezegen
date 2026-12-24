@@ -11,7 +11,7 @@ const bosGolge = () => { const t = new THREE.DepthTexture(1, 1); t.compareFuncti
 export const ISIK = {
   uGunes: v3(), uGunesRenk: v3(), uGokUst: v3(), uGokUfuk: v3(), uYer: v3(), uPusRenk: v3(), uGunesPus: v3(),
   uPus: { value: new THREE.Vector2(1 / 60000, 0.5) }, // yoğunluk (1/m), en çok
-  uKam: v3(), uPoz: { value: 1 }, uGece: { value: 0 }, uSaat: { value: 0 },
+  uKam: v3(), uPoz: { value: 1 }, uGece: { value: 0 }, uSaat: { value: 0 }, uSenlik: { value: 0 }, // uSenlik: kutlamada şehir ışıklarının artışı (0–1, yavaş)
   uBulut: { value: tekPiksel(0, 0, 0) as THREE.Texture }, uBulutGuc: { value: 0.3 },
   uGolgeA: { value: bosGolge() as THREE.Texture }, uGolgeB: { value: bosGolge() as THREE.Texture },
   uGolgeMA: { value: new THREE.Matrix4() }, uGolgeMB: { value: new THREE.Matrix4() }, uGolgeVar: { value: new THREE.Vector4(0, 0, 1 / 2048, 1 / 2048) }, // A var, B var, piksel boyları
@@ -36,7 +36,7 @@ export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
 }
 export const ISIK_GLSL = /* glsl */ `
 precision highp float; precision highp sampler2DShadow; precision highp sampler2DArray;
-uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc;
+uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik;
 uniform sampler2D uBulut; uniform sampler2DShadow uGolgeA,uGolgeB; uniform mat4 uGolgeMA,uGolgeMB; uniform vec4 uGolgeVar;
 float kare(float x){return x*x;}
 float karma(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
