@@ -65,3 +65,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 
 ## Panel kopyası (24.12.2026, Ferhat'ın kararı)
 - `bulut-panel-istanbul` klasörüne bu görevde dokunulmaz (GOREV-2 §0'daki izin geri alındı). Panel tarafında gerekenler yalnız bu depoda dosya ve YAYIN.md adımı olarak durur; `panel-esitle` çalıştırılmaz.
+
+## Şehir görseli, ikinci tur (24.12.2026)
+- Haritada boş görünen yerlere tahmini otopark, okul, dükkân, park, bahçe duvarı ve tarla konuldu; gerçek yerleri değildir.
+- Gökdelenlerin cephe düzeni, cam rengi ve tepe ışığı tahmindir; gerçek kulelerin birebir kopyası değildir.
+- Otel çerçevesi tel kutu değil, saçak ve köşelerde ışık şerididir; yakında duvardaki ince çizgiye döner.
+- Gece gökyüzü koyu lacivert, sokak lambaları sıcak sarı; ışık yoğunluğu merkezde artar.

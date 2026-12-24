@@ -142,10 +142,12 @@ function kartla(r, tac, { n, boy, katman, dik = 0, altSinir = -1, ic = 0.12, uc 
 const kivrik = (a, b, r, n = 3) => { const m = [ara(a[0], b[0], 0.58) + (r() - 0.5) * 0.4, ara(a[1], b[1], 0.4 + r() * 0.12), ara(a[2], b[2], 0.58) + (r() - 0.5) * 0.4]; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return ara3(ara3(a, m, t), ara3(m, b, t), t); }); };
 const egri = (a, b, kal, r, n = 4) => { const m = topla(ara3(a, b, 0.5), [(r() - 0.5) * 0.5, kal, (r() - 0.5) * 0.5]); return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return ara3(ara3(a, m, t), ara3(m, b, t), t); }); };
 const incel = (a, b, n, k = 1) => Array.from({ length: n + 1 }, (_, i) => ara(a, b, Math.pow(i / n, k)));
-/** Geniş yapraklı taç zarfına dizilmiş loblar */
-function yuvarlak(r, { boy, alt, R, n, lr, oyn = 0.18, tepe = 1, cx = 0, cz = 0 }) {
-  const cy = (alt + boy) / 2, ry = (boy - alt) / 2, l = [{ c: [cx, cy + ry * 0.05, cz], r: [R * 0.6, ry * 0.68, R * 0.6], w: 0.35 }];
-  for (let i = 0; i < n; i++) { const y = ara(-0.72, 0.98, (i + 0.5) / n), a = i * 2.399963 + r() * 0.7, s = Math.sqrt(1 - y * y), b = lr * (0.78 + r() * 0.5), g = 1 + (r() - 0.5) * 2 * oyn, dar = y > 0 ? 1 - (1 - tepe) * y : 1; l.push({ c: [cx + Math.cos(a) * s * Math.max(0.2, R - b) * g * dar, cy + y * (ry - b * 0.8) * (0.94 + r() * 0.1), cz + Math.sin(a) * s * Math.max(0.2, R - b) * g * dar], r: [b, b * 0.84, b] }); }
+/** Geniş yapraklı taç: irili ufaklı ana öbekler, yön yön değişen zarf, uçlarda taşan sürgün öbekleri ve arada gök görünen boşluklar */
+function yuvarlak(r, { boy, alt, R, n, lr, oyn = 0.18, tepe = 1, cx = 0, cz = 0, surgun = 0.9 }) {
+  const cy = (alt + boy) / 2, ry = (boy - alt) / 2, l = [{ c: [cx, cy + ry * 0.02, cz], r: [R * 0.5, ry * 0.62, R * 0.5], w: 0.3 }], f1 = r() * 6.28, f2 = r() * 6.28;
+  const zarf = (a, y) => 1 + 0.15 * Math.sin(a * 2 + f1) + 0.10 * Math.sin(a * 3 + f2 + y * 2.2) - 0.06 * Math.sin(y * 5 + f1), koy = (a, y, b, g, yas) => { const s = Math.sqrt(Math.max(0.02, 1 - y * y)), dar = y > 0 ? 1 - (1 - tepe) * y : 1, z = zarf(a, y); l.push({ c: [cx + Math.cos(a) * s * Math.max(0.2, R - b * 0.9) * g * dar * z, cy + y * (ry - b * 0.7) * (0.92 + r() * 0.14), cz + Math.sin(a) * s * Math.max(0.2, R - b * 0.9) * g * dar * z], r: [b * (0.9 + r() * 0.3), b * yas, b * (0.9 + r() * 0.3)] }); };
+  for (let i = 0; i < n; i++) koy(i * 2.399963 + r() * 0.9, ara(-0.70, 0.97, (i + 0.5) / n), lr * (0.62 + r() * r() * 0.85), 1 + (r() - 0.5) * 2 * oyn, 0.62 + r() * 0.2);
+  for (let i = Math.round(n * surgun); i > 0; i--) koy(r() * 6.28, ara(-0.62, 1, r()), lr * (0.30 + r() * 0.24), 1.05 + r() * 0.2, 0.7 + r() * 0.25);
   return l;
 }
 /** Tür tarifleri: loblar, dallar [noktalar, yarıçaplar, esneklik], kart ayarı */

@@ -6,7 +6,7 @@
 - [x] 1 Kurallar: döküm, fırsatlar, kartlar, başkanlık, olaylar, izleyici evi, rozetler (TS + Python + vektör)
 - [x] 2 Canlı maç ekranı, elle giriş, simülatör, kutlamalar, televizyon modu
 - [x] 3 Fırsat ve şans kartı ekranları
-- [ ] 4 Şehir görseli (en az 12 semt, 5 tur)
+- [x] 4 Şehir görseli (20'den fazla semt, 5 tur; Mac'te 3024×1890'da 60 kare/sn)
 - [x] 5 Rozet vitrini, başkanlık töreni, Defter
 - [ ] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri)
 - [ ] 7 Hava, olaylar, haber bandı, sokak görüntüsü
