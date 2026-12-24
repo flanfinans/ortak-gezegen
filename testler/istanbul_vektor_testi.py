@@ -38,6 +38,7 @@ class VektorTesti(unittest.TestCase):
                 for t in K.TARAFLAR:
                     self.assertEqual(K.duello_secenekleri(d, t, SEMTLER), v["duello"][t])
                     self.assertEqual(K.kira_toplami(d, t, SEMTLER, o), v["kira"][t])
+                    self.assertEqual(K.sehir_degeri(d, t, SEMTLER, o), v["deger"][t])
 
     def test_hamle_dene_aynı(self):
         sayi = 0
@@ -47,7 +48,8 @@ class VektorTesti(unittest.TestCase):
             for i, x in enumerate(v["denemeler"]):
                 sayi += 1
                 g = {"maclar": [maclar[k] for k in v["sirali"]["maclar"][:x["macSayisi"]]],
-                     "seriler": v["girdi"]["seriler"][:x["seriSayisi"]], "hamleler": v["girdi"]["hamleler"][:x["hamleSayisi"]]}
+                     "seriler": v["girdi"]["seriler"][:x["seriSayisi"]], "hamleler": v["girdi"]["hamleler"][:x["hamleSayisi"]],
+                     "olaylar": v["girdi"]["olaylar"]}
                 with self.subTest("%s/%d" % (v["ad"], i)):
                     # denemeler silmelerden sonraki son kayıtlarla hesaplanmıştır (üreten betikle aynı)
                     self.assertEqual(K.hamle_dene(g, x["hamle"], SEMTLER, SIMGELER, o), x["neden"])

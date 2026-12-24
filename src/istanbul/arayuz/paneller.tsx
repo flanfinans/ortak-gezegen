@@ -4,6 +4,7 @@ import { duelloSecenekleri, kapmaSiniri, kilitli, odulSecenekleri, otelKirasi, o
 import type { Oyun } from './oyun';
 import { SIMGE_YER, YERLER, adi, adina, adinin, para, sade, semtBul, simgeBul, tarihSaat, type OdulHak, type SemtYer, type SimgeHak, type Varlik } from './mantik';
 import { Deger, Ikon, Isaret, Oteller, Panel, semtKira } from './parca';
+import { OLAY_ADI, ayAdi, deger, kartBul, kartSonucu, yuzdeSoz } from './metin';
 
 export type Adaylar = Set<string> | null;
 const SemtSatir = ({ s, kim, sag, secili, onSec }: { s: SemtYer; kim: Taraf | null; sag?: React.ReactNode; secili?: boolean; onSec: () => void }) => (
@@ -19,6 +20,13 @@ export const olayMetni = (o: Olay): { kim: Taraf | null; metin: string; ek?: str
     case 'duello-dustu': return { kim: null, metin: 'Düello düştü', ek: o.neden === 'mac-silindi' ? 'Maç silindi' : 'Semtlerden biri el değiştirmişti' };
     case 'duello': return { kim: o.kazanan, metin: `${adi(o.kazanan)} düelloyu kazandı`, ek: `${semtBul(o.istenen).ad} ve ${semtBul(o.konan).ad} artık ${adinin(o.kazanan)}` };
     case 'simge': return { kim: o.kim, metin: `${adi(o.kim)} simge yapı aldı`, ek: simgeBul(o.simge).ad };
+    case 'kart': return { kim: o.kim, metin: `${adi(o.kim)} şans kartı çekti: ${kartBul(o.kart).ad}`, ek: kartSonucu(o) };
+    case 'anlik-duello': return { kim: o.kazanan, metin: `${adi(o.kazanan)} anlık düelloyu kazandı`, ek: `${semtBul(o.alinan).ad} semtinden 1 otel` };
+    case 'kira-riski': return { kim: o.kim, metin: `${adi(o.kim)} kira riskine girdi`, ek: o.tuttu ? 'Tuttu: borcu yarıya indi' : 'Tutmadı: borcu bir buçuk katı' };
+    case 'ev': return { kim: o.kim, metin: `Taraftarlar ${semtBul(o.semt).ad} semtine ${o.adet} ev kurdu` };
+    case 'baskan': return { kim: o.kim, metin: o.kim ? `${ayAdi(o.ay)} başkanı ${adi(o.kim)}` : `${ayAdi(o.ay)} başkansız geçiyor`, ek: `Şehir değeri ${deger(o.deger.ferhat)} – ${deger(o.deger.volkan)}` };
+    case 'sehir-olayi': return { kim: null, metin: OLAY_ADI[o.cesit], ek: `${o.semtler.slice(0, 3).map((s) => semtBul(s).ad).join(', ')}: kira ${yuzdeSoz(o.yuzde)}` };
+    case 'duello-red': return { kim: o.kim, metin: `${adi(o.kim)} düelloyu kartla reddetti` };
   }
 };
 const semtli = (o: Olay, id: string) => ('semt' in o && o.semt === id) || ('istenen' in o && (o.istenen === id || o.konan === id));

@@ -17,6 +17,11 @@ import time
 TARAFLAR = ("ferhat", "volkan")
 SERI_HEDEF = 5
 ILK_OYUN_PAYI = 120_000_000          # mikrosaniye
+DOKUM_PAYI = 43_200_000_000
+GUN = 86_400_000_000
+IST = 10_800_000_000                 # İstanbul: UTC+3
+SEHIR_OLAY_TURLERI = ("hava", "trafik", "kopru", "bogaz", "tanker", "mac-gunu", "konser", "festival", "elektrik", "su",
+                      "sira-disi")
 
 RED_METNI = {
     "mac-yok": "Bu maç oyunda sayılmıyor.", "mac-silinmis": "Bu maç silinmiş, ödülü yok.",
@@ -29,10 +34,13 @@ RED_METNI = {
     "mac-basladi": "İlk oyun kaydedildi; düello artık ilan edilemez ve değiştirilemez.",
     "duello-var": "Bu maç için zaten bir düello ilan edilmiş.", "duello-yok": "Geri alınacak bir düellon yok.",
     "senin-degil": "Ortaya koyduğun semt senin değil.", "rakibin-degil": "İstediğin semt rakibinin değil.",
-    "kapali": "Bu özellik henüz kapalı.", "gecersiz": "İstek geçersiz.",
+    "kapali": "Şans kartını kimse seçemez; maçın dökümünden çekilir.", "gecersiz": "İstek geçersiz.",
+    "dokum-bozuk": "Maçın dökümü okunamadı.", "dokum-gec": "Bu maç zaten kaydedilmiş; dökümü sonradan eklenemez.",
+    "kart-yok": "Düelloyu reddetme hakkın yok.",
 }
 
-_SIRA = {"ilk-oyun": 0, "mac-birakildi": 0, "duello": 1, "duello-geri": 1, "semt": 3, "otel": 3, "simge": 3, "kart": 3}
+_SIRA = {"ilk-oyun": 0, "mac-birakildi": 0, "dokum": 0, "duello": 1, "duello-geri": 1, "duello-red": 1,
+         "semt": 3, "otel": 3, "simge": 3, "kart": 3}
 _ZAMAN = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?(Z|[+-]\d\d:?\d\d)?", re.ASCII)
 _YER = os.path.dirname(os.path.abspath(__file__))
 _VERI_YERLERI = (_YER, os.path.join(_YER, "istanbul_veri"), os.path.join(_YER, "..", "src", "ortak", "istanbul"))
@@ -104,15 +112,144 @@ def otel_kirasi(s, o):
     return o["grupKira"][str(s["grup"])]
 
 
-def kira_toplami(d, t, semtler=None, o=None):
+# ------------------------------------------------------------ maç dökümü (src/ortak/istanbul/dokum.ts karşılığı)
+_TEK = list(range(1, 21)) + [25]
+_CIFT = {n * 2 for n in _TEK}
+_OK = {0} | set(_TEK) | _CIFT | {n * 3 for n in range(1, 21)}
+_IKI = {a + b for a in _OK for b in _OK}
+TUR_PUANLARI = {a + b for a in _IKI for b in _OK}
+_SEMT = re.compile(r"[a-z0-9-]{1,60}", re.ASCII)
+
+
+def en_az_ok(p):
+    """Bu puanı çiftle bitirmek için gereken en az ok (0: üç okla bitmez)."""
+    if p in _CIFT:
+        return 1
+    if any(p > c and p - c in _OK for c in _CIFT):
+        return 2
+    return 3 if any(p > c and p - c in _IKI for c in _CIFT) else 0
+
+
+def _tam(v, az, cok):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (math.inf, -math.inf) or v != int(v):
+        return False
+    return az <= v <= cok
+
+
+def dokum_ac(d):
+    """Dökümü denetleyip açar; tutarsızsa None."""
+    if not isinstance(d, dict) or d.get("s") != 1 or isinstance(d.get("s"), bool) or not _tam(d.get("p"), 101, 1001):
+        return None
+    ham = d.get("l")
+    if not isinstance(ham, list) or not 1 <= len(ham) <= 9:
+        return None
+    oyunlar = []
+    for l in ham:
+        if not isinstance(l, list) or not 3 <= len(l) <= 202 or not _tam(l[0], 1, 2) or not _tam(l[1], 1, 3):
+            return None
+        kalan, turlar, k = [0, int(d["p"]), int(d["p"])], [], int(l[0])
+        for i in range(2, len(l)):
+            p, son = l[i], i == len(l) - 1
+            if not _tam(p, 0, 180) or p not in TUR_PUANLARI:
+                return None
+            p = int(p)
+            y = kalan[k] - p
+            if y < 0 or y == 1 or (y == 0) != son:
+                return None
+            if son:
+                n = en_az_ok(p)
+                if not n or l[1] < n:
+                    return None
+            kalan[k] = y
+            turlar.append((k, p))
+            k = 3 - k
+        oyunlar.append({"baslayan": int(l[0]), "kazanan": turlar[-1][0], "ok": int(l[1]), "bitis": turlar[-1][1], "turlar": turlar})
+    firsatlar = []
+    if "f" in d:
+        if not isinstance(d["f"], list) or len(d["f"]) > 9:
+            return None
+        for f in d["f"]:
+            if not isinstance(f, dict) or not _tam(f.get("o"), 0, 8):
+                return None
+            if f.get("t") == "duello":
+                if not all(isinstance(f.get(x), str) and _SEMT.fullmatch(f[x]) for x in ("a", "b")):
+                    return None
+                firsatlar.append({"o": int(f["o"]), "t": "duello", "a": f["a"], "b": f["b"]})
+            elif f.get("t") == "kira":
+                firsatlar.append({"o": int(f["o"]), "t": "kira"})
+            else:
+                return None
+    i = {"ferhat": 0, "volkan": 0}
+    if "i" in d:
+        if not isinstance(d["i"], dict) or not all(_tam(d["i"].get(t), 0, 9999) for t in TARAFLAR):
+            return None
+        i = {t: int(d["i"][t]) for t in TARAFLAR}
+    return {"oyunlar": oyunlar, "firsatlar": firsatlar, "izleyici": i}
+
+
+def karma32(s):
+    """Yazıdan 32 bit sayı (FNV-1a + son karıştırma); tarayıcıdakiyle aynı."""
+    h = 0x811C9DC5
+    for c in s:
+        h = ((h ^ (ord(c) & 255)) * 0x01000193) & 0xFFFFFFFF
+    h ^= h >> 16
+    h = (h * 0x85EBCA6B) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0xC2B2AE35) & 0xFFFFFFFF
+    return h ^ (h >> 16)
+
+
+# ------------------------------------------------------------ kira ve değer
+def otelleri(d, s, t, o):
+    x = d["semtler"].get(s["id"])
+    if not x:
+        return 0
+    if x["sahip"] is None:
+        return (x.get("bos") or {}).get(t, 0)
+    return otel_sayisi(s, o) - x["kapilan"] if x["sahip"] == t else x["kapilan"]
+
+
+def semt_yuzdesi(etkiler, semt, t, zaman, o):
+    y = 100
+    for e in etkiler:
+        if e["tur"] == "olay" and e["semt"] == semt and e["bas"] <= zaman < e["bitis"]:
+            y = y * e["yuzde"] // 100
+    y = max(o["olaylar"]["enAz"], min(o["olaylar"]["enCok"], y))
+    for e in etkiler:
+        if e["tur"] == "zam" and e["semt"] == semt and e["kim"] == t and e["bas"] <= zaman < e["bitis"]:
+            y = y * e["yuzde"] // 100
+    return y
+
+
+def semt_kirasi(d, s, t, o, zaman=None):
+    zaman = d.get("an", 0) if zaman is None else zaman
+    x, n, etkiler = d["semtler"].get(s["id"]), otelleri(d, s, t, o), d.get("etkiler") or []
+    ev = x.get("ev", 0) * o["ev"]["kira"] if x and x["sahip"] == t else 0
+    if n:
+        for e in etkiler:
+            if e["tur"] == "kapali" and e["semt"] == s["id"] and e["kim"] == t and e["bas"] <= zaman < e["bitis"]:
+                n -= 1
+    if n <= 0:
+        return ev
+    return n * otel_kirasi(s, o) * (semt_yuzdesi(etkiler, s["id"], t, zaman, o) if etkiler else 100) // 100 + ev
+
+
+def kira_toplami(d, t, semtler=None, o=None, zaman=None):
     semtler, o = semtler or semtler_listesi(), o or oranlar()
-    k = 0
+    return sum(semt_kirasi(d, s, t, o, zaman) for s in semtler)
+
+
+def sehir_degeri(d, t, semtler=None, o=None):
+    semtler, o = semtler or semtler_listesi(), o or oranlar()
+    v = 0
     for s in semtler:
         x = d["semtler"].get(s["id"])
-        if not x or not x["sahip"]:
+        if not x:
             continue
-        k += (otel_sayisi(s, o) - x["kapilan"] if x["sahip"] == t else x["kapilan"]) * otel_kirasi(s, o)
-    return k
+        v += otelleri(d, s, t, o) * o["sehirDegeri"]["otel"][str(s["grup"])]
+        if x["sahip"] == t:
+            v += o["sehirDegeri"]["semt"][str(s["grup"])] + x.get("ev", 0) * o["ev"]["deger"]
+    return v + sum(o["sehirDegeri"]["simge"] for k in d["simgeler"].values() if k == t)
 
 
 def bos_grup(d, grup, semtler=None):
@@ -167,8 +304,172 @@ def _kiyas(a, b):
     return -1 if a["id"] < b["id"] else 1
 
 
+def _ay_baslari(bas, son):
+    """Ay başları (İstanbul): (bas, son] aralığındaki her ayın ilk anı."""
+    g = time.gmtime((bas + IST) // 1_000_000)
+    y, a, sonuc = g.tm_year, g.tm_mon, []
+    for _ in range(1200):
+        a += 1
+        if a > 12:
+            y, a = y + 1, 1
+        t = calendar.timegm((y, a, 1, 0, 0, 0)) * 1_000_000 - IST
+        if t > son:
+            break
+        if t > bas:
+            sonuc.append((t, "%d-%02d" % (y, a)))
+    return sonuc
+
+
+def _iso(t):
+    ms = t // 1000
+    g = time.gmtime(ms // 1000)
+    return "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ" % (g[:6] + (ms % 1000,))
+
+
+def mac_dokumu(m, hamleler):
+    """Bir maçın dökümü (varsa ve oyun sırasıyla tutuyorsa): aynı başlangıçlı son tutarlı kayıt."""
+    oyunlar = m.get("oyunlar")
+    if not oyunlar:
+        return None
+    b, son, en = an(m["baslangic"]), an(m["bitis"]) + DOKUM_PAYI, None
+    for h in hamleler:
+        if h.get("tur") != "dokum" or an(h.get("baslangic")) != b:
+            continue
+        z = an(h.get("zaman"))
+        if not z <= son or (en and (z, h["id"]) < en[:2]):
+            continue
+        d = dokum_ac(h.get("veri"))
+        if d and [x["kazanan"] for x in d["oyunlar"]] == list(oyunlar):
+            en = (z, h["id"], d)
+    return en[2] if en else None
+
+
+def kart_haklari(oyunlar, o):
+    """Kart hakları, sırayla: 180 atan ya da tek okla bitiren (oyuncu başına sınırlı): [(oyuncu, oyun, neden, no)]"""
+    l, say = [], [0, 0, 0]
+    if not o["sansKartlari"]["acik"]:
+        return l
+
+    def ekle(oyuncu, oyun, neden):
+        if say[oyuncu] < o["sansKartlari"]["macBasinaEnFazla"]:
+            say[oyuncu] += 1
+            l.append((oyuncu, oyun, neden, say[oyuncu]))
+    for i, x in enumerate(oyunlar):
+        for k, p in x["turlar"]:
+            if p == 180:
+                ekle(k, i, "180")
+        if x["ok"] == 1:
+            ekle(x["kazanan"], i, "tek-ok")
+    return l
+
+
+def kart_cek(baslangic, kim, no, haric, o):
+    l = [k for k in o["sansKartlari"]["kartlar"] if k["id"] not in haric]
+    r = karma32("%d|%s|%d|kart" % (an(baslangic) // 1000, kim, no)) % sum(k["agirlik"] for k in l)
+    for k in l:
+        r -= k["agirlik"]
+        if r < 0:
+            return k
+    return l[0]
+
+
+def kart_uygula(d, k, kim, tohum, t, semtler, o):
+    """Kartın etkisini duruma işler. Uygulanacak yer yoksa yerine küçük bir akçe gelir."""
+    y, tur, semt = rakip(kim), k["tur"], d["semtler"]
+
+    def sec(l, ek=""):
+        return l[karma32("%s|semt%s" % (tohum, ek)) % len(l)] if l else None
+
+    def akce(a, n, b=None):
+        m = min(n, d["bakiye"][b]) if b else max(n, -d["bakiye"][a])
+        d["bakiye"][a] += m
+        if b:
+            d["bakiye"][b] -= m
+            return {"bakiye": {a: m, b: -m}}
+        return {"bakiye": {a: m}}
+
+    def yerine():
+        return dict(akce(kim, o["sansKartlari"]["yerineAkce"]), yerine=True)
+
+    def acik_otel(s, z):
+        return otelleri(d, s, z, o) > sum(1 for e in d["etkiler"] if e["tur"] == "kapali" and e["semt"] == s["id"]
+                                          and e["kim"] == z and e["bitis"] > t)
+    if tur == "mac-kira":
+        return {"kira": k["yuzde"]}
+    if tur == "kira-affi":
+        return {"af": True}
+    if tur == "ust-grup":
+        d["ekler"][kim]["ustGrup"] += 1
+        return {"ek": "ustGrup"}
+    if tur == "fazla-otel":
+        d["ekler"][kim]["fazlaOtel"] += k["adet"]
+        return {"ek": "fazlaOtel"}
+    if tur == "duello-red":
+        d["ekler"][kim]["duelloRed"] += 1
+        return {"ek": "duelloRed"}
+    if tur == "rakipten":
+        return akce(kim, k["akce"], y)
+    if tur == "kasadan":
+        return akce(kim, k["akce"])
+    if tur == "kasaya":
+        return akce(kim, -k["akce"])
+    if tur == "otel-kapat":
+        l = []
+        for z in (TARAFLAR if k["kime"] == "iki" else (y,)):
+            s = sec([x for x in semtler if acik_otel(x, z)], "|" + z)
+            if s:
+                l.append({"semt": s["id"], "kim": z})
+        if not l:
+            return yerine()
+        for x in l:
+            d["etkiler"].append({"tur": "kapali", "semt": x["semt"], "kim": x["kim"], "yuzde": 0, "bas": t,
+                                 "bitis": t + k["gun"] * GUN, "kaynak": k["id"]})
+        return {"kapali": l}
+    if tur == "zam":
+        s = sec([x for x in semtler if semt[x["id"]]["sahip"] == kim])
+        if not s:
+            return yerine()
+        d["etkiler"].append({"tur": "zam", "semt": s["id"], "kim": kim, "yuzde": k["yuzde"], "bas": t,
+                             "bitis": t + k["gun"] * GUN, "kaynak": k["id"]})
+        return {"zam": {"semt": s["id"], "yuzde": k["yuzde"]}}
+    if tur == "bos-otel":
+        s = sec([x for x in semtler if not semt[x["id"]]["sahip"] and x["grup"] <= k["enCokGrup"]
+                 and sum((semt[x["id"]].get("bos") or {}).values()) < kapma_siniri(x, o)])
+        if not s:
+            return yerine()
+        q = semt[s["id"]]
+        q["bos"] = dict(q.get("bos") or {}, **{kim: (q.get("bos") or {}).get(kim, 0) + 1})
+        return {"bos": s["id"]}
+    if tur == "geri-otel":
+        s = sec([x for x in semtler if semt[x["id"]]["sahip"] == kim and semt[x["id"]]["kapilan"] > 0])
+        if not s:
+            return yerine()
+        semt[s["id"]]["kapilan"] -= 1
+        return {"otel": {"semt": s["id"], "geri": True}}
+    if tur == "otel-kap":
+        s = sec([x for x in semtler if semt[x["id"]]["sahip"] == y and x["grup"] <= k["enCokGrup"]
+                 and semt[x["id"]]["kapilan"] < kapma_siniri(x, o)])
+        if not s:
+            return yerine()
+        semt[s["id"]]["kapilan"] += 1
+        return {"otel": {"semt": s["id"], "geri": False}}
+    # ev
+    s = sec([x for x in semtler if semt[x["id"]]["sahip"] == kim and semt[x["id"]].get("ev", 0) + k["adet"] <= o["ev"]["semtSiniri"]])
+    if not s:
+        return yerine()
+    semt[s["id"]]["ev"] = semt[s["id"]].get("ev", 0) + k["adet"]
+    return {"ev": {"semt": s["id"], "adet": k["adet"]}}
+
+
+def anlik_duello_uygun(d, a, b, o):
+    if not a or not b or a["grup"] != b["grup"]:
+        return False
+    x, y = d["semtler"][a["id"]], d["semtler"][b["id"]]
+    return x["sahip"] == "ferhat" and y["sahip"] == "volkan" and x["kapilan"] < kapma_siniri(a, o) and y["kapilan"] < kapma_siniri(b, o)
+
+
 def hesapla(g, semtler=None, simgeler=None, o=None):
-    """Kayıtlardan oyunun tamamını hesaplar. g = {"maclar": [...], "seriler": [...], "hamleler": [...]}"""
+    """Kayıtlardan oyunun tamamını hesaplar. g = {"maclar", "seriler", "hamleler", "olaylar"?, "simdi"? (ms)}"""
     semtler = semtler or semtler_listesi()
     simgeler = simgeler or simge_listesi()
     o = o or oranlar()
@@ -179,6 +480,8 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
         "semtler": {s["id"]: {"sahip": None, "kapilan": 0} for s in semtler}, "simgeler": {},
         "bakiye": {t: o["baslangicBakiyesi"] for t in TARAFLAR}, "haklar": [], "duello": None, "kilit": None,
         "olaylar": [], "reddedilen": [], "sayilanMac": 0,
+        "etkiler": [], "ekler": {t: {"ustGrup": 0, "fazlaOtel": 0, "duelloRed": 0} for t in TARAFLAR},
+        "baskan": None, "baskanlar": [], "an": bas,
     }
     olay = d["olaylar"].append
 
@@ -229,7 +532,7 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
                 bitiren[m["id"]] = (s, k)
                 break
 
-    isler = [(mac_ani(m), 2, 0, m["id"], m, None) for m in maclar]
+    isler = [(mac_ani(m), 2, 0, m["id"], "mac", m) for m in maclar]
     for h in g["hamleler"]:
         z = an(h.get("zaman"))
         if not math.isfinite(z) or h.get("tur") not in _SIRA:
@@ -241,9 +544,22 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             for mid, (seri, _) in bitiren.items():
                 if seri["id"] == h.get("hedef") and mid in mac_bul:
                     t = max(t, mac_ani(mac_bul[mid]))
-        isler.append((t, _SIRA[h["tur"]], h["id"], str(h["id"]), None, h))
+        isler.append((t, _SIRA[h["tur"]], h["id"], str(h["id"]), "hamle", h))
+    for x in g.get("olaylar") or []:
+        z = an(x.get("zaman"))
+        if z >= bas:
+            isler.append((z, 4, x["id"], "o%s" % x["id"], "olay", x))
+    d["an"] = max([d["an"]] + [i[0] for i in isler])
+    simdi = g.get("simdi")
+    if simdi is not None and math.isfinite(simdi):
+        d["an"] = max(d["an"], int(math.floor(simdi * 1000)))
+    isler.extend((t, -1, 0, ay, "ay", ay) for t, ay in _ay_baslari(bas, d["an"]))
     isler.sort(key=lambda x: x[:4])
 
+    dokumler = {}
+    for h in g["hamleler"]:
+        if h.get("tur") == "dokum" and math.isfinite(an(h.get("baslangic"))):
+            dokumler.setdefault(an(h["baslangic"]), []).append(h)
     duello_maci, odul_alan = set(), set()
 
     def kilit_acik(t):
@@ -267,7 +583,89 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             x["sahip"] = yeni
             x["kapilan"] = 0
 
-    def mac_isle(m):
+    def mac_ici(m, k, t, dk):
+        """Maç içi olaylar: oyun oyun kartlar, sonra o oyunun fırsatı. Maçın kira yüzdesini döndürür."""
+        z, y, F = m["bitis"], rakip(k), o["firsatlar"]
+        kim_no = {1: taraf(m["oyuncu1"], o), 2: taraf(m["oyuncu2"], o)}
+        haklar, cekilen, skor = kart_haklari(dk["oyunlar"], o), {x: [] for x in TARAFLAR}, {x: 0 for x in TARAFLAR}
+        firsatlar, yuzde, af, bas_ms = dk["firsatlar"][:F["macBasinaEnFazla"]], 100, False, an(m["baslangic"]) // 1000
+        for i, oy in enumerate(dk["oyunlar"]):
+            for oyuncu, oyun, neden, no in haklar:
+                if oyun != i:
+                    continue
+                kim = kim_no[oyuncu]
+                kart = kart_cek(m["baslangic"], kim, no, cekilen[kim], o)
+                cekilen[kim].append(kart["id"])
+                etki = kart_uygula(d, kart, kim, "%d|%s|%d" % (bas_ms, kim, no), t, semtler, o)
+                if "kira" in etki:
+                    yuzde = yuzde * etki["kira"] // 100
+                if etki.get("af") and kim == y:
+                    af = True
+                olay({"tur": "kart", "zaman": z, "macId": m["id"], "kim": kim, "kart": kart["id"], "neden": neden, "oyun": i + 1, "etki": etki})
+            kazanan, a, b = kim_no[oy["kazanan"]], skor["ferhat"], skor["volkan"]
+            for tur in ("duello", "kira"):
+                x = next((q for q in firsatlar if q["o"] == i and q["t"] == tur), None)
+                if not x:
+                    continue
+                if tur == "duello":
+                    if a != b or a not in F["duelloSkorlari"] or not anlik_duello_uygun(d, tanim.get(x["a"]), tanim.get(x["b"]), o):
+                        continue
+                    alinan, korunan = (x["b"], x["a"]) if kazanan == "ferhat" else (x["a"], x["b"])
+                    d["semtler"][alinan]["kapilan"] += 1
+                    olay({"tur": "anlik-duello", "zaman": z, "macId": m["id"], "kazanan": kazanan, "oyun": i + 1, "alinan": alinan, "korunan": korunan})
+                else:
+                    if abs(a - b) < F["kiraFarki"]:
+                        continue
+                    geride = "ferhat" if a < b else "volkan"
+                    tuttu = kazanan == geride
+                    if geride == y:
+                        yuzde = yuzde * (F["kiraKazanirsa"] if tuttu else F["kiraKaybederse"]) // 100
+                    olay({"tur": "kira-riski", "zaman": z, "macId": m["id"], "kim": geride, "oyun": i + 1, "tuttu": tuttu})
+            skor[kazanan] += 1
+        return 0 if af else min(yuzde, o["macKiraTavani"])
+
+    def izleyici_evi(m, k, n):
+        adet = o["ev"]["izleyici"]
+        l = [s for s in semtler if d["semtler"][s["id"]]["sahip"] == k and d["semtler"][s["id"]].get("ev", 0) + adet <= o["ev"]["semtSiniri"]]
+        if n < 1 or not l:
+            return
+        s = l[karma32("%d|%s|ev" % (an(m["baslangic"]) // 1000, k)) % len(l)]
+        d["semtler"][s["id"]]["ev"] = d["semtler"][s["id"]].get("ev", 0) + adet
+        olay({"tur": "ev", "zaman": m["bitis"], "macId": m["id"], "kim": k, "semt": s["id"], "adet": adet})
+
+    def ay_sonu(t, ay):
+        if not d["sayilanMac"]:
+            return
+        f, v, onceki = sehir_degeri(d, "ferhat", semtler, o), sehir_degeri(d, "volkan", semtler, o), d["baskan"]
+        d["baskan"] = "ferhat" if f > v else "volkan" if v > f else onceki
+        d["baskanlar"].append({"ay": ay, "kim": d["baskan"], "deger": {"ferhat": f, "volkan": v}})
+        olay({"tur": "baskan", "zaman": _iso(t), "ay": ay, "kim": d["baskan"], "onceki": onceki, "deger": {"ferhat": f, "volkan": v}})
+
+    son_buyuk, kucuk_gun = [-math.inf], {}
+
+    def olay_isle(x, t):
+        O, l = o["olaylar"], []
+        for s in x.get("semtler") or []:
+            if s in tanim and s not in l:
+                l.append(s)
+        if x.get("tur") not in SEHIR_OLAY_TURLERI or not _tam(x.get("yuzde"), O["enAz"], O["enCok"]) or not 1 <= len(l) <= O["semtSiniri"]:
+            return
+        boy = "buyuk" if x.get("boy") == "buyuk" else "kucuk"
+        if boy == "buyuk":
+            if t - son_buyuk[0] < O["buyukAraGun"] * GUN:
+                return
+            son_buyuk[0] = t
+        else:
+            gun = (t + IST) // GUN
+            if kucuk_gun.get(gun, 0) >= O["kucukGunde"]:
+                return
+            kucuk_gun[gun] = kucuk_gun.get(gun, 0) + 1
+        for s in l:
+            d["etkiler"].append({"tur": "olay", "semt": s, "kim": None, "yuzde": int(x["yuzde"]), "bas": t,
+                                 "bitis": t + O["sureGun"] * GUN, "kaynak": "olay-%s" % x["id"]})
+        olay({"tur": "sehir-olayi", "zaman": x["zaman"], "olayId": x["id"], "boy": boy, "cesit": x["tur"], "semtler": l, "yuzde": int(x["yuzde"])})
+
+    def mac_isle(m, t):
         z = m["bitis"]
         du = d["duello"] if d["duello"] and an(d["duello"]["zaman"]) < ilk_an(m) else None
         d["kilit"] = None
@@ -281,12 +679,23 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             return
         y, fark, a1 = rakip(k), abs(m["skor1"] - m["skor2"]), taraf(m["oyuncu1"], o) == k
         d["sayilanMac"] += 1
-        hak_kira = kira_toplami(d, k, semtler, o)
+        d["etkiler"] = [e for e in d["etkiler"] if e["bitis"] > t]
+        dk = mac_dokumu(m, dokumler.get(an(m["baslangic"]), []))
+        yuzde = mac_ici(m, k, t, dk) if dk else 100
+        hak_kira = kira_toplami(d, k, semtler, o, t) * yuzde // 100
         kira = min(hak_kira, d["bakiye"][y])
         d["bakiye"][y] -= kira
         d["bakiye"][k] += kira
+        vergi = None
+        if d["baskan"]:
+            bsk, r = d["baskan"], rakip(d["baskan"])
+            n = min(kira * o["baskanlik"]["vergi"] // 100, d["bakiye"][r])
+            d["bakiye"][r] -= n
+            d["bakiye"][bsk] += n
+            vergi = {"kim": bsk, "tutar": n}
         olay({"tur": "mac", "zaman": z, "macId": m["id"], "kazanan": k,
-              "skor": [m["skor1"], m["skor2"]] if a1 else [m["skor2"], m["skor1"]], "kira": kira, "hakKira": hak_kira})
+              "skor": [m["skor1"], m["skor2"]] if a1 else [m["skor2"], m["skor1"]], "kira": kira, "hakKira": hak_kira,
+              "yuzde": yuzde, "vergi": vergi})
         duello_oldu = False
         if du:
             d["duello"] = None
@@ -301,16 +710,25 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
                 olay({"tur": "duello", "zaman": z, "macId": m["id"], "kazanan": k, "meydanOkuyan": du["meydanOkuyan"],
                       "istenen": du["istenen"], "konan": du["konan"], "degisen": degisen})
         if not duello_oldu:
+            e = d["ekler"][k]
+            ust = 1 if e["ustGrup"] > 0 else 0
+            e["ustGrup"] -= ust          # karttan gelen "bir üst grup" ve fazla otel ilk ödülde kullanılır
             d["haklar"].append({"tur": "odul", "macId": m["id"], "kim": k, "fark": fark,
-                                "grup": o["farkGrubu"].get(str(fark), 1), "otel": o["farkOtel"].get(str(fark), 1), "zaman": z})
+                                "grup": min(5, o["farkGrubu"].get(str(fark), 1) + ust),
+                                "otel": o["farkOtel"].get(str(fark), 1) + e["fazlaOtel"], "zaman": z})
+            e["fazlaOtel"] = 0
         b = bitiren.get(m["id"])
         if b:
             d["haklar"].append({"tur": "simge", "seriId": b[0]["id"], "seriNo": b[0]["no"], "kim": b[1], "zaman": z})
+        if dk:
+            izleyici_evi(m, k, dk["izleyici"][k])
 
     def hamle_isle(h, t):
         tur, kim = h["tur"], h.get("kim")
         if tur == "kart":
-            return "kapali"
+            return "kapali"              # kartlar maçın dökümünden hesaplanır, elle seçilmez
+        if tur == "dokum":
+            return None if math.isfinite(an(h.get("baslangic"))) and dokum_ac(h.get("veri")) else "dokum-bozuk"
         if tur == "ilk-oyun":
             if not math.isfinite(an(h.get("baslangic"))) or gec_kalmis(h):
                 return "gecersiz"
@@ -320,10 +738,19 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             if d["kilit"] and an(d["kilit"]["baslangic"]) == an(h.get("baslangic")):
                 d["kilit"] = None
             return None
-        if tur in ("duello", "duello-geri"):
+        if tur in ("duello", "duello-geri", "duello-red"):
             if not kilit_acik(t):
                 return "mac-basladi"
             acik = d["duello"]
+            if tur == "duello-red":
+                if not acik or acik["meydanOkuyan"] == kim:
+                    return "duello-yok"
+                if d["ekler"][kim]["duelloRed"] < 1:
+                    return "kart-yok"
+                d["ekler"][kim]["duelloRed"] -= 1
+                d["duello"] = None
+                olay({"tur": "duello-red", "zaman": h["zaman"], "kim": kim, "istenen": acik["istenen"], "konan": acik["konan"]})
+                return None
             if tur == "duello-geri":
                 if not acik or acik["meydanOkuyan"] != kim:
                     return "duello-yok"
@@ -386,7 +813,7 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             if s["grup"] != bos_grup(d, hak["grup"], semtler):
                 return "grup-uymuyor"
             x["sahip"] = kim
-            x["kapilan"] = 0
+            x["kapilan"] = (x.pop("bos", None) or {}).get(rakip(kim), 0)   # boş semtte rakibin aldığı oteller onda kalır
             olay({"tur": "semt", "zaman": h["zaman"], "macId": m["id"], "kim": kim, "semt": s["id"]})
         else:
             if not x["sahip"]:
@@ -403,19 +830,26 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
         del d["haklar"][i]
         return None
 
-    for t, _, _, _, m, h in isler:
-        if m is not None:
-            mac_isle(m)
+    for t, _, _, _, cesit, x in isler:
+        if cesit == "mac":
+            mac_isle(x, t)
+        elif cesit == "ay":
+            ay_sonu(t, x)
+        elif cesit == "olay":
+            olay_isle(x, t)
         else:
-            n = hamle_isle(h, t)
+            n = hamle_isle(x, t)
             if n:
-                d["reddedilen"].append({"id": h["id"], "neden": n})
+                d["reddedilen"].append({"id": x["id"], "neden": n})
+    d["etkiler"] = [e for e in d["etkiler"] if e["bitis"] > d["an"]]
     return d
 
 
 def hamle_dene(g, h, semtler=None, simgeler=None, o=None):
     """Yeni hamle (id'siz) şu anki kayıtlara eklenirse geçerli mi? None: geçerli; değilse nedeni (RED_METNI anahtarı)."""
     kimlik = max((x["id"] for x in g["hamleler"]), default=0) + 1
+    if h["tur"] == "dokum" and any(an(m["baslangic"]) == an(h.get("baslangic")) for m in g["maclar"]):
+        return "dokum-gec"
     yeni = dict(g, hamleler=g["hamleler"] + [dict(h, id=kimlik)])
     sonra = hesapla(yeni, semtler, simgeler, o)["reddedilen"]
     for r in sonra:

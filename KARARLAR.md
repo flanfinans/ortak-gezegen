@@ -12,7 +12,6 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Düello kilidi "ilk oyun" kaydıyla başlar; 6 saat sonra ya da maç bırakılınca düşer. Misafir maçları sayılmaz.
 - Seri, bitiren maç başlangıçtan sonraysa sayılır; simge yapıyı kazanan seçer.
 - 24.12.2026 00:00'dan sonraki maçlar sayılır.
-- Şans kartları yapılmadı, kural yapısında yeri ayrıldı.
 
 ## Görünüş
 - Ferhat altın üstünde halka, Volkan kırmızı üstünde baklava. Renkleri ayıramayan da şekilden ayırır.
@@ -26,3 +25,25 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yavaş cihazda düşme sırası: su yansıması, uzak ağaç ve ayrıntı, uzak bina, en son çözünürlük (en az %75).
 - Sahiplik hiçbir yerde saklanmaz; iki tarafta aynı kayıtlardan hesaplanır.
 - Panel değişiklikleri ayrı çalışma kopyasındadır (`bulut-panel-istanbul`). Depo yaklaşık 90 MB büyür.
+
+# İkinci görev (24.12.2026)
+
+## Yeni oranlar (hepsini ben belirledim, `oranlar.json` sürüm 2)
+- Şans kartı: 16 kart. 180 atan ya da tek okla bitiren çeker, maçta oyuncu başına en çok 2. Uygulanacak yer yoksa yerine 400 akçe.
+- Kira riski: tutarsa kira %50, tutmazsa %150. Fark en az 2 iken sorulur. Riski alan maçı kazanırsa kendi alacağı kira değişmez.
+- Bir maçın kirası kartlar ve riskle en çok üç katına çıkar.
+- Fırsat kartı 25 saniye bekler, maçta en çok 3 kez çıkar, art arda iki oyunda kira riski sorulmaz.
+- Şehir değeri: semt 1.000–12.000, otel 200–2.000 (değer grubuna göre), simge yapı 15.000, ev 100. Kasadaki akçe sayılmaz.
+- Başkanın vergisi kiranın %10'u; başkan maçı kaybetse de alır.
+- Olay etkisi 7 gün, kira %50 ile %200 arasında, en çok 12 semt.
+- Ev: kirası 5 akçe, bir semtte en çok 8. İzleyici evi maç başına 1.
+
+## Yeni kurallar
+- Maçın dökümü (tur puanları) dart kaydından hemen önce ayrı bir kayıt olarak yazılır. Kart, fırsat ve rozet yalnız dökümden hesaplanır; döküm dart kaydındaki oyun sırasıyla tutmuyorsa yok sayılır, maç yine sayılır.
+- Kartı kimse seçemez: maçın başlama anından hesaplanır, iki tarafta aynı çıkar. Bir maçta aynı oyuncuya aynı kart iki kez gelmez.
+- Eski usul elle girilen maçta döküm olmaz: kart ve fırsat da olmaz.
+- İki tarafın onayını skoru giren cihaz birlikte kaydeder. Maç skoruna ne kadar güveniliyorsa buna da o kadar güvenilir.
+- Boş semtten kartla alınan otel, semt rakibin olursa kapılmış otele döner; kendisinin olursa semte katılır.
+- Hiç maç oynanmadıysa ay sonunda tören yapılmaz.
+- Rozetlerde skora bağlı olanlar (0-4'ten dönüş, 5-0, seri) oyundan önceki maçlar için de verilir. 180 ve tek ok yalnız dökümü olan maçlardan sayılır.
+- "Bütün Boğaz semtleri": iki yakada kıyıdaki 28 semt.

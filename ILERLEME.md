@@ -1,5 +1,18 @@
 # İstanbul oyunu · ilerleme
 
+> **İKİNCİ GÖREV SÜRÜYOR (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
+
+## İkinci görev · aşamalar
+- [x] 1 Kurallar: döküm, fırsatlar, kartlar, başkanlık, olaylar, izleyici evi, rozetler (TS + Python + vektör)
+- [ ] 2 Canlı maç ekranı, elle giriş, simülatör, kutlamalar, televizyon modu
+- [ ] 3 Fırsat ve şans kartı ekranları
+- [ ] 4 Şehir görseli (en az 12 semt, 5 tur)
+- [ ] 5 Rozet vitrini, başkanlık töreni, Defter
+- [ ] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri)
+- [ ] 7 Hava, olaylar, haber bandı, sokak görüntüsü
+- [ ] 8 Telefon denemesi (ev ağı), akıcılık, hata kontrolü
+- [ ] 9 Teslim: deneme çubuğu, teslim-2, YAYIN.md, SQL, rapor
+
 Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Görevin tam metni: `.yerel-arac/GOREV.md` (depoya girmez).
 
 ## Sabah raporu (24.12.2026)
