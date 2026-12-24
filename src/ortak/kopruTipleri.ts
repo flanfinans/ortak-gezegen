@@ -28,7 +28,7 @@ export type EvBilgi = {
    * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
    * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
    * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'sokak' (Google Sokak Görünümü'nü ayrı pencerede açar; kopru-ev; oyun içinde açılan sürüm için 'sokak-gomulu' adı ayrıldı, şimdi yok) ·
-   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'canli' (panel sunucusu ortak canlı maç işlemlerini yapabiliyor; yoksa maç tek ekrandan girilir) · 'deneme' (yerel deneme: örnek veri)
+   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'canli' (panel sunucusu ortak canlı maç işlemlerini yapabiliyor; yoksa maç tek ekrandan girilir) · 'ekran-oku' (skoru ekrandan okuma; kopru-ev, tarayıcı pencere paylaşabiliyorsa) · 'deneme' (yerel deneme: örnek veri)
    */
   yetenekler?: string[];
 };
@@ -74,6 +74,8 @@ export type IslemVeri = {
   'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum };
   /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
   ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
+  /** Skoru ekrandan okuma; bütünüyle ev sahibinde biter (ev-sahibi/ekran-oku.ts), sunucuya gitmez. ac: pencere seçtirir · ref: oyunun bildiği skor (ara: elle giriş vardı) · kapat */
+  'ekran-oku': { is: 'ac'; ref: OtoRef } | { is: 'ref'; ref: OtoRef; ara?: boolean } | { is: 'ayar' } | { is: 'kapat' };
   /** Canlı maça izleyici daveti: kodu ve bağlantıyı sunucu üretir; yeni davet eskisini kapatır */
   'izleyici-davet': Record<string, never>;
   /** Canlı skoru izleyicilere yazar; yayin yoksa yalnız izleyici sayısını sorar. Sunucu yayını yeniden denetler */
@@ -100,6 +102,7 @@ export type IslemCevap = {
   'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number; /** gerçek hava (saatlik); yalnız görüntü, kurallara girmez */ hava?: HavaDTO | null } | { surum: string; degismedi: true };
   'istanbul-hamle': { id: number };
   ekran: { tam: boolean; uyanik: boolean };
+  'ekran-oku': { durum: 'kapali' | 'seciliyor' | 'calisiyor' };
   'izleyici-davet': { baglanti: string; kapanir: number };
   'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number } | { acik: false };
   'izleyici-kapat': unknown;
@@ -108,4 +111,31 @@ export type IslemCevap = {
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+
+// ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
+/** 1 Ferhat, 2 Volkan */
+export type OtoNo = 1 | 2;
+/** Oyunun bildiği skor; diziler [Ferhat, Volkan]. onceki: süren oyundaki son turundan önceki kalan · oncekiOyun: biten son oyunun son turundan önceki hali */
+export type OtoRef = { imza: string; kalan: [number, number]; oyun: [number, number]; sira: OtoNo; onceki: [number | null, number | null]; oncekiOyun: { oyuncu: OtoNo; kalan: [number, number] } | null; /** kaçıncı okla bittiği soruluyor */ bekleyen: boolean; bitti: boolean };
+export type OtoOneri = { oyuncu: OtoNo; puan: number; bitti?: true };
+/** Kaynağın emin olamadığı durum; oneri: onaylanırsa yazılacak turlar (yoksa yalnız elle girilir) */
+export type OtoSoru = { kalan: [number, number]; oyun: [number, number] | null; oneri: OtoOneri[] | null };
+export type OtoOlayIcerik =
+  /** ok geldi: bu turda şu ana kadar (yalnız gösterim) */
+  | { t: 'ok'; oyuncu: OtoNo; tur: number; ok: number | null; oklar: (string | null)[]; kalan: number }
+  /** tur bitti (patlayan tur: puan 0, kalan aynı) */
+  | { t: 'tur'; oyuncu: OtoNo; puan: number; kalan: number; oklar?: string[] }
+  /** oyuncunun son turu sonradan düzeltildi; kalan: düzeltmeden sonra */
+  | { t: 'duzelt'; oyuncu: OtoNo; puan: number; kalan: number }
+  /** oyuncunun son turu geri alındı; kalan: o turdan önce */
+  | { t: 'geri'; oyuncu: OtoNo; kalan: number }
+  /** oyunu bitirdi; ok bilinmiyorsa null (sorulur) */
+  | { t: 'oyun'; oyuncu: OtoNo; puan: number; ok: 1 | 2 | 3 | null }
+  | { t: 'mac'; oyuncu: OtoNo }
+  /** maç daha başlamadı, kaynakta ilk oyuna bu oyuncu başlıyor */
+  | { t: 'baslayan'; oyuncu: OtoNo }
+  | { t: 'koptu'; neden: 'kapandi' | 'okunmuyor' | 'kucuk' | 'vazgecti' } | { t: 'dondu' }
+  | { t: 'soru'; soru: OtoSoru | null };
+/** no: kaynağın verdiği artan sıra; aynı olay iki kez gelirse ikincisi atlanır */
+export type OtoOlay = OtoOlayIcerik & { no: number };

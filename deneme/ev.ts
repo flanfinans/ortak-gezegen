@@ -24,7 +24,7 @@ let paylasim = odaVerildi, kopuk = false;
 let alan: Alan;
 /** Yalnız sınama betikleri için: örnek maç sayısı */
 (window as unknown as { __maclar: () => number }).__maclar = () => alan.maclar.length;
-Object.assign(window, { __davet: () => sonDavet, __haklar: (t: Taraf) => hesapla(alan).haklar.filter((h) => h.kim === t).map((h) => h.tur), __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
+Object.assign(window, { __davet: () => sonDavet, __yapiSay: () => yapilar.length, __haklar: (t: Taraf) => hesapla(alan).haklar.filter((h) => h.kim === t).map((h) => h.tur), __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
 let surum = 0;
 let yapilar: DurumDTO['yapilar'] = [], mesajlar: DurumDTO['mesajlar'] = [];
 let sahne: Record<string, unknown> = {}, sahneBilgi: { anahtar: string; surum: number; degistiren: string; zaman: string }[] = [];
@@ -40,7 +40,7 @@ void fetch('/deneme/hava').then((r) => (r.status === 200 ? r.json() : null)).the
 let komutNo = 0, komut: { no: number; ad: string } | null = null;
 const sifirla = () => {
   alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
-  yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') !== '0') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
+  yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
 };
 
 const durum = (): DurumDTO => ({
@@ -189,6 +189,7 @@ const NE: Record<string, () => string> = {
   canli: () => 'Maçı simülatör oynatır. Hızını maç ekranının sağ üstünden seç.',
   ikinci: () => 'Volkan’ın panelini yan pencerede açar. Maçı “Herkes kendi telefonundan” başlat, orada “Maça katıl” çıkar.',
   kopar: () => (kopuk ? 'Bu pencerenin bağlantısını geri verir.' : 'Bu pencerenin internetini kesilmiş gibi yapar; maç öbür pencerede sürer.'),
+  'skor-ekrani': () => 'Autodarts yerine geçen uydurma bir skor penceresi açar. Maçı “Ekrandan oku” ile başlat, bu pencereyi seç.',
   yuzseksen: () => 'Sıradaki oyuncu 180 atar.',
   kart: () => 'Rastgele bir şans kartı gösterir, oyunu değiştirmez.',
   anlik: () => 'Maçı 3-3’e (geçildiyse 4-4’e) getirir: iki otel ortaya konur, sıradaki oyunu alan ikisini de alır.',
@@ -290,6 +291,7 @@ $('duello').onclick = () => {
   bildir(`${ilk}Düello: ${semtAdi(du.istenen)} ↔ ${semtAdi(du.konan)} (ilan eden ${AD[du.meydanOkuyan]}). Sen 5-3 kazandın, ${semtAdi(du.meydanOkuyan === BEN ? du.istenen : du.konan)} ${AD[rakip(BEN)]}'dan sana geçti.`);
 };
 $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatıyor. Hızı sağ üstten seç (fareyi oynat).'); };
+$('skor-ekrani').onclick = () => { const p = window.open('/skor', 'sahte-skor', 'popup,width=460,height=940'); bildir(p ? 'Sahte skor penceresi açıldı. Maçı “Ekrandan oku” ile başlat, “Sahte skor ekranı” penceresini seç, sonra orada “Maçı başlat”a bas.' : 'Tarayıcı pencereyi engelledi. Bu adrese izin ver.'); };
 $('ikinci').onclick = () => {
   // Yarım ekran genişliğinde, sağda: iki panel yan yana dursun
   if (!paylasim) { paylasim = true; void alanYaz().catch(() => {}); } cubukYenile(); const g = Math.max(700, Math.floor(screen.availWidth / 2)), w = window.open(`/?ben=volkan&oda=${oda}`, 'volkan', `popup,left=${((screen as unknown as { availLeft?: number }).availLeft ?? 0) + screen.availWidth - g},top=0,width=${g},height=${screen.availHeight}`);

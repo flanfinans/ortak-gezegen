@@ -111,7 +111,7 @@ export class CanliOda {
     return m && v.surum === m.surum ? { simdi: an, mac: null, degismedi: true, gorulme: { ...m.gorulme } } : this.cevap();
   }
   ac(ben: Taraf, v: { ba?: unknown; kip?: unknown; u?: unknown }): CanliCevap {
-    const m = this.son(), an = this.a.saat(); if (m && acikMi(m)) { m.gorulme[ben] = an; return this.cevap({ ok: true, vardi: true }); }
+    const m = this.son(), an = this.a.saat(); if (m && acikMi(m)) { m.gorulme[ben] = an; if (!m.e.length && m.acan === ben && (v.ba === 1 || v.ba === 2) && v.ba !== m.ba) { m.ba = v.ba; m.surum++; } return this.cevap({ ok: true, vardi: true }); } // daha atış yoksa açan, ilk oyuna kimin başladığını değiştirebilir
     if ((v.ba !== 1 && v.ba !== 2) || (v.kip !== 'telefon' && v.kip !== 'ekran') || !tam(v.u, 1, 9_999_999)) return this.cevap({ ok: false, neden: 'gecersiz' });
     this.l.push({ id: ++this.no, surum: 1, b: an, z: an, ba: v.ba, u: v.u, acan: ben, kip: v.kip, yazan: v.kip === 'ekran' ? ben : null, okuma: v.kip === 'ekran', e: [], g: [], bek: null, durum: 'suruyor', gorulme: { ferhat: 0, volkan: 0, [ben]: an }, k: [], izin: null, guncel: an });
     if (this.l.length > 20) this.l.shift(); return this.cevap({ ok: true });

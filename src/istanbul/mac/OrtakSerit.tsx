@@ -1,7 +1,7 @@
 /** Ortak canlı maçın küçük şeridi: karşı tarafın onayı, kopma, rakip görünmüyorsa tek ekrana geçiş. Aynı anda en çok bir satır. */
 import { useEffect, useRef, useState } from 'react';
 import { TUR_PUANLARI } from '../../ortak/istanbul/dokum';
-import { burada, kisiNo, type CanliMacDTO } from '../../ortak/istanbul/canli';
+import { burada, kisiNo, okuyor, type CanliMacDTO } from '../../ortak/istanbul/canli';
 import { rakip, type Taraf } from '../../ortak/istanbul/kurallar';
 import { adi, adinin } from '../arayuz/mantik';
 import type { OrtakIstemci } from './ortak';
@@ -9,7 +9,7 @@ import type { OrtakIstemci } from './ortak';
 export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; m: CanliMacDTO; ben: Taraf; izle: boolean; sira: 1 | 2; uyari: string }) {
   const r = rakip(ben), t = o.simdi(), var2 = burada(m, r, t), hic = !m.gorulme[r], b = m.bek, yaz = o.yaz.bind(o);
   // rakip görünmüyor bilgisi hemen değil, sıra ondayken ve 30 saniye sonra çıkar (hiç katılmadıysa maçın başından sayılır)
-  const yok = m.kip === 'telefon' && !var2 && (sira === kisiNo(r)) && t - Math.max(m.b, m.gorulme[r]) > 30_000;
+  const yok = m.kip !== 'tek' && !okuyor(m, t) && !var2 && (sira === kisiNo(r)) && t - Math.max(m.b, m.gorulme[r]) > 30_000;
   let ic: React.ReactNode = null, sinif = '';
   if (!o.bagli) { sinif = 'is-uyari'; ic = <><span>{o.bekleyen ? 'Bağlantı koptu. Girdiğin puan saklı, bağlanınca gider.' : 'Bağlantı koptu, yeniden deneniyor.'}</span>{o.bekleyen > 0 && <button type="button" onClick={() => o.vazgec()}>Puanı sil</button>}</>; }
   else if (b?.tur === 'duzelt' || b?.tur === 'birak') {

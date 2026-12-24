@@ -1,0 +1,19 @@
+/** Otomatik kaynağın (ekrandan okuma) maç ekranındaki küçük şeridi: koptu, emin değilim, tuşla giriliyor. Aynı anda tek satır. */
+import type { OtoSoru } from '../../ortak/kopruTipleri';
+import type { MacDurumu } from '../../ortak/istanbul/mac';
+import type { OtoOturum } from './otomatik';
+
+const NEDEN: Record<string, string> = { kapandi: 'Okunan pencere kapandı.', okunmuyor: 'Skor ekranı okunamıyor.', kucuk: 'Pencere çok küçük, okunamıyor.', vazgecti: 'Ekrandan okuma kapalı.' };
+export function soruMetni(s: OtoSoru, d: MacDurumu): string {
+  const ad = (n: 1 | 2) => d.oyuncular[n - 1], o = s.oneri; if (o?.length === 1) return o[0].bitti ? `${ad(o[0].oyuncu)} ${o[0].puan} ile oyunu bitirdi. Doğru mu?` : `${ad(o[0].oyuncu)} bu tur ${o[0].puan} attı. Doğru mu?`;
+  if (o?.length) return `${o.map((x) => `${ad(x.oyuncu)} ${x.puan}`).join(', ')} attı. Doğru mu?`; const oy = s.oyun && (s.oyun[0] !== d.skor[1] || s.oyun[1] !== d.skor[2]) ? `, oyun ${s.oyun[0]}–${s.oyun[1]}` : ''; return `Ekrandaki skor tutmuyor: ${ad(1)} ${s.kalan[0]}, ${ad(2)} ${s.kalan[1]}${oy}.`;
+}
+/** Gösterecek bir şey yoksa null */
+export function otoSerit(o: OtoOturum | null, d: MacDurumu, durdu: boolean, yenidenAc: () => void) {
+  if (d.kazanan) return null;
+  if (!o || o.hal === 'kapali') return durdu ? <div className="mc-serit is-uyari" role="status"><span>Ekrandan okuma durdu, puanı tuşla girin.</span><button type="button" onClick={yenidenAc}>Yeniden oku</button></div> : null;
+  if (o.elle) return <div className="mc-serit" role="status"><span>Puanlar tuşla giriliyor.</span><button type="button" onClick={() => o.don()}>Ekrandan okumaya dön</button></div>;
+  if (o.hal === 'koptu') { const k = o.neden === 'kapandi' || o.neden === 'vazgecti'; return <div className="mc-serit is-uyari" role="status"><span>{NEDEN[o.neden] ?? NEDEN.okunmuyor} {k ? 'Puanı tuşla girin.' : 'Puanı tuşla girin, ekran dönünce okuma sürer.'}</span><button type="button" onClick={() => o.ayarla()}>{k ? 'Pencereyi yeniden seç' : 'Yeniden ayarla'}</button></div>; }
+  if (o.soru) return <div className="mc-serit is-soru" role="status"><span>{soruMetni(o.soru, d)}</span>{o.soru.oneri && <button type="button" className="is-ana" onClick={() => o.evet()}>Evet</button>}<button type="button" onClick={() => o.tusla()}>{o.soru.oneri ? 'Hayır, tuşla gir' : 'Tuşla düzelt'}</button></div>;
+  return null;
+}

@@ -137,6 +137,21 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
 - `ok: false` hata değildir, `neden` ile döner; HTTP 200 verilmeli. Yalnız gerçek hatada (ağ, oturum) 4xx/5xx: modül aynı isteği aynı anahtarla yeniden dener.
 - Tablo ve işlevler kurulu değilse ya da sunucu bu üç işlemi bilmiyorsa `canli` bildirilmez; maç hazırlığında yalnız "Tek ekrandan" kalır.
 
+### Skoru ekrandan okuma (yetenek: `ekran-oku`, `kopru-ev.ts` kendisi bildirir)
+
+Bütünüyle ev sahibinde biter (`ev-sahibi/ekran-oku.ts`), sunucuya hiçbir şey gitmez. Tarayıcı pencere paylaşabiliyorsa (`getDisplayMedia`,
+güvenli adres) yetenek bildirilir; telefonda ve eski panelde bildirilmez, seçenek görünmez.
+
+| İstek `veri` | Ne yapar |
+|---|---|
+| `{ is: 'ac', ref }` | kullanıcıya pencere seçtirir, yerleri doğrulatır, okumaya başlar |
+| `{ is: 'ref', ref, ara? }` | oyunun bildiği skor; okuyucu her turu buna göre denetler. `ara`: arada tuşla giriş vardı |
+| `{ is: 'ayar' }` · `{ is: 'kapat' }` | yeniden ayarla · paylaşımı bitir |
+
+Ev sahibi modüle yalnız `ekran-olay` gönderir (`OtoOlay`: ok, tur, düzeltme, geri alma, oyun, koptu, döndü, soru). Görüntü modüle hiç gelmez,
+diske yazılmaz, ağa çıkmaz. Kutuların yeri `localStorage`'da `ortak-gezegen:ekran-oku` adıyla durur.
+Panelin `Permissions-Policy` başlığı `display-capture` iznini kapatmamalı. Kapatmak: `EKRAN_OKU_ACIK = false`.
+
 ### İzleyici sayfası (yetenek: `izleyici`)
 
 Panel `ev-sahibi/izleyici-sunucu.ts` işlevini `/izle` altında sunar; sayfa dosyaları modülün yayınlanmış sürümünden gelir.

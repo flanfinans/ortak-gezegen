@@ -6,12 +6,12 @@
  * ("istek") ev sahibinin izin listesindeki işlemlerdir ve ev sahibi bunları kendi sunucusu üzerinden ortak alana iletir.
  * Protokol: KOPRU.md.
  */
-import type { DurumDTO, EvBilgi, Islem, IslemCevap, IslemVeri } from './ortak/kopruTipleri';
+import type { DurumDTO, EvBilgi, Islem, IslemCevap, IslemVeri, OtoOlay } from './ortak/kopruTipleri';
 import { KOPRU_KANAL, KOPRU_PROTOKOL } from './ortak/kopruTipleri';
 
 type Bekleyen = { coz: (v: unknown) => void; reddet: (e: Error) => void; zaman: ReturnType<typeof setTimeout> };
 const bekleyenler = new Map<string, Bekleyen>();
-const dinleyiciler = { durum: new Set<(d: DurumDTO) => void>(), baslat: new Set<(e: EvBilgi) => void>() };
+const dinleyiciler = { durum: new Set<(d: DurumDTO) => void>(), baslat: new Set<(e: EvBilgi) => void>(), ekran: new Set<(o: OtoOlay) => void>() };
 let sayac = 0;
 let sonDurum: DurumDTO | null = null;
 let evBilgi: EvBilgi | null = null;
@@ -24,6 +24,7 @@ window.addEventListener('message', (e) => {
   if (!m || m.kanal !== KOPRU_KANAL) return;
   if (m.tip === 'baslat' && m.ev) { evBilgi = m.ev; for (const f of dinleyiciler.baslat) f(m.ev); }
   else if (m.tip === 'durum') { sonDurum = m.veri as DurumDTO; for (const f of dinleyiciler.durum) f(sonDurum); }
+  else if (m.tip === 'ekran-olay') { for (const f of dinleyiciler.ekran) f(m.veri as OtoOlay); }
   else if (m.tip === 'cevap' && m.id) {
     const b = bekleyenler.get(m.id); if (!b) return;
     bekleyenler.delete(m.id); clearTimeout(b.zaman);
@@ -45,6 +46,8 @@ export const kopru = {
   /** Ortak alanın son durumu (ev sahibi her değişiklikte gönderir) */
   durumDinle(f: (d: DurumDTO) => void) { dinleyiciler.durum.add(f); if (sonDurum) f(sonDurum); return () => { dinleyiciler.durum.delete(f); }; },
   baslatDinle(f: (e: EvBilgi) => void) { dinleyiciler.baslat.add(f); if (evBilgi) f(evBilgi); return () => { dinleyiciler.baslat.delete(f); }; },
+  /** Otomatik skor kaynağının olayları (ekrandan okuma) */
+  ekranDinle(f: (o: OtoOlay) => void) { dinleyiciler.ekran.add(f); return () => { dinleyiciler.ekran.delete(f); }; },
   ev: () => evBilgi,
   /** Ev sahibi bu ek yeteneği bildirdi mi ('varlik', 'istanbul'); eski ev sahibi hiçbirini bildirmez */
   yetenek: (ad: string) => !!evBilgi?.yetenekler?.includes(ad),

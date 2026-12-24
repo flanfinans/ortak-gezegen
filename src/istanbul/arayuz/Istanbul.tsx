@@ -21,7 +21,8 @@ import { CanliMac, MAC_YEREL, type MacAyari } from '../mac/CanliMac';
 import { Hazirlik } from '../mac/Hazirlik';
 import { IzleyiciDavet, useIzleyiciler } from '../mac/Izleyici';
 import { macAc, macHesapla, macPaketle, type MacOlayi } from '../../ortak/istanbul/mac';
-import { esitligeGetir, kaynakBul } from '../mac/kaynak';
+import { esitligeGetir } from '../mac/esitlik';
+import { kaynakBul } from '../mac/kaynak';
 import { useOrtak } from '../mac/useOrtak';
 import { ortakOlaylar } from '../mac/ortak';
 import { canliHesap } from '../../ortak/istanbul/canli';
@@ -43,10 +44,11 @@ function Sayac({ n }: { n: number }) {
   return <>{para(v)}</>;
 }
 
-export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) {
+export function Istanbul({ ev, gece, onKapat, onAcilis }: { ev: EvBilgi; /** ortak sahneden uçarak girildiyse oradaki vakit: gece ise şehir de gece açılır */ gece?: boolean; onKapat: () => void; /** yükleme ilerlemesi (0–1); şehir göründüğünde ya da açılamadığında 'bitti' */ onAcilis?: (d: number | 'bitti') => void }) {
   const kap = useRef<HTMLDivElement>(null), motor = useRef<Motor | null>(null), [hazir, setHazir] = useState(false), [ilerleme, setIlerleme] = useState(0), [hata, setHata] = useState('');
+  const acilis = useRef(onAcilis); acilis.current = onAcilis; useEffect(() => { acilis.current?.(hazir || hata ? 'bitti' : ilerleme); }, [hazir, hata, ilerleme]);
   const oyun = useOyun(), { durum, ben } = oyun, olaylar = durum.olaylar;
-  const [panel, setPanel] = useState<PanelTuru>(null), [zaman, setZaman] = useState<Zaman>(() => (ZAMANLAR.some((z) => z.z === yerelBellek.oku(ZAMAN)) ? (yerelBellek.oku(ZAMAN) as Zaman) : 'gunduz')), [harita, setHarita] = useState(false), oncekiBakis = useRef<Bakis | null>(null);
+  const [panel, setPanel] = useState<PanelTuru>(null), [zaman, setZaman] = useState<Zaman>(() => { const z = ZAMANLAR.some((q) => q.z === yerelBellek.oku(ZAMAN)) ? (yerelBellek.oku(ZAMAN) as Zaman) : 'gunduz'; return gece ? 'gece' : gece === false && z === 'gece' ? 'gunduz' : z; }), [harita, setHarita] = useState(false), oncekiBakis = useRef<Bakis | null>(null);
   const [sahne, setSahne] = useState<SahneBilgi>(null), [oynuyor, setOynuyor] = useState(false), [goster, setGoster] = useState(-1), kimlikler = useRef<string[]>([]), [kacan, setKacan] = useState(0), [adaylar, setAdaylar] = useState<Adaylar>(null), [mesgul, setMesgul] = useState(false), [islemHata, setIslemHata] = useState(''), [yer, setYer] = useState('');
   const telefon = useMemo(() => matchMedia('(max-width: 760px), (max-height: 480px)').matches, []), panelRef = useRef(panel), oyunRef = useRef(oyun); panelRef.current = panel; oyunRef.current = oyun;
   const haritaRef = useRef(harita); haritaRef.current = harita; const zamanRef = useRef(zaman); zamanRef.current = zaman; const adayRef = useRef<Adaylar>(null); adayRef.current = adaylar;
@@ -58,8 +60,8 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
   const macBasla = (ilk: MacOlayi[], ayar: MacAyari, ek: { ortak?: boolean; izle?: boolean } = {}) => { const m = motor.current; m?.yon.gec(); if (haritaRef.current) { setHarita(false); m?.S.haritaSec(false); } setPanel(null); m?.S.zamanSec('gece'); setMac({ ilk, ayar, no: ++macNo.current, ...ek }); };
   // iki panelin ortak maçı: burada yoklanır, "Maça katıl" kartı buradan çıkar
   const ortak = useOrtak(ben, hazir && oyun.hazir), ortakMac = ortak?.acik() ? ortak.mac : null, AD2: [string, string] = [adi('ferhat'), adi('volkan')];
-  const ortagaGir = (izle: boolean) => { const m = ortak?.mac; if (!ortak || !m) return; const l = ortakOlaylar(m, ortak.e(), AD2); if (!l) return; yerelBellek.yaz(ORTAK, izle ? null : String(m.id)); macBasla(l, { kaynak: 'elle', ucret: m.u }, { ortak: true, izle }); };
-  const ortakBasla = async (v: { ba: 1 | 2; kip: 'telefon' | 'ekran'; u: number }) => { if (!ortak) return; await ortak.ac(v); ortagaGir(false); };
+  const ortagaGir = (izle: boolean, kaynak: MacAyari['kaynak'] = 'elle') => { const m = ortak?.mac; if (!ortak || !m) return; const l = ortakOlaylar(m, ortak.e(), AD2); if (!l) return; yerelBellek.yaz(ORTAK, izle ? null : String(m.id)); macBasla(l, { kaynak, ucret: m.u }, { ortak: true, izle }); };
+  const ortakBasla = async (v: { ba: 1 | 2; kip: 'telefon' | 'ekran'; u: number }) => { if (!ortak) return; await ortak.ac(v); ortagaGir(false, v.kip === 'ekran' ? 'ekran' : 'elle'); };
   // sayfa yenilendiyse ya da panel kapanıp açıldıysa kaldığı maça kendisi döner
   const donuldu = useRef(false); useEffect(() => { if (donuldu.current || !ortak?.hazir || !hazir || mac) return; donuldu.current = true; if (ortakMac && yerelBellek.oku(ORTAK) === String(ortakMac.id)) ortagaGir(false); }, [ortak, ortak?.hazir, hazir]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!deneme || !ortak) return; const f = () => { const m = ortak.mac, l = m && ortakOlaylar(m, m.e, AD2), y = l && esitligeGetir(l); if (y) void kopru.istek('canli-yaz', { mac: -1, n: 0, k: 'deneme.1', o: { t: 'koy', e: macPaketle(y, { k: '', g: [], u: 1 })!.e } as never }).then(() => ortak.uyandir()); }; addEventListener('ist-deneme-esitle', f); return () => removeEventListener('ist-deneme-esitle', f); }, [deneme, ortak]); // eslint-disable-line react-hooks/exhaustive-deps

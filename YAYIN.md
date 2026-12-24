@@ -48,11 +48,14 @@ Altı yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz
 
 ## 3. Ferhat'ın paneli
 1. `bulut-panel-istanbul` içindeki değişiklikler gözden geçirilip panelin main dalına alınır, Render yayınlar.
-2. Aç: gezegen → İstanbul. Semtler boş, iki tarafta 100.000 akçe görünmeli.
+2. Aç: ortak gezegenin arkasında İstanbul dünyası görünmeli; dokun, uç. Semtler boş, iki tarafta 100.000 akçe görünmeli. Dönüşte sahne bıraktığın yerde olmalı.
 3. Bir deneme maçı kaydet, ödül seç, maçı sil: ödül geri gitmeli.
 
 4. Canlı maç aç, telefondan izleyici sayfasına gir, taraf seç, daveti iptal et: sayfa kapanmalı.
 5. Volkan'ın paneli de güncellenince: biri "Herkes kendi telefonundan" ile maçı başlatır, öbüründe "Maça katıl" çıkmalı. Birer tur girin, birinin internetini kapatıp açın: skor aynı kalmalı.
+
+6. Ekrandan okuma yalnız okuyan bilgisayarda gerekir (Ferhat'ın Mac'i). Panelin `Permissions-Policy` başlığı varsa `display-capture=(self)` olmalı; yoksa bir şey yapma.
+   Autodarts penceresini aç, maçı "Ekrandan oku" ile başlat, pencereyi seç, okunan skoru karşılaştır, bir oyun boyunca izle.
 
 ## 4. Volkan'ın paneli
 Volkan'ın kendisinin yapması gerekir. Aşağıdaki metin hazır; Ferhat isterse kendisi gönderir.
@@ -63,6 +66,7 @@ Volkan'ın kendisinin yapması gerekir. Aşağıdaki metin hazır; Ferhat isters
 > 3. Kuralları sunucuda doğrulamak için `ev-sahibi/istanbul_kurallar.py` ile yanındaki `oranlar.json` ve `semtler.json` dosyalarını kopyala.
 > 4. Sunucun tabloyu okuyabiliyorsa modülü açarken `istanbul` yeteneğini bildir.
 > 5. Canlı maçta kendi puanını kendi panelinden girmek için üç küçük işlem daha var: `canli-ac`, `canli-bak`, `canli-yaz`. Kural yazman gerekmiyor, yalnız veritabanındaki aynı adlı işlevleri senin oturumunla çağırıyorlar (KOPRU.md, "Ortak canlı maç"). Hazır olunca `canli` yeteneğini bildir.
+> 6. Skoru ekrandan okuma (`ekran-oku`) için sunucuda iş yok; 1. adımdaki dosyayla gelir. Yanına `ev-sahibi/ekran-oku.ts` dosyasını da al. Ferhat'ın bilgisayarı okurken senin panelin skoru canlı gösterir, bir şey yapman gerekmez.
 > Bunları yapana kadar gezegen, dart ve telsiz sende aynen çalışır; İstanbul'a girince "Panel güncellemesi gerekiyor" yazar. 5. adım eksikse maçı Ferhat'ın ekranından ikiniz için girersiniz.
 
 Volkan güncelleyene kadar onun panelinden girilen maçlar sayılır, ama düello kilidini başlatmaz.
@@ -71,7 +75,9 @@ Volkan güncelleyene kadar onun panelinden girilen maçlar sayılır, ama düell
 - Modül: GitHub'daki `geri-al` işiyle önceki sürüme dön.
 - Panel: Render'da önceki yayına dön.
 - Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, altı tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
+- Yalnız sahnedeki İstanbul dünyasını kapatmak: Sahne ayarları → `istanbul_dunyasi` → `"goster": false`. Oyun sürer, eski düğme geri gelir.
 - Yalnız izleyici sayfasını kapatmak: aynı dosyanın başındaki iki satır. Oyun sürer, açık davetler hemen kapanır.
 - Yalnız ortak canlı maçı kapatmak: yine aynı yerdeki tek satır, ya da panelin `canli` yeteneğini bildirmemesi. Tek ekranlı maç sürer.
+- Ekrandan okumayı kaldırmak: `ev-sahibi/ekran-oku.ts` içinde `EKRAN_OKU_ACIK = false`. Seçenek kaybolur, tuşla giriş sürer. Bütünüyle silmek için o dosya ve `kopru-ev.ts` içindeki üç satır yeter.
 - Yeniden açmak: tablo adlarındaki `_kapali_...` ekini kaldır, `yayin/istanbul.sql`'i çalıştır. Kayıtlar yerinde durur (yerelde sınandı).
 Sıra: önce SQL (İstanbul hemen kapanır), gerekirse panel, en son modül.

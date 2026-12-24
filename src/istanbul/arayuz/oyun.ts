@@ -14,7 +14,7 @@ export type Oyun = {
 const BOS: Girdi = { maclar: [], seriler: [], hamleler: [] };
 /** "Şimdi" dakikada bir ilerler: ay sonu ve süresi dolan etkiler için yeterli */
 const DAKIKA = 60_000;
-export function useOyun(): Oyun {
+export function useOyun(aralik = 6000): Oyun {
   const [mac, setMac] = useState<{ maclar: DartMacDTO[]; seriler: DartSeriDTO[] } | null>(null);
   const [ist, setIst] = useState<{ hamleler: Girdi['hamleler']; ben: Taraf; olaylar: NonNullable<Girdi['olaylar']>; hava: HavaDTO | null } | null>(null), [simdi, setSimdi] = useState(() => Math.floor(Date.now() / DAKIKA) * DAKIKA);
   const [hata, setHata] = useState('');
@@ -42,9 +42,9 @@ export function useOyun(): Oyun {
   useEffect(() => {
     void yenile();
     const birak = kopru.durumDinle(() => void yenile());
-    const id = setInterval(() => { if (document.visibilityState === 'visible') void yenile(); setSimdi(Math.floor((Date.now() + kay.current) / DAKIKA) * DAKIKA); }, 6000);
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void yenile(); setSimdi(Math.floor((Date.now() + kay.current) / DAKIKA) * DAKIKA); }, aralik);
     return () => { birak(); clearInterval(id); };
-  }, [yenile]);
+  }, [yenile, aralik]);
   const girdi = useMemo<Girdi>(() => (mac && ist ? { maclar: mac.maclar, seriler: mac.seriler, hamleler: ist.hamleler, olaylar: ist.olaylar, simdi } : BOS), [mac, ist, simdi]);
   const durum = useMemo(() => hesapla(girdi), [girdi]);
   const hamle = useCallback(async (v: IslemVeri['istanbul-hamle']) => { await kopru.istek('istanbul-hamle', v); await yenile(); }, [yenile]);

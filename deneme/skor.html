@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sahte skor ekranı</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f1d; color: #d9dde0; font: 14px/1.35 -apple-system, system-ui, sans-serif; overflow: hidden; }
+  body { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  #ekran { display: block; margin: 0 auto; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; background: #17191b; }
+  button { font: 600 14px system-ui, sans-serif; min-height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: #e4e7e9; color: #121416; cursor: pointer; }
+  button.is-ikinci { background: #2a2e31; color: #d9dde0; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  label { display: flex; align-items: center; gap: 7px; } p { margin: 0; flex-basis: 100%; color: #a9b0b5; }
+</style>
+</head>
+<body>
+<canvas id="ekran"></canvas>
+<footer>
+  <button type="button" id="basla">Maçı başlat</button>
+  <button type="button" id="hiz" class="is-ikinci" aria-pressed="false">Hızlı</button>
+  <label><input type="checkbox" id="zor"> Zorluk çıkar</label>
+  <p id="not">Önce oyunda bu pencereyi seç, sonra maçı başlat. Bütün skorlar uydurmadır.</p>
+</footer>
+<script src="/skor.js"></script>
+</body>
+</html>

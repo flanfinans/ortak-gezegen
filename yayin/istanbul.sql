@@ -516,7 +516,9 @@ begin
   if ben is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
   perform pg_advisory_xact_lock(hashtext('ortak_istanbul_canli')); m := public.ortak_istanbul_canli_son(); an := public.ortak_istanbul_simdi();
   if m.id is not null and m.durum in ('suruyor','bitti','kaydediliyor') then
-    m.gorulme := m.gorulme || jsonb_build_object(ben, an); update public.ortak_istanbul_canli set gorulme = m.gorulme where id = m.id;
+    m.gorulme := m.gorulme || jsonb_build_object(ben, an);
+    if jsonb_array_length(m.e) = 0 and m.acan = ben and p_ba in (1, 2) and p_ba <> m.baslayan then m.baslayan := p_ba; m.surum := m.surum + 1; end if; -- daha atış yoksa açan, kimin başladığını değiştirebilir
+    update public.ortak_istanbul_canli set gorulme = m.gorulme, baslayan = m.baslayan, surum = m.surum where id = m.id;
     return public.ortak_istanbul_canli_cevap(m) || '{"ok":true,"vardi":true}';
   end if;
   if p_ba is null or p_ba not in (1, 2) or p_kip is null or p_kip not in ('telefon','ekran') or p_u is null or p_u not between 1 and 9999999 then

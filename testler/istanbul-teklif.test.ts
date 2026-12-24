@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { firsatOner, macHesapla, simTur, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
 import { hesapla } from '../src/ortak/istanbul/kurallar';
 import { ACIK_HAVA, sahneHavasi, type HavaSaat } from '../src/ortak/istanbul/hava';
-import { esitligeGetir } from '../src/istanbul/mac/kaynak';
+import { esitligeGetir } from '../src/istanbul/mac/esitlik';
 import { denemeVerisi } from '../deneme/veri';
 
 const bas = (baslayan: No): MacOlayi => ({ tur: 'mac-basladi', zaman: 1_800_000_000_000, oyuncular: ['Ferhat', 'Volkan'], baslayan, puan: 501 });

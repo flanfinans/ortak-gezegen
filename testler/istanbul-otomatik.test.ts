@@ -1,0 +1,81 @@
+/** Otomatik skor kaynağı: sahte kaynakla tam maçlar (düzeltilen ok, patlayan tur, iki kez gelen olay, kopma) ve ekran izleyicisinin kuralları. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Izci, type Gozlem } from '../ev-sahibi/ekran-oku';
+import { SAKIN, SahteMac, type Zorluk } from '../deneme/sahte-skor';
+import { OtoOturum, karar, oneriIsleri, sahteKaynak, yereleUygula, type OtoIs, type OtoKaynak } from '../src/istanbul/mac/otomatik';
+import { macHesapla, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
+import { CanliOda } from '../src/ortak/istanbul/canli';
+import type { OtoOlay, OtoOlayIcerik } from '../src/ortak/kopruTipleri';
+
+const rastgele = (t: number) => () => { t = (t * 48271) % 2147483647; return t / 2147483647; };
+const bas = (baslayan: No = 1): MacOlayi[] => [{ tur: 'mac-basladi', zaman: 0, oyuncular: ['Ferhat', 'Volkan'], baslayan, puan: 501 }];
+const at = (l: MacOlayi[], ...p: number[]) => { for (const x of p) l = [...l, { tur: 'atis', zaman: 0, oyuncu: macHesapla(l).sira, puan: x }]; return l; };
+const ozet = (l: MacOlayi[]) => JSON.stringify(macHesapla(l).oyunlar.map((o) => [o.turlar, o.kazanan]));
+
+test('sahte kaynakla 40 tam maç: düzeltme, patlama, çift olay, kopma; skor kaynaktakiyle aynı biter', () => {
+  let kopma = 0, duzelt = 0, geriAt = 0;
+  for (let m = 1; m <= 40; m++) {
+    const kuyruk: { t: number; f: () => void }[] = []; let t = 0, l = bas(), kaynakta: MacOlayi[] = [];
+    const ot = new OtoOturum({ kaynak: sahteKaynak({ rnd: rastgele(m * 97), kur: (f, ms) => kuyruk.push({ t: t + ms, f }), gor: (x) => { kaynakta = x; } }), oku: () => macHesapla(l), degisti: () => {}, uygula: (i) => { for (const x of i) if (x.t === 'duzelt') duzelt++; l = yereleUygula(l, i, t); } });
+    ot.basla(); let kopuk = false;
+    for (let n = 0; n < 20_000 && kuyruk.length && !macHesapla(l).kazanan; n++) { kuyruk.sort((a, b) => a.t - b.t); const x = kuyruk.shift()!; t = x.t; x.f(); ot.skor(); if (ot.hal === 'koptu' && !kopuk) { kopma++; geriAt = macHesapla(l).oyunlar.length; assert.equal(ot.yazar, false, 'koptuysa tuşla giriş açık'); } kopuk = ot.hal === 'koptu'; }
+    assert.ok(macHesapla(l).kazanan, `${m}. maç bitti`); assert.equal(ozet(l), ozet(kaynakta), `${m}. maç`); assert.equal(ot.hal, 'kapali', 'maç bitince okuma kapanır');
+  }
+  assert.ok(kopma > 40 && duzelt > 40 && geriAt > 0, `kopma ${kopma}, düzeltme ${duzelt}`);
+});
+
+test('karar: aynı tur ikinci kez yazılmaz, hesabı tutmayan hiç yazılmaz', () => {
+  const l = at(bas(), 60), d = macHesapla(l);
+  assert.equal(karar({ t: 'tur', oyuncu: 1, puan: 60, kalan: 441 }, d), 'zaten'); assert.equal(karar({ t: 'tur', oyuncu: 2, puan: 60, kalan: 440 }, d), 'uymadi'); assert.deepEqual(karar({ t: 'tur', oyuncu: 2, puan: 60, kalan: 441 }, d), [{ t: 'atis', oyuncu: 2, puan: 60 }]);
+  assert.equal(karar({ t: 'tur', oyuncu: 2, puan: 179, kalan: 322 }, d), 'uymadi', 'olmayan puan'); assert.equal(karar({ t: 'duzelt', oyuncu: 2, puan: 60, kalan: 441 }, d), 'uymadi', 'atmamış oyuncunun turu düzeltilmez');
+  assert.deepEqual(karar({ t: 'duzelt', oyuncu: 1, puan: 45, kalan: 456 }, d), [{ t: 'duzelt', oyuncu: 1, puan: 45 }]); assert.equal(karar({ t: 'baslayan', oyuncu: 2 }, d), 'uymadi', 'tur atıldıktan sonra başlayan değişmez'); assert.deepEqual(karar({ t: 'baslayan', oyuncu: 2 }, macHesapla(bas())), [{ t: 'baslayan', oyuncu: 2 }]);
+});
+test('karar: patlayan tur kalanı değiştirmez, biten oyun iki kez sayılmaz', () => {
+  let l = at(bas(), 180, 0, 180, 0, 101); let d = macHesapla(l); assert.equal(d.kalan[1], 40); l = at(l, 0); d = macHesapla(l);
+  assert.deepEqual(karar({ t: 'tur', oyuncu: 1, puan: 60, kalan: 40 }, d), [{ t: 'atis', oyuncu: 1, puan: 60 }]); assert.equal(karar({ t: 'tur', oyuncu: 1, puan: 60, kalan: -20 }, d), 'uymadi');
+  const i = karar({ t: 'oyun', oyuncu: 1, puan: 40, ok: 1 }, d) as OtoIs[]; assert.deepEqual(i.map((x) => x.t), ['atis', 'bitti']); l = yereleUygula(l, i, 0); d = macHesapla(l); assert.equal(d.skor[1], 1); assert.equal(karar({ t: 'oyun', oyuncu: 1, puan: 40, ok: 1 }, d), 'zaten');
+  assert.equal((karar({ t: 'oyun', oyuncu: 1, puan: 40, ok: null }, macHesapla(at(bas(), 180, 0, 180, 0, 101, 0))) as OtoIs[]).length, 1, 'kaçıncı ok belli değilse oyun sorar');
+});
+test('öneri yalnız skora tam uyuyorsa yazılır', () => { const d = macHesapla(bas()); assert.equal(oneriIsleri([{ oyuncu: 2, puan: 60 }], d), null); assert.equal(oneriIsleri([{ oyuncu: 1, puan: 60 }, { oyuncu: 2, puan: 45 }], d)?.length, 2); assert.equal(oneriIsleri([{ oyuncu: 1, puan: 60, bitti: true }], d), null); });
+
+/** Görüntüsüz izleme: sahte skor ekranının durumu doğrudan gözlem olur (görüntü tanıma ayrıca inceleme/ekran-mac.mjs ile sınanır) */
+const gozlem = (d: SahteMac['d']): Gozlem | null => d.perde ? null : { kalan: [d.kalan[0], d.kalan[1]], oyun: [d.oyun[0], d.oyun[1]], sira: (d.sira + 1) as No, toplam: d.toplam === 'BUST' ? 'yazi' : (d.toplam as number), atilan: d.oklar.length, oklar: [...d.oklar], boy: 60, ad: [null, null] } as unknown as Gozlem;
+const kur = (l0: MacOlayi[]) => {
+  const s = { l: l0, t: 0, yazilan: [] as string[], /** her yazmadan sonra */ yazinca: () => {} }; let no = 0, dinleyen: ((o: OtoOlay) => void) | null = null; const izci = new Izci((o: OtoOlayIcerik) => dinleyen?.({ ...o, no: ++no } as OtoOlay), 0);
+  const kaynak: OtoKaynak = { dinle: (f) => { dinleyen = f; return () => { dinleyen = null; }; }, ac: (r) => izci.refKoy(r, true), ref: (r, a) => izci.refKoy(r, a), kapat: () => {} };
+  const ot = new OtoOturum({ kaynak, oku: () => macHesapla(s.l), degisti: () => {}, uygula: (i) => { s.yazilan.push(...i.map((x) => x.t)); s.l = yereleUygula(s.l, i, s.t); s.yazinca(); } }); ot.basla();
+  const goster = (g: Partial<Gozlem> | null, sure = 1200) => { const x = g && ({ kalan: [501, 501], oyun: [0, 0], sira: 1, toplam: 0, atilan: 0, oklar: [], boy: 60, ad: [null, null], ...g } as unknown as Gozlem); for (const son = s.t + sure; s.t < son; ) { s.t += 160; izci.kare(x, s.t); ot.skor(); } }; return { s, ot, izci, goster, d: () => macHesapla(s.l) };
+};
+test('ekran izleyicisi: 60 tam maç, bütün zorluklarla, yanlış yazılan tur yok', () => {
+  let tur = 0, soru = 0;
+  for (let m = 1; m <= 60; m++) {
+    const r = rastgele(m * 131), zor: Zorluk = m % 3 === 0 ? SAKIN : { duzelt: 0.15, sonra: 0.07, geri: 0.05, perde: 0.02, hizli: 0, yer: false, patlama: (['yazi', 'sayi', 'sifir'] as const)[m % 3], ara: (['sifir', 'perde'] as const)[m % 2] }, b = (m % 2) as 0 | 1, mac = new SahteMac(r, zor, b, [0.5, 0.5]), k = kur(bas((b + 1) as No)); let soruT = 0;
+    const gercek = () => { const y = bas((b + 1) as No); for (const o of mac.oyunlar) { for (const x of o.turlar) y.push({ tur: 'atis', zaman: 0, oyuncu: (x.p + 1) as No, puan: x.puan }); if (o.bitti) y.push({ tur: 'oyun-bitti', zaman: 0, oyuncu: (o.bitti.p + 1) as No, ok: o.bitti.ok }); } return y; };
+    k.s.yazinca = () => k.d().oyunlar.forEach((o, i) => o.turlar.forEach(([n, p], j) => { const x = mac.oyunlar[i]?.turlar[j]; assert.ok(x && x.p + 1 === n && x.puan === p, `${m}. maç ${i + 1}. oyun ${j + 1}. tur ${n}/${p}, gerçekte ${x ? `${x.p + 1}/${x.puan}` : 'yok'}`); }));
+    while (k.s.t < 3 * 3600_000 && !k.d().kazanan) {
+      k.s.t += 160; mac.ilerle(k.s.t); k.izci.kare(gozlem(mac.d), k.s.t); const d = k.d();
+      if (d.bekleyen) { const o = mac.oyunlar[d.oyunlar.length - 1]?.bitti; if (o) k.s.l = [...k.s.l, { tur: 'oyun-bitti', zaman: 0, oyuncu: d.bekleyen.oyuncu, ok: o.ok }]; }
+      if (k.ot.soru) { soruT ||= k.s.t; if (k.s.t - soruT > 2000) { soruT = 0; soru++; k.ot.tusla(); k.s.l = gercek(); k.ot.skor(); k.ot.don(); } } else soruT = 0; k.ot.skor();
+    }
+    assert.ok(k.d().kazanan, `${m}. maç bitti`); assert.equal(ozet(k.s.l), ozet(gercek())); tur += mac.oyunlar.reduce((a, o) => a + o.turlar.length, 0);
+  }
+  assert.ok(tur > 3000 && soru < tur * 0.05, `tur ${tur}, soru ${soru}`);
+});
+test('ekran izleyicisi: tur yalnız hesap tutunca yazılır', () => {
+  const k = kur(bas()); k.goster({}); k.goster({ kalan: [441, 501], toplam: 60, atilan: 3, oklar: ['T20', '0', '0'] }); assert.equal(k.s.yazilan.length, 0, 'sıra değişmeden yazılmaz'); k.goster({ kalan: [441, 501], sira: 2 }); assert.deepEqual([k.s.yazilan, k.d().kalan[1], k.d().sira], [['atis'], 441, 2]);
+  k.goster({ kalan: [441, 430], sira: 2, toplam: 60, atilan: 3 }, 5000); assert.equal(k.d().kalan[2], 501); assert.ok(k.ot.soru, 'önceki kalan - toplam tutmuyor: sorulur'); assert.equal(k.ot.soru!.oneri, null);
+});
+test('ekran izleyicisi: olamayacak puan yazılmaz', () => { const k = kur(bas()); k.goster({}); k.goster({ kalan: [322, 501], toplam: 179, atilan: 3 }); k.goster({ kalan: [322, 501], sira: 2 }, 4000); assert.deepEqual([k.s.yazilan, k.d().kalan[1]], [[], 501]); assert.ok(k.ot.soru); });
+test('ekran izleyicisi: kısa görünen değer sayılmaz', () => { const k = kur(bas()); k.goster({}); k.goster({ kalan: [441, 501], toplam: 60, atilan: 3 }); k.goster({ kalan: [441, 501], sira: 2 }, 300); k.goster({ kalan: [441, 501], toplam: 60, atilan: 3 }); assert.equal(k.s.yazilan.length, 0); });
+test('ekran izleyicisi: pencere kapanınca koptu, dönünce kaçan tur yazılmaz, sorulur; "Evet" yazar', () => {
+  const k = kur(bas()); k.goster({}); assert.equal(k.ot.yazar, true); k.izci.koptu('kapandi'); assert.deepEqual([k.ot.hal, k.ot.neden, k.ot.yazar], ['koptu', 'kapandi', false]);
+  k.goster({ kalan: [441, 501], sira: 2 }, 4000); assert.equal(k.ot.hal, 'calisiyor'); assert.deepEqual([k.s.yazilan.length, k.ot.soru?.oneri], [0, [{ oyuncu: 1, puan: 60 }]]); k.ot.evet(); assert.equal(k.d().kalan[1], 441); k.goster({ kalan: [441, 501], sira: 2 }, 4000); assert.equal(k.ot.soru, null);
+});
+test('ekran izleyicisi: görüntü okunamazsa birkaç saniyede koptu der', () => { const k = kur(bas()); k.goster({}); k.goster(null, 3000); assert.equal(k.ot.hal, 'calisiyor'); k.goster(null, 50_000); assert.deepEqual([k.ot.hal, k.ot.neden], ['koptu', 'okunmuyor']); });
+test('tuşla girişteyken kaynağın dedikleri yazılmaz; dönünce sürer', () => { const k = kur(bas()); k.goster({}); k.ot.tusla(); assert.equal(k.ot.yazar, false); k.goster({ kalan: [441, 501], toplam: 60, atilan: 3 }); k.goster({ kalan: [441, 501], sira: 2 }, 3000); assert.equal(k.s.yazilan.length, 0); k.s.l = at(k.s.l, 60); k.ot.skor(); k.ot.don(); k.goster({ kalan: [441, 501], sira: 2 }); k.goster({ kalan: [441, 456], sira: 2, toplam: 45, atilan: 3 }); k.goster({ kalan: [441, 456], sira: 1 }); assert.deepEqual([k.d().kalan[1], k.d().kalan[2]], [441, 456]); });
+
+test('ortak maç: açan, tur atılmadan başlayanı değiştirebilir; sonra ve başkası değiştiremez', () => {
+  const oda = new CanliOda({ saat: () => 1_800_000_000_000, kayitli: () => false }); oda.ac('ferhat', { ba: 1, kip: 'ekran', u: 2000 }); const id = oda.bak('ferhat').mac!.id; oda.ac('volkan', { ba: 2, kip: 'telefon', u: 2000 }); assert.deepEqual([oda.bak('ferhat').mac!.ba, oda.bak('ferhat').mac!.id], [1, id], 'açmayan değiştiremez');
+  oda.ac('ferhat', { ba: 2, kip: 'ekran', u: 2000 }); assert.deepEqual([oda.bak('ferhat').mac!.ba, oda.bak('ferhat').mac!.id], [2, id]); const m = oda.bak('ferhat').mac!; oda.yaz('ferhat', { mac: m.id, n: 0, k: 'ffff.1', o: { t: 'atis', p: 60 } } as never); oda.ac('ferhat', { ba: 1, kip: 'ekran', u: 2000 }); assert.equal(oda.bak('ferhat').mac!.ba, 2);
+});

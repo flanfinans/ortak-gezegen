@@ -25,7 +25,7 @@ const ac = () => { if (process.argv.includes('--ac')) spawn('open', [ADRES + (pr
 const paketle = async (giris, format, platform = 'browser') => (await esbuild.build({
   entryPoints: [join(KOK, giris)], bundle: true, write: false, format, platform, target: 'es2020', logLevel: 'warning', charset: 'utf8',
 })).outputFiles[0].text;
-const evJs = await paketle('deneme/ev.ts', 'iife');
+const evJs = await paketle('deneme/ev.ts', 'iife'), skorJs = await paketle('deneme/skor.ts', 'iife');
 const I = await import(`data:text/javascript,${encodeURIComponent(await paketle('deneme/izleyici.ts', 'esm', 'node'))}`);
 const izleyici = I.izleyiciKur({ taban: () => AG_ADRES ?? ADRES, // ev ağı açıksa QR kodu telefonun ulaşacağı adresi taşır
   dosya: (ad) => readFile(join(KOK, 'dist', ad), 'utf8') });
@@ -64,6 +64,9 @@ const isle = (ag) => async (istek, cevap) => {
   if (!['GET', 'HEAD'].includes(istek.method)) return ver(403, {}, 'yasak');
   if (yol === '/') return ver(200, EV_BASLIKLARI, await readFile(join(KOK, 'deneme/ev.html')));
   if (yol === '/ev.js') return ver(200, { 'Content-Type': TUR.js }, `window.__DENEME=${JSON.stringify(I.yerelMi(istek) ? I.ANAHTAR : null)};\n${evJs}`);
+  // sahte skor ekranı ("Ekrandan oku" denemesi)
+  if (!ag && yol === '/skor') return ver(200, EV_BASLIKLARI, await readFile(join(KOK, 'deneme/skor.html')));
+  if (!ag && yol === '/skor.js') return ver(200, { 'Content-Type': TUR.js }, skorJs);
   if (yol === '/cerceve') return ver(200, C.CERCEVE_BASLIKLARI, C.CERCEVE_HTML);
   if (yol === '/kanal.json') return ver(200, { 'Content-Type': TUR.json }, JSON.stringify({ guncel: 'yerel', gecmis: [] }));
   // toplama betiğinin yazdığı gerçek hava (scripts/istanbul/olay/topla.mjs); yoksa deneme örnek hava gösterir

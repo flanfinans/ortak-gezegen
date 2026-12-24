@@ -29,6 +29,7 @@
  */
 import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
 import { CERCEVE_CSP as CSP } from './cerceve';
+import { ekranOkunabilir, ekranOkuyucu } from './ekran-oku';
 
 export type EvAyar = {
   /** Modülün yayın adresi, sonu "/" ile (ör. https://flanfinans.github.io/ortak-gezegen/) */
@@ -47,7 +48,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'izleyici-paylas' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -243,7 +244,10 @@ export function ortakGezegenAc(a: EvAyar) {
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
-  const kaldir = () => { if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; basladi = false; };
+  /** skoru ekrandan okuma: yalnız olayları modüle geçirir (ekran-oku.ts) */
+  const okuyucu = ekranOkunabilir() ? ekranOkuyucu({ kap: a.kap, olay: (o) => gonder({ tip: 'ekran-olay', veri: o }) }) : null;
+
+  const kaldir = () => { okuyucu?.birak(); if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; basladi = false; };
   // --- varlık yolu: sürümün listesi bir kez okunur; aynı anda en çok VARLIK.esZamanli indirme, oturum toplamı sınırlı
   const listeler = new Map<string, Promise<VarlikListesi>>();
   let varlikToplam = 0, varlikAcik = 0;
@@ -324,7 +328,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', ...(okuyucu ? ['ekran-oku'] : []), ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -372,6 +376,7 @@ export function ortakGezegenAc(a: EvAyar) {
       return;
     }
     if (islem === 'ekran') { cevap(id, true, await ekranIsle(m.veri)); return; }
+    if (islem === 'ekran-oku') { try { if (!okuyucu) throw new Error('Bu tarayıcı ekranı okuyamıyor.'); cevap(id, true, okuyucu.istek(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'izleyici-paylas') { cevap(id, true, await paylas()); return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'varlik') {
