@@ -122,6 +122,21 @@ kayıtlarından her cihazda yeniden hesaplanır. Panel sunucusunun yapacakları:
 6. `tur: 'dokum'`: canlı maçın tur puanları (`veri`). İzleyici seçimleri (`veri.i`, `veri.a`) istekten **okunmaz**, sunucu kendi
    davet kaydından ekler.
 
+### Ortak canlı maç (yetenek: `canli`)
+
+Bir maç, iki panel. Kurallar `src/ortak/istanbul/canli.ts`'te ve aynısı `yayin/istanbul.sql`'de; panel sunucusu kural bilmez, yalnız
+aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak_istanbul_ben()`'den gelir), istekteki hiçbir ada güvenmez.
+
+| İşlem | İstek | Panel sunucusunun çağırdığı | Cevap |
+|---|---|---|---|
+| `canli-ac` | `{ ba: 1\|2, kip: 'telefon'\|'ekran', u }` | `ortak_istanbul_canli_ac(p_ba, p_kip, p_u)` | `CanliCevap` |
+| `canli-bak` | `{ surum?, gor? }` | `ortak_istanbul_canli_bak(p_surum, p_gor)` | `CanliCevap` ya da `degismedi: true` |
+| `canli-yaz` | `{ mac, n, k, o }` | `ortak_istanbul_canli_yaz(p_mac, p_n, p_k, p_o)` | `CanliCevap` |
+
+- Modül maçta 0,9 saniyede bir, maç açık değilken 5 saniyede bir `canli-bak` sorar. Sunucu cevabı önbelleğe almamalı, isteği bekletmemeli (en çok 7 saniye).
+- `ok: false` hata değildir, `neden` ile döner; HTTP 200 verilmeli. Yalnız gerçek hatada (ağ, oturum) 4xx/5xx: modül aynı isteği aynı anahtarla yeniden dener.
+- Tablo ve işlevler kurulu değilse ya da sunucu bu üç işlemi bilmiyorsa `canli` bildirilmez; maç hazırlığında yalnız "Tek ekrandan" kalır.
+
 ### İzleyici sayfası (yetenek: `izleyici`)
 
 Panel `ev-sahibi/izleyici-sunucu.ts` işlevini `/izle` altında sunar; sayfa dosyaları modülün yayınlanmış sürümünden gelir.

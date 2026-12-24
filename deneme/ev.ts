@@ -16,12 +16,15 @@ import type { HavaDTO } from '../src/ortak/istanbul/hava';
 const sorgu = new URLSearchParams(location.search);
 const kalite = (['dusuk', 'orta', 'yuksek'] as const).find((k) => k === sorgu.get('kalite')) ?? 'yuksek';
 let eskiPanel = sorgu.get('eski') === '1';
-const BEN: Taraf = 'ferhat';
+/** ?ben=volkan: ikinci pencere Volkan'ın paneli gibi açılır. ?oda=…: iki pencere aynı örnek veriyi ve aynı canlı maçı görür */
+const BEN: Taraf = sorgu.get('ben') === 'volkan' ? 'volkan' : 'ferhat';
+const odaVerildi = /^[a-z0-9]{2,16}$/.test(sorgu.get('oda') ?? ''), oda = odaVerildi ? sorgu.get('oda')! : Math.random().toString(36).slice(2, 12);
+let paylasim = odaVerildi, kopuk = false;
 
 let alan: Alan;
 /** Yalnız sınama betikleri için: örnek maç sayısı */
 (window as unknown as { __maclar: () => number }).__maclar = () => alan.maclar.length;
-Object.assign(window, { __davet: () => sonDavet, __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
+Object.assign(window, { __davet: () => sonDavet, __haklar: (t: Taraf) => hesapla(alan).haklar.filter((h) => h.kim === t).map((h) => h.tur), __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
 let surum = 0;
 let yapilar: DurumDTO['yapilar'] = [], mesajlar: DurumDTO['mesajlar'] = [];
 let sahne: Record<string, unknown> = {}, sahneBilgi: { anahtar: string; surum: number; degistiren: string; zaman: string }[] = [];
@@ -37,7 +40,7 @@ void fetch('/deneme/hava').then((r) => (r.status === 200 ? r.json() : null)).the
 let komutNo = 0, komut: { no: number; ad: string } | null = null;
 const sifirla = () => {
   alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
-  yerel.clear(); if (sorgu.get('istanbul') !== '0') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
+  yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') !== '0') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
 };
 
 const durum = (): DurumDTO => ({
@@ -47,7 +50,7 @@ const durum = (): DurumDTO => ({
   ...(komut ? { deneme: komut } : {}),
 });
 let ev: OrtakGezegenEv | null = null;
-const degisti = () => { surum++; ev?.durumGonder(durum()); };
+const degisti = () => { surum++; ev?.durumGonder(durum()); if (paylasim && !islemde) void alanYaz(); };
 /** Modüle deneme isteği gönderir (bir kez) */
 const komutVer = (ad: string) => { komut = { no: ++komutNo, ad }; ev?.durumGonder(durum()); komut = null; document.querySelector('iframe')?.focus(); };
 const simdiIso = () => new Date(saat()).toISOString();
@@ -58,6 +61,17 @@ async function izleyiciIste<T>(v: Record<string, unknown>): Promise<T> {
   const r = await fetch('/deneme/izleyici', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deneme': denemeAnahtari ?? '' }, body: JSON.stringify(v) }), c = (await r.json()) as T & { hata?: string };
   if (!r.ok) throw new Error(c.hata || 'Olmadı.'); return c;
 }
+/** Yan yana iki pencere: örnek veri deneme sunucusunda bir kez durur. Yazarken "gördüğüm son hal" numarası gider, arada öbür pencere yazdıysa baştan alınır */
+let alanNo = 0, islemde = false;
+async function odaIste<T>(v: Record<string, unknown>): Promise<T> {
+  if (kopuk) throw new Error('Bağlantı yok.'); const r = await fetch('/deneme/oda', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deneme': denemeAnahtari ?? '' }, body: JSON.stringify({ oda, ben: BEN, ...v }) }), c = (await r.json()) as T & { hata?: string };
+  if (!r.ok) throw new Error(c.hata || 'Olmadı.'); return c;
+}
+type Paylasilan = { alan: Alan; kay: number; yapilar: typeof yapilar; mesajlar: typeof mesajlar; sahne: typeof sahne; sahneBilgi: typeof sahneBilgi; oyuncular: string[]; gece?: boolean };
+const alanKoy = (c: { no: number; alan?: Paylasilan | null }) => { if (!c.alan || c.no === alanNo) return; alanNo = c.no; ({ alan, kay, yapilar, mesajlar, sahne, sahneBilgi, oyuncular, gece } = c.alan); surum++; ev?.durumGonder(durum()); };
+const alanOku = async () => alanKoy(await odaIste({ ne: 'alan-oku', no: alanNo }));
+const alanYaz = async () => { const c = await odaIste<{ oldu: boolean; no: number; alan?: Paylasilan }>({ ne: 'alan-yaz', no: alanNo, alan: { alan, kay, yapilar, mesajlar, sahne, sahneBilgi, oyuncular, gece } }); if (c.oldu) alanNo = c.no; else if (c.alan) alanKoy(c); else { alanNo = c.no; } return c.oldu; };
+setInterval(() => { if (paylasim && !islemde && !kopuk) void alanOku().catch(() => {}); }, 1000);
 const metin = (v: unknown, azami: number) => (typeof v === 'string' ? v.slice(0, azami) : '');
 
 /** Sıradaki maç hangi seriye gider (ortak alanın yaptığı gibi): son seri bitmediyse ona, bittiyse yeni seri */
@@ -95,12 +109,23 @@ function volkanSimge() {
   for (const s of ['suleymaniye', 'haydarpasa', 'rumeli-hisari', 'dolmabahce', 'topkapi', 'camlica-kulesi']) if (!hamleEkle(alan, 'simge', 'volkan', saat() + 8, { hedef: hak.seriId, semt: s })) return;
 }
 
+const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'tazele']);
 async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
-  if (eskiPanel && ad.startsWith('istanbul-')) throw new Error('Bu işleme izin yok.');
+  if (eskiPanel && (ad.startsWith('istanbul-') || ad.startsWith('canli-'))) throw new Error('Bu işleme izin yok.');
+  if (kopuk) throw new Error('Bağlantı yok.');
+  if (ad.startsWith('canli-')) return odaIste({ ne: ad, ...v });
+  if (paylasim && !OKUYAN.has(ad)) return (islemSirasi = islemSirasi.then(() => paylasarak(ad, v), () => paylasarak(ad, v)));
+  const c = await islemYap(ad, v); if (ad === 'dart-mac' && denemeAnahtari) await odaIste({ ne: 'kayit', b: Date.parse(String(v.baslangic)) }); return c;
+}
+let islemSirasi: Promise<unknown> = Promise.resolve();
+async function paylasarak(ad: string, v: Record<string, unknown>): Promise<unknown> {
+  islemde = true; try { for (let i = 0; i < 6; i++) { await alanOku(); const c = await islemYap(ad, v); if (await alanYaz()) { if (ad === 'dart-mac') await odaIste({ ne: 'kayit', b: Date.parse(String(v.baslangic)) }); return c; } } throw new Error('Yazılamadı, tekrar dene.'); } finally { islemde = false; }
+}
+async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown> {
   switch (ad) {
-    case 'yapi-ekle': yapilar = [...yapilar, { id: `y${surum}`, tur: metin(v.tur, 20), renk: metin(v.renk, 7), ad: metin(v.ad, 24), aci: Number(v.aci), uzaklik: Number(v.uzaklik), kim: AD.ferhat, benim: true, zaman: simdiIso() } as DurumDTO['yapilar'][number]]; break;
+    case 'yapi-ekle': yapilar = [...yapilar, { id: `y${surum}`, tur: metin(v.tur, 20), renk: metin(v.renk, 7), ad: metin(v.ad, 24), aci: Number(v.aci), uzaklik: Number(v.uzaklik), kim: AD[BEN], benim: true, zaman: simdiIso() } as DurumDTO['yapilar'][number]]; break;
     case 'yapi-sil': yapilar = yapilar.filter((y) => y.id !== v.id); break;
-    case 'telsiz': mesajlar = [...mesajlar, { id: `t${surum}`, metin: metin(v.metin, 400), kim: AD.ferhat, benim: true, zaman: simdiIso() }]; break;
+    case 'telsiz': mesajlar = [...mesajlar, { id: `t${surum}`, metin: metin(v.metin, 400), kim: AD[BEN], benim: true, zaman: simdiIso() }]; break;
     case 'gece': gece = v.gece === true; break;
     case 'tazele': surum++; break;
     case 'dart-durum': {
@@ -112,7 +137,7 @@ async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
       const m = v as unknown as { oyuncu1: string; oyuncu2: string; skor1: number; skor2: number; oyunlar: (1 | 2)[]; baslangic: string; bitis: string };
       const k = m.skor1 > m.skor2 ? m.oyuncu1 : m.oyuncu2;
       const yeni: DartMacDTO = { id: `deneme-${alan.maclar.length + 1}`, seriId: seriSec(), oyuncu1: m.oyuncu1, oyuncu2: m.oyuncu2, skor1: m.skor1, skor2: m.skor2, oyunlar: m.oyunlar, kazanan: k, kaybeden: k === m.oyuncu1 ? m.oyuncu2 : m.oyuncu1,
-        baslangic: m.baslangic, bitis: m.bitis, planlananBitis: null, sureSn: Math.round((Date.parse(m.bitis) - Date.parse(m.baslangic)) / 1000), ekleyen: AD.ferhat, silindi: false, silen: null, silmeZamani: null };
+        baslangic: m.baslangic, bitis: m.bitis, planlananBitis: null, sureSn: Math.round((Date.parse(m.bitis) - Date.parse(m.baslangic)) / 1000), ekleyen: AD[BEN], silindi: false, silen: null, silmeZamani: null };
       alan.maclar.push(yeni); break;
     }
     case 'dart-seri-odendi': alan.seriler = alan.seriler.map((s) => (s.id === v.id ? { ...s, odendi: v.odendi === true, odemeTarihi: v.odendi ? simdiIso() : null, odeyen: AD.ferhat } : s)); break;
@@ -162,6 +187,8 @@ const NE: Record<string, () => string> = {
   'kap-otel': () => 'Skor seçimine bakmaz: 5-1 kazanır, Volkan’ın bir semtinden 2 otel kaparsın.',
   duello: () => 'Skor seçimine bakmaz: iki semt ortaya konur, sen 5-3 kazanıp Volkan’ın semtini alırsın.',
   canli: () => 'Maçı simülatör oynatır. Hızını maç ekranının sağ üstünden seç.',
+  ikinci: () => 'Volkan’ın panelini yan pencerede açar. Maçı “Herkes kendi telefonundan” başlat, orada “Maça katıl” çıkar.',
+  kopar: () => (kopuk ? 'Bu pencerenin bağlantısını geri verir.' : 'Bu pencerenin internetini kesilmiş gibi yapar; maç öbür pencerede sürer.'),
   yuzseksen: () => 'Sıradaki oyuncu 180 atar.',
   kart: () => 'Rastgele bir şans kartı gösterir, oyunu değiştirmez.',
   anlik: () => 'Maçı 3-3’e (geçildiyse 4-4’e) getirir: iki otel ortaya konur, sıradaki oyunu alan ikisini de alır.',
@@ -177,6 +204,8 @@ const ekranOku = (): Ekran => (yerel.get('ist-ekran') as Ekran | undefined) ?? '
 function engel(id: string): string | null {
   const e = ekranOku(), sehirli = ['canli', 'yuzseksen', 'kart', 'anlik', 'izleyici', 'olay', 'kar', 'ay'].includes(id);
   if (sehirli && eskiPanel) return 'Eski panelde İstanbul yok.';
+  if (id === 'ikinci') return denemeAnahtari && BEN === 'ferhat' ? '' : null;
+  if (id === 'kopar') return denemeAnahtari && paylasim ? '' : null;
   if (sehirli && e === 'gezegen') return 'Önce İstanbul’a gir.';
   if (id === 'canli' && e === 'mac') return null;
   if (['yuzseksen', 'kart', 'anlik'].includes(id) && e !== 'mac') return 'Önce canlı maçı başlat.';
@@ -212,9 +241,9 @@ function ac() {
   $('eski').textContent = eskiPanel ? 'Yeni panel gibi aç' : 'Eski panel gibi aç';
   ev = ortakGezegenAc({
     adres: `${location.origin}/`, sabitSurum: 'yerel', cerceveSayfasi: '/cerceve', kap: $('kap'),
-    ev: { kalite, ben: AD.ferhat, ...(eskiPanel ? {} : { yetenekler: ['istanbul', 'deneme', ...(denemeAnahtari ? ['izleyici'] : [])] }) },
+    ev: { kalite, ben: AD[BEN], ...(eskiPanel ? {} : { yetenekler: ['istanbul', 'deneme', ...(denemeAnahtari ? ['izleyici', 'canli'] : [])] }) },
     yerelOku: () => Object.fromEntries(yerel),
-    yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); if (k === 'ist-ekran') { if (v === 'mac' && grup !== 'mac') { grup = 'mac'; sonucSozu = ''; satirDon(); } cubukYenile(); } },
+    yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); if (odaVerildi) sessionStorage.setItem('deneme-yerel', JSON.stringify(Object.fromEntries(yerel))); if (k === 'ist-ekran') { if (v === 'mac' && grup !== 'mac') { grup = 'mac'; sonucSozu = ''; satirDon(); } cubukYenile(); } },
     islem,
     kapat: () => { bildir('Modül "Dünyaya dön" dedi; yeniden açılıyor.'); setTimeout(ac, 300); },
     durum: (d, bilgi) => {
@@ -261,6 +290,12 @@ $('duello').onclick = () => {
   bildir(`${ilk}Düello: ${semtAdi(du.istenen)} ↔ ${semtAdi(du.konan)} (ilan eden ${AD[du.meydanOkuyan]}). Sen 5-3 kazandın, ${semtAdi(du.meydanOkuyan === BEN ? du.istenen : du.konan)} ${AD[rakip(BEN)]}'dan sana geçti.`);
 };
 $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatıyor. Hızı sağ üstten seç (fareyi oynat).'); };
+$('ikinci').onclick = () => {
+  // Yarım ekran genişliğinde, sağda: iki panel yan yana dursun
+  if (!paylasim) { paylasim = true; void alanYaz().catch(() => {}); } cubukYenile(); const g = Math.max(700, Math.floor(screen.availWidth / 2)), w = window.open(`/?ben=volkan&oda=${oda}`, 'volkan', `popup,left=${((screen as unknown as { availLeft?: number }).availLeft ?? 0) + screen.availWidth - g},top=0,width=${g},height=${screen.availHeight}`);
+  bildir(w ? 'Volkan’ın paneli yan pencerede. Canlı maç → Herkes kendi telefonundan → Maçı başlat.' : 'Tarayıcı yeni pencereye izin vermedi; adres çubuğunun sağından izin ver.');
+};
+$('kopar').onclick = () => { kopuk = !kopuk; $('kopar').textContent = kopuk ? 'Bağlantıyı geri ver' : 'Bağlantıyı kes'; bildir(kopuk ? 'Bu pencere kopuk. Puan girersen saklanır, bağlanınca bir kez yazılır.' : 'Bağlantı geri geldi.'); };
 $('yuzseksen').onclick = () => { komutVer('180'); bildir('Sıradaki tur 180 olacak.'); };
 $('izleyici').onclick = () => {
   // Telefon boyunda ayrı pencere: iki ekran yan yana izlenebilsin. Davet yoksa modül açar, adresi bu pencereye gelir
@@ -280,7 +315,7 @@ $('olay').onclick = () => {
   bildir(`${o.baslik}. Örnek olaydır; semtlerin kirası bir hafta değişir, sağ alttaki banttan yerine gidilir.`);
 };
 $('kar').onclick = () => { komutVer('kar'); bildir('Kar açıldı ya da kapandı; yalnız görüntü, oyunu değiştirmez.'); };
-$('bastan').onclick = () => { sifirla(); ac(); bildir('Deneme verisi başa alındı.'); };
+$('bastan').onclick = () => { sessionStorage.removeItem('deneme-yerel'); sifirla(); if (denemeAnahtari) void odaIste({ ne: 'sifirla' }).then(() => { alanNo = 0; return paylasim ? alanYaz() : null; }).catch(() => {}); ac(); bildir('Deneme verisi başa alındı.'); };
 $('eski').onclick = () => { eskiPanel = !eskiPanel; ac(); bildir(eskiPanel ? 'Eski panel: İstanbul yeteneği yok; gezegen ve dart aynen çalışmalı.' : 'Yeni panel: İstanbul açık.'); };
 // Oyun alanı deneme çubuğunun üstünde kalır (hiçbir şeyi örtmesin)
 const sigdir = () => document.documentElement.style.setProperty('--cubuk', $('cubuk').hidden ? '0px' : `${$('cubuk').offsetHeight}px`);
@@ -290,6 +325,7 @@ $('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; sigd
 
 cubukYenile(); satirDon();
 // Telefonda çubuk kapalı başlar (sağdaki "Deneme" açar): oyun ekranın tamamını kullansın
-if (matchMedia('(max-width: 760px), (max-height: 480px)').matches) $('gizle').click();
+if (matchMedia('(max-width: 760px), (max-height: 480px)').matches || BEN === 'volkan') $('gizle').click();
+document.title = `${AD[BEN]} · İstanbul denemesi`; if (BEN === 'volkan') $('ac').textContent = 'Volkan';
 sifirla();
-ac();
+if (odaVerildi) void odaIste<{ no: number; alan?: Paylasilan | null }>({ ne: 'alan-oku', no: -1 }).then((c) => (c.alan ? alanKoy(c) : alanYaz())).catch(() => {}).finally(ac); else ac();

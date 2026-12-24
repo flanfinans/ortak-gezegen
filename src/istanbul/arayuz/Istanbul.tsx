@@ -20,8 +20,11 @@ import { Akicilik } from './akicilik';
 import { CanliMac, MAC_YEREL, type MacAyari } from '../mac/CanliMac';
 import { Hazirlik } from '../mac/Hazirlik';
 import { IzleyiciDavet, useIzleyiciler } from '../mac/Izleyici';
-import { macAc, macHesapla, type MacOlayi } from '../../ortak/istanbul/mac';
-import { kaynakBul } from '../mac/kaynak';
+import { macAc, macHesapla, macPaketle, type MacOlayi } from '../../ortak/istanbul/mac';
+import { esitligeGetir, kaynakBul } from '../mac/kaynak';
+import { useOrtak } from '../mac/useOrtak';
+import { ortakOlaylar } from '../mac/ortak';
+import { canliHesap } from '../../ortak/istanbul/canli';
 import { HaberBandi, SokakKarti, olayYeri, surenOlaylar, useYasayanSehir, type SokakBilgi } from './yasayan';
 import { sokakBul } from '../motor/sokak';
 import { enlemBoylam } from '../../ortak/istanbul/konum';
@@ -29,7 +32,7 @@ import type { SehirOlayi } from '../../ortak/istanbul/kurallar';
 import './istanbul.css';
 
 type PanelTuru = { tur: 'tapu'; semt: string } | { tur: 'odul'; semt: string | null } | { tur: 'simge' } | { tur: 'duello'; semt: string | null } | { tur: 'varlik' } | { tur: 'gecmis' } | { tur: 'arama' } | { tur: 'mac' } | { tur: 'baskan' } | null;
-const GORULEN = 'ist-gorulen', ZAMAN = 'ist-zaman', HAVA = 'ist-hava';
+const ORTAK = 'ist-ortak', GORULEN = 'ist-gorulen', ZAMAN = 'ist-zaman', HAVA = 'ist-hava';
 const BASLANGIC: Bakis = { x: 1750, z: -900, uz: 2300, az: 0.62, eg: 0.23 };
 const ZAMANLAR: { z: Zaman; ad: string }[] = [{ z: 'gunduz', ad: 'Gündüz' }, { z: 'gunbatimi', ad: 'Gün batımı' }, { z: 'gece', ad: 'Gece' }];
 type Motor = { S: Sehir; et: Etiketler; yon: Yonetmen; kaydir: { x: number; y: number }; akis: Akicilik };
@@ -49,12 +52,19 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
   const haritaRef = useRef(harita); haritaRef.current = harita; const zamanRef = useRef(zaman); zamanRef.current = zaman; const adayRef = useRef<Adaylar>(null); adayRef.current = adaylar;
 
   // —— canlı maç
-  const [mac, setMac] = useState<{ ilk: MacOlayi[]; ayar: MacAyari; no: number } | null>(null), macRef = useRef(mac); macRef.current = mac; const [komut, setKomut] = useState<{ no: number; ad: string } | null>(null), deneme = kopru.yetenek('deneme'), macNo = useRef(0), oncekiIsik = useRef<Zaman | null>(null);
+  const [mac, setMac] = useState<{ ilk: MacOlayi[]; ayar: MacAyari; no: number; /** iki panelin ortak maçı */ ortak?: boolean; izle?: boolean } | null>(null), macRef = useRef(mac); macRef.current = mac; const [komut, setKomut] = useState<{ no: number; ad: string } | null>(null), deneme = kopru.yetenek('deneme'), macNo = useRef(0), oncekiIsik = useRef<Zaman | null>(null);
   const az = !!ev.azHareket || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const yarimOku = () => { try { const v = JSON.parse(yerelBellek.oku(MAC_YEREL) ?? 'null') as { k?: string; u?: number } | null, l = macAc(v); return l && l.length > 1 ? { l, d: macHesapla(l), ayar: { kaynak: kaynakBul(v!.k ?? '').id, ucret: v!.u ?? 2000 } as MacAyari } : null; } catch { return null; } };
-  const macBasla = (ilk: MacOlayi[], ayar: MacAyari) => { const m = motor.current; m?.yon.gec(); if (haritaRef.current) { setHarita(false); m?.S.haritaSec(false); } setPanel(null); m?.S.zamanSec('gece'); setMac({ ilk, ayar, no: ++macNo.current }); };
+  const macBasla = (ilk: MacOlayi[], ayar: MacAyari, ek: { ortak?: boolean; izle?: boolean } = {}) => { const m = motor.current; m?.yon.gec(); if (haritaRef.current) { setHarita(false); m?.S.haritaSec(false); } setPanel(null); m?.S.zamanSec('gece'); setMac({ ilk, ayar, no: ++macNo.current, ...ek }); };
+  // iki panelin ortak maçı: burada yoklanır, "Maça katıl" kartı buradan çıkar
+  const ortak = useOrtak(ben, hazir && oyun.hazir), ortakMac = ortak?.acik() ? ortak.mac : null, AD2: [string, string] = [adi('ferhat'), adi('volkan')];
+  const ortagaGir = (izle: boolean) => { const m = ortak?.mac; if (!ortak || !m) return; const l = ortakOlaylar(m, ortak.e(), AD2); if (!l) return; yerelBellek.yaz(ORTAK, izle ? null : String(m.id)); macBasla(l, { kaynak: 'elle', ucret: m.u }, { ortak: true, izle }); };
+  const ortakBasla = async (v: { ba: 1 | 2; kip: 'telefon' | 'ekran'; u: number }) => { if (!ortak) return; await ortak.ac(v); ortagaGir(false); };
+  // sayfa yenilendiyse ya da panel kapanıp açıldıysa kaldığı maça kendisi döner
+  const donuldu = useRef(false); useEffect(() => { if (donuldu.current || !ortak?.hazir || !hazir || mac) return; donuldu.current = true; if (ortakMac && yerelBellek.oku(ORTAK) === String(ortakMac.id)) ortagaGir(false); }, [ortak, ortak?.hazir, hazir]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!deneme || !ortak) return; const f = () => { const m = ortak.mac, l = m && ortakOlaylar(m, m.e, AD2), y = l && esitligeGetir(l); if (y) void kopru.istek('canli-yaz', { mac: -1, n: 0, k: 'deneme.1', o: { t: 'koy', e: macPaketle(y, { k: '', g: [], u: 1 })!.e } as never }).then(() => ortak.uyandir()); }; addEventListener('ist-deneme-esitle', f); return () => removeEventListener('ist-deneme-esitle', f); }, [deneme, ortak]); // eslint-disable-line react-hooks/exhaustive-deps
   const iz = useIzleyiciler();
-  const macBitir = (kaydedildi: boolean, birakildi = false) => { if (kaydedildi) iz.birak(); else if (birakildi && iz.davet) void iz.iptal(); setMac(null); const m = motor.current; m?.S.zamanSec(zamanRef.current); if (m) { const s = m.S.kamera.su; m.S.kamera.git({ x: s.x, z: s.z, uz: 1600, az: s.az, eg: 0.36 }, az ? 0.01 : 2.4); } if (kaydedildi) { izle.current = true; setIzleSay((k) => k + 1); } };
+  const macBitir = (kaydedildi: boolean, birakildi = false) => { if (macRef.current?.ortak) yerelBellek.yaz(ORTAK, null); if (kaydedildi) iz.birak(); else if (birakildi && iz.davet) void iz.iptal(); setMac(null); const m = motor.current; m?.S.zamanSec(zamanRef.current); if (m) { const s = m.S.kamera.su; m.S.kamera.git({ x: s.x, z: s.z, uz: 1600, az: s.az, eg: 0.36 }, az ? 0.01 : 2.4); } if (kaydedildi) { izle.current = true; setIzleSay((k) => k + 1); } };
   useEffect(() => kopru.durumDinle((d) => { if (deneme && d.deneme) setKomut((k) => (k?.no === d.deneme!.no ? k : d.deneme!)); }), [deneme]);
   useEffect(() => { if (komut?.ad === 'mac' && !macRef.current && hazir && oyun.hazir) macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'sim', ucret: 2000 }); if (komut?.ad === 'izleyici' && hazir && !iz.davet) void iz.ac(); }, [komut, hazir, oyun.hazir]); // eslint-disable-line react-hooks/exhaustive-deps
   // deneme çubuğu hangi düğmenin işe yaradığını bilsin
@@ -160,7 +170,9 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
         </nav>
         <div className="ist-alt">
           {(oyun.hata || (islemHata && !panel)) && <p className="ist-serit" role="alert">{oyun.hata || islemHata}</p>}
-          {kacan > 0 && !izle.current ? <div className="ist-cam ist-cagri"><span><b>Sen yokken {kacan} olay oldu</b><small>{(() => { const o = olaylar[olaylar.length - 1]; return o ? `Sonuncusu: ${o.tur === 'semt' || o.tur === 'otel' ? semtBul(o.semt).ad : o.tur === 'duello' ? `${adi(o.kazanan)} düello kazandı` : o.tur === 'mac' ? `${adi(o.kazanan)} maç kazandı` : 'düello'}` : ''; })()}</small></span><button type="button" className="ist-dugme" onClick={kacaniGec}>Geç</button><button type="button" className="ist-dugme is-ana" onClick={() => { const fazla = kacan - 8; if (fazla > 0) { setGoster(goster + fazla); setKacan(8); } izle.current = true; setPanel(null); setIzleSay((k) => k + 1); }}>İzle</button></div>
+          {ortakMac && !mac ? (() => { const h = canliHesap(ortakMac.ba, ortakMac.e), rk = rakip(ben), donus = ortakMac.gorulme[ben] > 0; return (
+            <div className="ist-cam ist-cagri is-canli"><Isaret kim={donus ? ben : rk} buyuk /><span><b>{donus ? 'Maçın sürüyor' : `${adi(ortakMac.acan)} maçı başlattı`}</b><small>{ortakMac.durum === 'suruyor' ? 'Canlı' : 'Bitti'}, {adi('ferhat')} {h?.skor[1] ?? 0}–{h?.skor[2] ?? 0} {adi('volkan')}</small></span><button type="button" className="ist-dugme" onClick={() => ortagaGir(true)}>Yalnız izle</button><button type="button" className="ist-dugme is-ana" onClick={() => ortagaGir(false)}>{donus ? 'Maça dön' : 'Maça katıl'}</button></div>); })()
+            : kacan > 0 && !izle.current ? <div className="ist-cam ist-cagri"><span><b>Sen yokken {kacan} olay oldu</b><small>{(() => { const o = olaylar[olaylar.length - 1]; return o ? `Sonuncusu: ${o.tur === 'semt' || o.tur === 'otel' ? semtBul(o.semt).ad : o.tur === 'duello' ? `${adi(o.kazanan)} düello kazandı` : o.tur === 'mac' ? `${adi(o.kazanan)} maç kazandı` : 'düello'}` : ''; })()}</small></span><button type="button" className="ist-dugme" onClick={kacaniGec}>Geç</button><button type="button" className="ist-dugme is-ana" onClick={() => { const fazla = kacan - 8; if (fazla > 0) { setGoster(goster + fazla); setKacan(8); } izle.current = true; setPanel(null); setIzleSay((k) => k + 1); }}>İzle</button></div>
             : !oynuyor && !secimAcik && (odul ? <div className="ist-cam ist-cagri is-odul"><span><b>{odulSay > 1 ? `${odulSay} ödülün bekliyor` : `5-${5 - odul.fark} kazandın`}</b><small>Yeni bir semt al ya da otel kap</small></span><button type="button" className="ist-dugme is-ana" onClick={() => { if (harita) haritaDegis(); setPanel({ tur: 'odul', semt: null }); }}>Ödülünü seç</button></div>
               : simgeHak ? <div className="ist-cam ist-cagri is-odul"><span><b>{simgeHak.seriNo}. seriyi kazandın</b><small>Bir simge yapı senin olacak</small></span><button type="button" className="ist-dugme is-ana" onClick={() => setPanel({ tur: 'simge' })}>Yapını seç</button></div>
               : durum.duello ? <button type="button" className="ist-cam ist-cagri" onClick={() => setPanel({ tur: 'duello', semt: null })}><Ikon ad="duello" /><span><b>{kilit ? 'Düello maçı sürüyor' : 'Sıradaki maç düello'}</b><small>{semtBul(durum.duello.istenen).ad} ve {semtBul(durum.duello.konan).ad} ortada</small></span></button>
@@ -176,7 +188,7 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
           {panel.tur === 'odul' && odul && <OdulSecimi key={odul.macId} oyun={oyun} hak={odul} kalan={odulSay} ilk={panel.semt} onKapat={kapa} onBak={bak} onAdaylar={setAdaylar} mesgul={mesgul} hata={islemHata} onAl={(tur, semt) => void gonder(() => oyun.hamle({ tur, hedef: odul.macId, semt }), kapa)} />}
           {panel.tur === 'simge' && simgeHak && <SimgeSecimi oyun={oyun} hak={simgeHak} onKapat={kapa} onBak={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} mesgul={mesgul} hata={islemHata} onAl={(semt) => void gonder(() => oyun.hamle({ tur: 'simge', hedef: simgeHak.seriId, semt }), kapa)} />}
           {panel.tur === 'duello' && <Duello oyun={oyun} ilk={panel.semt} onKapat={kapa} onBak={bak} onAdaylar={setAdaylar} mesgul={mesgul} hata={islemHata} onIlan={(semt, konan) => void gonder(() => oyun.hamle({ tur: 'duello', semt, konan }), kapa)} onGeri={() => void gonder(() => oyun.hamle({ tur: 'duello-geri' }), kapa)} onRed={() => void gonder(() => oyun.hamle({ tur: 'duello-red' }), kapa)} />}
-          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} /></>}</Hazirlik>}
+          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} ortak={ortak ? ortakBasla : null} suren={ortakMac ? { ad: adi(ortakMac.acan), katil: () => ortagaGir(false), izle: () => ortagaGir(true) } : null} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} /></>}</Hazirlik>}
           {panel.tur === 'varlik' && <VarlikPaneli oyun={oyun} ozet={ozet} bakiye={gorunen.bakiye} rozetler={rozetler} baskan={gorunen.baskan} onBaskan={() => setPanel({ tur: 'baskan' })} onKapat={kapa} onSemt={(id) => semtAc(id)} onSimge={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} />}
           {panel.tur === 'baskan' && <Baskanlik oyun={oyun} ozet={ozet} onKapat={kapa} />}
           {panel.tur === 'gecmis' && <Gecmis oyun={oyun} onKapat={kapa} onIzle={tekrarIzle} />}
@@ -184,7 +196,7 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
         </div>}
       </div>}
       {defter && !mac && !sahne && <div className="ist-defter-perde" onClick={(e) => { if (e.target === e.currentTarget) setDefter(false); }}><Defter oyun={oyun} onKapat={() => setDefter(false)} /></div>}
-      {mac && hazir && <CanliMac key={mac.no} oyun={oyun} S={motor.current?.S ?? null} ilk={mac.ilk} ayar={mac.ayar} az={az} telefon={telefon} deneme={deneme} komut={komut} rozetler={rozetler} iz={iz} onCik={(b) => macBitir(false, b)} onKaydedildi={() => macBitir(true)} />}
+      {mac && hazir && <CanliMac key={mac.no} oyun={oyun} S={motor.current?.S ?? null} ilk={mac.ilk} ayar={mac.ayar} az={az} telefon={telefon} deneme={deneme} komut={komut} rozetler={rozetler} iz={iz} ortak={mac.ortak ? ortak : null} izle={mac.izle} onKatil={() => { yerelBellek.yaz(ORTAK, String(ortak?.mac?.id ?? '')); setMac({ ...mac, izle: false }); }} onCik={(b) => macBitir(false, b)} onKaydedildi={() => macBitir(true)} />}
       {sahne && <SahneKatmani s={sahne} oyun={oyun} tam={tamSahne} onGec={() => motor.current?.yon.gec()} />}
     </div>
   );

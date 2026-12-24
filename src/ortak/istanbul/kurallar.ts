@@ -370,7 +370,10 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
   };
 
   // Oyunda sayılan maçlar: Ferhat–Volkan, başlangıçtan sonra biten (silinenler de sırada durur: düelloyu düşürürler)
-  const maclar = g.maclar.filter((m) => { const a = taraf(m.oyuncu1, o), b = taraf(m.oyuncu2, o); return a && b && a !== b && an(m.bitis) >= bas; });
+  // Aynı anda başlamış iki kayıt tek maçtır (ağ kopunca iki kez yazılmış olabilir): silinmemişlerin ilk biteni sayılır, ödül bir kez doğar
+  const aday = g.maclar.filter((m) => { const a = taraf(m.oyuncu1, o), b = taraf(m.oyuncu2, o); return a && b && a !== b && an(m.bitis) >= bas; }), tek = new Map<number, KuralMac>();
+  for (const m of aday) { const b = an(m.baslangic), e = tek.get(b), z = an(m.bitis); if (!m.silindi && Number.isFinite(b) && (!e || z < an(e.bitis) || (z === an(e.bitis) && m.id < e.id))) tek.set(b, m); }
+  const maclar = aday.filter((m) => { const e = tek.get(an(m.baslangic)); return !e || e === m; });
   const macBul = new Map(maclar.map((m) => [m.id, m]));
   // Maçın ilk oyununun sunucuda kaydedildiği an (yoksa maçın başlangıcı). Maç bittikten sonra yazılmış 'ilk-oyun' sayılmaz:
   // yoksa sonucu bilen biri maçın hesap anını ileri atıp ona sonradan düello bağlayabilirdi.

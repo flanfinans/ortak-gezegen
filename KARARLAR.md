@@ -120,3 +120,19 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Teklif kartı açıkken 100 ve 140 kutlamasının yazısı çıkmaz, sesi çıkar. 180 ve bitiriş kutlaması öne geçer, kart arkasından döner.
 - Çubuk nötr koyu gri: oyunun altın, kırmızı ve kremini kullanmaz, yayında olmadığı belli olur. "Diğer" grubunda ana düğme yok; ikisi de geri planda.
 - Modül, yalnız denemede, hangi ekranda olduğunu çubuğa söyler (`ist-ekran`); yayında bu kayıt yapılmaz.
+
+## Ortak canlı maç (24.12.2026, üçüncü görev 5g)
+- Varsayılan "Herkes kendi telefonundan"; seçim cihazda hatırlanır. Panel `canli` yeteneğini bildirmiyorsa bu seçim hiç görünmez, maç eskisi gibi tek ekrandan oynanır.
+- Kurallar tek yerde: `src/ortak/istanbul/canli.ts`. Aynı kurallar SQL'de bir daha yazılı; `node inceleme/sql-dene.mjs` ikisini binlerce rastgele adımla karşılaştırır.
+- Sunucu skor değil atış sırası saklar. Her yazma, yazanın gördüğü olay sayısını taşır: arada başka bir şey yazıldıysa reddedilir. Aynı istek yolda kaybolup yeniden gelirse ikinci kez yazılmaz.
+- Tuşa basınca puan hemen görünür, arkadan gönderilir. Bağlantı yoksa saklanır, dönünce bir kez gider.
+- Aynı kişinin iki cihazı da girebilir; ilk gelen sayılır.
+- Rakibin paneli 30 saniye görünmezse "İkisini de buradan gir" çıkar. Rakip dönünce tek dokunuşla "Herkes kendi girsin".
+- Kendi son turunu düzeltmek: rakip atmadıysa hemen; attıysa rakibin onayıyla. Düzeltme oyunu bitirirse sonradan atılan ve artık sığmayan turlar düşer.
+- Cevapsız soru 90 saniyede, düello ve kira teklifi 25 saniyede kapanır.
+- Maçı bırakmak rakibin onayını ister. Hiç atış yoksa ya da rakip görünmüyorsa sorulmaz.
+- Sonucu kim kaydederse kaydetsin izin tek cihaza verilir (45 saniye). Yine de iki kayıt oluşursa kurallar aynı başlangıçlı maçı bir kez sayar, ödül bir kez verilir.
+- 6 saat dokunulmayan maç kendiliğinden kapanır, kaydedilmez.
+- Yoklama aralığı maçta 0,9 saniye. Ayrı bir canlı bağlantı kurulmadı: paneller zaten böyle çalışıyor, gecikme 1,3 saniyeyi geçmedi.
+- SQL semt adının yalnız biçimine bakar; var olan semt mi, onu modül ve maç dökümü denetler.
+- Bu Mac'teki boş veritabanı tek bağlantılıdır: aynı anda basma denemesi iki tarayıcı penceresiyle ve deneme sunucusuyla yapıldı, gerçek veritabanı kilitleri denenmedi.

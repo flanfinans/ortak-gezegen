@@ -10,8 +10,8 @@ export const semtBul = (id: string) => YERLER[SIRA.get(id) ?? 0];
 export const simgeBul = (id: string) => SIMGE_YER.find((s) => s.id === id) ?? SIMGE_YER[0];
 export const adi = (t: Taraf) => ORANLAR.oyuncular[t];
 /** Ferhat'ın / Volkan'ın */
-export const adinin = (t: Taraf) => `${adi(t)}'ın`;
-export const adina = (t: Taraf) => `${adi(t)}'a`;
+export const adinin = (t: Taraf) => `${adi(t)}’ın`;
+export const adina = (t: Taraf) => `${adi(t)}’a`;
 export const para = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} ${ORANLAR.paraAdi}`;
 export type OdulHak = Extract<Hak, { tur: 'odul' }>;
 export type SimgeHak = Extract<Hak, { tur: 'simge' }>;

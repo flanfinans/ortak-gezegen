@@ -100,6 +100,7 @@ function oyunKur(no) {
     if (r(25) === 0) g.hamleler.push({ id: ++hid, tur: 'semt', kim: 'ferhat', zaman: 'bozuk' });
   }
   for (const m of g.maclar) if (r(9) === 0) m.silindi = true;
+  if (no % 5 === 2) { const m = g.maclar[no % g.maclar.length]; g.maclar.push({ ...m, id: `${m.id}-b`, ...(no % 2 ? { bitis: new Date(Date.parse(m.bitis) + 9000).toISOString() } : {}), silindi: no % 4 === 3 }); } // iki kez yazılmış maç
   return { g, oran, denemeler, son: dk };
 }
 

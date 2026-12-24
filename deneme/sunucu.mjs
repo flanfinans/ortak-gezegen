@@ -29,8 +29,8 @@ const evJs = await paketle('deneme/ev.ts', 'iife');
 const I = await import(`data:text/javascript,${encodeURIComponent(await paketle('deneme/izleyici.ts', 'esm', 'node'))}`);
 const izleyici = I.izleyiciKur({ taban: () => AG_ADRES ?? ADRES, // ev ağı açıksa QR kodu telefonun ulaşacağı adresi taşır
   dosya: (ad) => readFile(join(KOK, 'dist', ad), 'utf8') });
-/** Gelen gövde (en çok 64 KB; fazlası reddedilir) */
-const govdeOku = async (istek) => { const p = []; let n = 0; for await (const x of istek) { n += x.length; if (n > 65536) return null; p.push(x); } return Buffer.concat(p); };
+/** Gelen gövde (en çok 64 KB, paylaşılan örnek veri için 1 MB; fazlası reddedilir) */
+const govdeOku = async (istek, azami = 65536) => { const p = []; let n = 0; for await (const x of istek) { n += x.length; if (n > azami) return null; p.push(x); } return Buffer.concat(p); };
 const C = await import(`data:text/javascript,${encodeURIComponent(await paketle('ev-sahibi/cerceve.ts', 'esm'))}`);
 
 const EV_BASLIKLARI = {
@@ -59,6 +59,8 @@ const isle = (ag) => async (istek, cevap) => {
     if (yol === '/deneme/izleyici') { const c = await izleyici.oyuncu(istek, g); return ver(c.kod, { 'Content-Type': TUR.json }, JSON.stringify(c.veri)); }
     const c = await izleyici.acik(istek, g); return c ? ver(c.status, Object.fromEntries(c.headers), Buffer.from(await c.arrayBuffer())) : ver(404, {}, 'yok');
   }
+  // Yan yana iki pencerenin paylaştığı oda (yalnız bu bilgisayar)
+  if (!ag && yol === '/deneme/oda' && istek.method === 'POST') { const g = await govdeOku(istek, 1 << 20).catch(() => null); if (!g) return ver(413, {}, 'çok büyük'); const c = izleyici.oda(istek, g); return ver(c.kod, { 'Content-Type': TUR.json }, JSON.stringify(c.veri)); }
   if (!['GET', 'HEAD'].includes(istek.method)) return ver(403, {}, 'yasak');
   if (yol === '/') return ver(200, EV_BASLIKLARI, await readFile(join(KOK, 'deneme/ev.html')));
   if (yol === '/ev.js') return ver(200, { 'Content-Type': TUR.js }, `window.__DENEME=${JSON.stringify(I.yerelMi(istek) ? I.ANAHTAR : null)};\n${evJs}`);

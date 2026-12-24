@@ -490,6 +490,15 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
         a, b = taraf(m["oyuncu1"], o), taraf(m["oyuncu2"], o)
         if a and b and a != b and an(m["bitis"]) >= bas:
             maclar.append(m)
+    # Aynı anda başlamış iki kayıt tek maçtır: silinmemişlerin ilk biteni sayılır
+    tek = {}
+    for m in maclar:
+        b = an(m["baslangic"])
+        if not m.get("silindi") and math.isfinite(b):
+            e = tek.get(b)
+            if e is None or (an(m["bitis"]), m["id"]) < (an(e["bitis"]), e["id"]):
+                tek[b] = m
+    maclar = [m for m in maclar if tek.get(an(m["baslangic"]), m) is m]
     mac_bul = {m["id"]: m for m in maclar}
 
     mac_sonu = {}

@@ -17,7 +17,7 @@ tablolarının sütun adlarının bir bölümü tahmindir (1. adımdaki kontrol 
    `ortak_taraflar(kullanici_id, ad)` ve dart sütunları (`seri_id` gibi) farklıysa 1. bölümdeki adları düzelt.
 3. Dosyanın tamamını çalıştır. Eksik sütun bulursa hiçbir şey kurmadan durur.
 4. Sondaki "SONRA DOĞRULA" sorgularını çalıştır.
-Beş yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
+Altı yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
 
 | Tablo | Ne tutar | Kim görür |
 |---|---|---|
@@ -26,6 +26,7 @@ Beş yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
 | `ortak_istanbul_izleyiciler` | takma ad ve taraf | kimse doğrudan göremez, yalnız işlevler |
 | `ortak_istanbul_olaylar` | şehir olayları (haftada 1 büyük, günde 1 küçük) | Ferhat ve Volkan okur, ekler |
 | `ortak_istanbul_hava` | son hava (tek satır) | Ferhat ve Volkan okur |
+| `ortak_istanbul_canli` | ortak canlı maçın atış sırası (yalnız puanlar) | kimse doğrudan göremez, yalnız işlevler |
 
 ### Panel sunucusunun yeni işleri
 - `istanbul-durum`: hamlelere `veri` sütununu, cevaba `olaylar`, `hava` ve `simdi` alanlarını ekle.
@@ -35,6 +36,8 @@ Beş yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
 - `/izle` yolu oturum istemez ve yalnız `ortak_istanbul_izle_bak` ile `ortak_istanbul_izle_sec` işlevlerini çağırır (`ev-sahibi/izleyici-sunucu.ts`
   hazır; Python sunucuda aynı sınırlarla yazılır). İstek sınırı ve adres başına sayaç sunucudadır.
 - Bunlar hazır olunca `izleyici` yeteneğini bildir. Bildirilmezse davet düğmesi görünmez, oyunun gerisi çalışır.
+- `canli-ac`, `canli-bak`, `canli-yaz`: aynı adlı üç işlevi kullanıcının oturumuyla çağır (`KOPRU.md`, "Ortak canlı maç"). Çalışınca `canli` yeteneğini bildir.
+  Bildirilmezse maç eskisi gibi tek ekrandan oynanır.
 - Hava ve olay toplama (`scripts/istanbul/olay/`) **zamanlanmadı**. Açmak ayrı karar: önce Open-Meteo'nun şartını oku, sonra `--canli --kuru` ile bir kez dene.
 
 ## 2. Oyun modülü (GitHub)
@@ -49,6 +52,7 @@ Beş yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
 3. Bir deneme maçı kaydet, ödül seç, maçı sil: ödül geri gitmeli.
 
 4. Canlı maç aç, telefondan izleyici sayfasına gir, taraf seç, daveti iptal et: sayfa kapanmalı.
+5. Volkan'ın paneli de güncellenince: biri "Herkes kendi telefonundan" ile maçı başlatır, öbüründe "Maça katıl" çıkmalı. Birer tur girin, birinin internetini kapatıp açın: skor aynı kalmalı.
 
 ## 4. Volkan'ın paneli
 Volkan'ın kendisinin yapması gerekir. Aşağıdaki metin hazır; Ferhat isterse kendisi gönderir.
@@ -58,14 +62,16 @@ Volkan'ın kendisinin yapması gerekir. Aşağıdaki metin hazır; Ferhat isters
 > 2. Sunucuna iki işlem ekle: `istanbul-durum` ve `istanbul-hamle`. İzleyici daveti istersen üç işlem daha var. Ne alıp ne döndürdükleri KOPRU.md'nin "İstanbul" bölümünde yazıyor.
 > 3. Kuralları sunucuda doğrulamak için `ev-sahibi/istanbul_kurallar.py` ile yanındaki `oranlar.json` ve `semtler.json` dosyalarını kopyala.
 > 4. Sunucun tabloyu okuyabiliyorsa modülü açarken `istanbul` yeteneğini bildir.
-> Bunları yapana kadar gezegen, dart ve telsiz sende aynen çalışır; İstanbul'a girince "Panel güncellemesi gerekiyor" yazar.
+> 5. Canlı maçta kendi puanını kendi panelinden girmek için üç küçük işlem daha var: `canli-ac`, `canli-bak`, `canli-yaz`. Kural yazman gerekmiyor, yalnız veritabanındaki aynı adlı işlevleri senin oturumunla çağırıyorlar (KOPRU.md, "Ortak canlı maç"). Hazır olunca `canli` yeteneğini bildir.
+> Bunları yapana kadar gezegen, dart ve telsiz sende aynen çalışır; İstanbul'a girince "Panel güncellemesi gerekiyor" yazar. 5. adım eksikse maçı Ferhat'ın ekranından ikiniz için girersiniz.
 
 Volkan güncelleyene kadar onun panelinden girilen maçlar sayılır, ama düello kilidini başlatmaz.
 
 ## 5. Geri alma
 - Modül: GitHub'daki `geri-al` işiyle önceki sürüme dön.
 - Panel: Render'da önceki yayına dön.
-- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, beş tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
+- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, altı tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
 - Yalnız izleyici sayfasını kapatmak: aynı dosyanın başındaki iki satır. Oyun sürer, açık davetler hemen kapanır.
+- Yalnız ortak canlı maçı kapatmak: yine aynı yerdeki tek satır, ya da panelin `canli` yeteneğini bildirmemesi. Tek ekranlı maç sürer.
 - Yeniden açmak: tablo adlarındaki `_kapali_...` ekini kaldır, `yayin/istanbul.sql`'i çalıştır. Kayıtlar yerinde durur (yerelde sınandı).
 Sıra: önce SQL (İstanbul hemen kapanır), gerekirse panel, en son modül.

@@ -1,0 +1,75 @@
+/**
+ * Ortak canlı maçın panel tarafı. Kurallar src/ortak/istanbul/canli.ts içindedir; burada yalnız gidiş geliş var:
+ *  - yazılan puan önce ekranda görünür, sonra gider; cevap gelmezse aynı anahtarla yeniden gönderilir (ikinci kez yazılmaz)
+ *  - istekler tek tek gider, böylece eski bir cevap yeninin üstüne yazamaz
+ *  - sunucu reddederse ekrandaki tahmin silinir, gerçek skor görünür
+ * Ekrana ve React'e bağlı değildir; sınamalar iki istemciyi kopan bir ağda birbirine karşı oynatır.
+ */
+import { CANLI_METNI, acikMi, burada, canliDuzelt, canliHesap, okuyor, type CanliCevap, type CanliIs, type CanliKip, type CanliMacDTO, type CanliOlay } from '../../ortak/istanbul/canli';
+import { BASLANGIC_PUANI, macAc, type MacOlayi, type No } from '../../ortak/istanbul/mac';
+import type { Taraf } from '../../ortak/istanbul/kurallar';
+
+export type OrtakIstek = { (ad: 'canli-ac', v: { ba: No; kip: CanliKip; u: number }): Promise<CanliCevap>; (ad: 'canli-bak', v: { surum?: number; gor?: boolean }): Promise<CanliCevap>; (ad: 'canli-yaz', v: { mac: number; n: number; k: string; o: CanliIs }): Promise<CanliCevap> };
+type Sira = { mac: number; n: number; k: string; o: CanliIs; coz: (c: CanliCevap | null) => void };
+/** Yoklama aralıkları (ms): maç ekranında, maç var ama ekranda değil, maç yok, pencere arkada */
+export const ARA = { mac: 900, var: 2500, yok: 5000, arka: 15000, sure: 7000 };
+
+/** İşin ekranda hemen görünecek sonucu; sunucunun yapacağının aynısı, bilinemiyorsa null */
+export function tahminEt(ba: No, e: readonly CanliOlay[], o: CanliIs): CanliOlay[] | null {
+  const uc = (y: CanliOlay[]) => { const d = canliHesap(ba, y); return !d ? null : d.bekleyen?.enAz === 3 ? [...y, -3] : y; };
+  if (o.t === 'atis') return uc([...e, o.p]); if (o.t === 'bitti') return uc([...e, -o.ok]);
+  if (o.t === 'geri') { const d = canliHesap(ba, e); const i = d ? Math.max(d.son[1], d.son[2]) : -1; return i < 0 ? null : e.slice(0, i); }
+  if (o.t === 'duzelt') { const y = canliDuzelt(ba, e, o.i, o.p); return y && uc(y); } return null;
+}
+/** Sunucudaki sıra → ekranın okuduğu ortak maç olayları */
+export const ortakOlaylar = (m: CanliMacDTO, e: readonly CanliOlay[], ad: [string, string]): MacOlayi[] | null => macAc({ s: 1, b: m.b, z: m.z, ad, ba: m.ba, p: BASLANGIC_PUANI, k: '', e, g: [], u: m.u });
+
+export class OrtakIstemci {
+  mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false;
+  /** bu cihaz maç ekranında ve puan girebilir; yalnız izleyen ekran için false */ gor = false; /** maç ekranı açık (sık yokla) */ ekranda = false; arkada = false;
+  /** yeni iş geldi: beklemeden gönder */ uyandir: () => void = () => {};
+  private kuyruk: Sira[] = []; private no = 0; private kay = 0; private hata = 0; private zincir: Promise<unknown> = Promise.resolve(); private imza = '';
+  constructor(private a: { istek: OrtakIstek; cihaz: string; ben: () => Taraf; saat: () => number; degisti: () => void }) {}
+  /** sunucunun saati (ms) */
+  simdi() { return this.a.saat() + this.kay; }
+  /** sunucudaki sıra + henüz gitmemiş olanlar */
+  e(): CanliOlay[] { const m = this.mac; if (!m) return []; let e = m.e; for (const s of this.kuyruk) e = tahminEt(m.ba, e, s.o) ?? e; return e; }
+  get bekleyen() { return this.kuyruk.length; }
+  acik() { return !!this.mac && acikMi(this.mac); }
+  private bildir() {
+    const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kuyruk.map((s) => s.k).join(), this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
+  }
+  private al(c: CanliCevap, t0: number) {
+    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0;
+    if (c.degismedi) { if (this.mac && c.gorulme) this.mac = { ...this.mac, gorulme: c.gorulme }; return; }
+    if (this.kuyruk.length && c.mac?.id !== this.kuyruk[0].mac) this.bosalt(); this.mac = c.mac;
+  }
+  private bosalt() { const l = this.kuyruk; this.kuyruk = []; for (const s of l) s.coz(null); }
+  private sirayla<T>(f: () => Promise<T>): Promise<T> { const p = this.zincir.then(f, f); this.zincir = p.catch(() => null); return p; }
+  /** Cevap gecikirse beklemeyi bırakır; istek yine de ulaşmış olabilir, aynı anahtar bunun içindir */
+  private async sureli(p: Promise<CanliCevap>) { let z: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([p, new Promise<never>((_, r) => { z = setTimeout(() => r(new Error('Bağlantı yok, tekrar dene.')), ARA.sure); })]); } finally { clearTimeout(z); } }
+
+  /** Bir gidiş geliş yapar; sonraki için beklenecek süreyi döner */
+  adim(): Promise<number> {
+    return this.sirayla(async () => {
+      const t0 = this.a.saat(), s = this.kuyruk[0];
+      try {
+        if (s) {
+          const c = await this.sureli(this.a.istek('canli-yaz', { mac: s.mac, n: s.n, k: s.k, o: s.o })); if (this.kuyruk[0] === s) this.kuyruk.shift(); this.al(c, t0); s.coz(c);
+          if (!c.ok) { this.bosalt(); if (s.o.t !== 'oner' && s.o.t !== 'kaydedildi') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
+        } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.mac ? { surum: this.mac.surum } : {}), gor: this.gor })), t0); this.bildir(); }
+        return this.ekranda ? ARA.mac : this.arkada ? ARA.arka : this.acik() ? ARA.var : ARA.yok;
+      } catch { this.hata++; if (this.hata > 1 || s) this.bagli = false; this.bildir(); return Math.min(4000, 500 * 1.6 ** this.hata); }
+    });
+  }
+  /** İşi sıraya koyar. Ekrandaki sıra kurala uymuyorsa hiç göndermez. Cevap gelince çözülür (null: vazgeçildi) */
+  yaz(o: CanliIs): Promise<CanliCevap | null> {
+    const m = this.mac; if (!m) return Promise.resolve(null); const e = this.e();
+    if ((o.t === 'atis' || o.t === 'bitti') && !tahminEt(m.ba, e, o)) return Promise.resolve(null);
+    this.uyari = ''; return new Promise((coz) => { this.kuyruk.push({ mac: m.id, n: e.length, k: `${this.a.cihaz}.${++this.no}`, o, coz }); this.bildir(); this.uyandir(); });
+  }
+  /** Bağlantı yokken girilen, daha gitmemiş puandan vazgeçer */
+  vazgec() { if (!this.kuyruk.length) return false; this.bosalt(); this.bildir(); return true; }
+  uyariSil() { if (this.uyari) { this.uyari = ''; this.bildir(); } }
+  async ac(v: { ba: No; kip: CanliKip; u: number }): Promise<CanliCevap> { return this.sirayla(async () => { const t0 = this.a.saat(), c = await this.sureli(this.a.istek('canli-ac', v)); this.al(c, t0); this.bildir(); return c; }); }
+}

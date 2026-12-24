@@ -11,6 +11,15 @@ Görev metni: `istanbul-oyunu-ornek/GOREV-3.md`. Yerel dal `istanbul-oyunu`, hi�
 - [ ] 1–5 ortak sahnede İstanbul dünyası
 - [ ] 6 teslim
 
+### 5g · Ortak canlı maç: iki panel, bir maç
+- Bir panel maçı başlatır, öbüründe "Maça katıl" çıkar. Sıra kimdeyse yalnız onun tuşları açık; öbüründe "Sıra Volkan’da" yazar. Üçüncü ekran "Yalnız izle" ile girer.
+- Üç pencereyle baştan sona maç oynandı (`node inceleme/iki-cek.mjs`, hepsi tamam): kopma ve geri dönme, sayfa yenileme, onaylı ve onaysız düzeltme, üç cihazdan aynı anda basma, 3-3'te düello, üç cihazdan aynı anda kaydetme (tek kayıt, tek ödül).
+- Gecikme: 0,7–1,3 saniye (rakamın 0,6 saniyelik bekleme payı içinde).
+- Telefonda dik ekran, rakibin gitmesi, tek ekrana geçiş, dönüş, maçı birlikte bırakma: `node inceleme/iki-cek.mjs .yerel-arac/iki telefon`.
+- Kopan ve cevabı kaybolan ağda 80 tam maç: çift yazma ya da sıra bozulması yok (`testler/istanbul-ortak.test.ts`).
+- SQL yazıldı, gerçek veritabanına dokunulmadı. Yerel boş kopyada 24 maç, 3481 rastgele adım: TypeScript kurallarıyla birebir aynı.
+- Kendin denemek için: `Istanbul-Deneme.command` → Deneme → Canlı maç → "Volkan’ın ekranını aç". "Bağlantıyı kes" kopmayı dener.
+
 ### 5b ve 5d · Küçük düzeltmeler ve deneme çubuğu
 - Hava kutusu: yazı ile harita ayrı yerden besleniyordu, artık tek işlevden çıkıyor (`sahneHavasi`). Kar yağarken "-1° kar yağışlı" yazar; açık hava seçilince büyük yazı "Açık hava", küçüğü "Gerçekte 9° …".
 - "Altıncı oyun": hata değildi, serinin adıydı (6. serinin 8. maçı); gerçek maçta da böyle yazıyordu. Karışmasın diye canlı maçta artık "6. seri · 8. maç".

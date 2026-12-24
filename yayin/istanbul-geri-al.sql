@@ -6,6 +6,8 @@
 -- Yalnız izleyici sayfasını kapatmak (oyun sürsün) için bu dosya yerine şu iki satır yeter:
 --   update public.ortak_istanbul_davetler set iptal = true where not iptal;
 --   revoke execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text) from anon, authenticated;
+-- Yalnız ortak canlı maçı kapatmak (oyun ve tek ekranlı maç sürsün):
+--   revoke execute on function public.ortak_istanbul_canli_ac(int, text, int), public.ortak_istanbul_canli_bak(int, boolean), public.ortak_istanbul_canli_yaz(bigint, int, text, jsonb) from authenticated;
 -- Yanlış bir şehir olayını etkisiz yapmak: satır silinmez; Ferhat'ın onayıyla yuzde = 100 yapılır.
 
 begin;
@@ -17,7 +19,7 @@ begin
             where s.nspname = 'public' and p.proname like 'ortak\_istanbul\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.ad);
   end loop;
-  foreach t in array array['ortak_istanbul_hamleler', 'ortak_istanbul_davetler', 'ortak_istanbul_izleyiciler', 'ortak_istanbul_olaylar', 'ortak_istanbul_hava'] loop
+  foreach t in array array['ortak_istanbul_hamleler', 'ortak_istanbul_davetler', 'ortak_istanbul_izleyiciler', 'ortak_istanbul_olaylar', 'ortak_istanbul_hava', 'ortak_istanbul_canli'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     execute format('alter table public.%I rename to %I', t, t || ek);

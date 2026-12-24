@@ -11,6 +11,7 @@ import type { DartDurumDTO } from './dart';
 import type { Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
 import type { Dokum } from './istanbul/dokum';
 import type { Adlar, Sayi, Yayin } from './istanbul/izleyici';
+import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
 export const KOPRU_PROTOKOL = 1;
@@ -27,7 +28,7 @@ export type EvBilgi = {
    * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
    * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
    * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'sokak' (Google Sokak Görünümü'nü ayrı pencerede açar; kopru-ev; oyun içinde açılan sürüm için 'sokak-gomulu' adı ayrıldı, şimdi yok) ·
-   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'deneme' (yerel deneme: örnek veri)
+   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'canli' (panel sunucusu ortak canlı maç işlemlerini yapabiliyor; yoksa maç tek ekrandan girilir) · 'deneme' (yerel deneme: örnek veri)
    */
   yetenekler?: string[];
 };
@@ -82,6 +83,12 @@ export type IslemVeri = {
   'izleyici-paylas': Record<string, never>;
   /** Google Sokak Görünümü: modül yalnız enlem ve boylam verir, sınırı ve bağlantıyı ev sahibi kurar */
   sokak: { enlem: number; boylam: number };
+  /** Ortak canlı maç ('canli' yeteneği). Kim olduğunu sunucu oturumdan bilir. Açık maç varsa yenisi açılmaz, ona katılınır. ba: ilk oyuna başlayan, u: yeni seri için maç değeri */
+  'canli-ac': { ba: 1 | 2; kip: CanliKip; u: number };
+  /** surum aynıysa kısa cevap gelir. gor: bu cihaz maçta (yalnız izleyen ekran söylemez) */
+  'canli-bak': { surum?: number; gor?: boolean };
+  /** n: yazanın gördüğü olay sayısı, k: isteğin anahtarı (aynı istek ikinci kez gelirse yazılmaz) */
+  'canli-yaz': { mac: number; n: number; k: string; o: CanliIs };
 };
 export type IslemCevap = {
   'yapi-ekle': unknown; 'yapi-sil': unknown; telsiz: unknown; gece: unknown; tazele: unknown;
@@ -98,6 +105,7 @@ export type IslemCevap = {
   'izleyici-kapat': unknown;
   'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean };
+  'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'sokak'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
