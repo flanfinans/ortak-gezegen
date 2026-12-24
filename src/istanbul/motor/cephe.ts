@@ -134,8 +134,9 @@ export function cepheBoya(tarz: number, tohum: number, aks: number, n: number, k
 const PALET = TARZLAR.map((a) => { const top = a.palet.reduce((x, p) => x + p[1], 0); let k = 0; return a.palet.map(([h, g]) => ({ k: (k += g) / top, r: [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Renk3 })); });
 /** Paletten ağırlıklı seçim, hafif sapmayla (sRGB 0–1) */
 export function cepheRenk(tarz: number, tohum: number): Renk3 {
-  const o = tohumOran(tohum, 11, 78), p = PALET[tarz].find((a) => o < a.k) ?? PALET[tarz][0], g = 0.95 + tohumOran(tohum, 12, 79) * 0.09, s = (tohumOran(tohum, 13, 80) - 0.5) * 0.035;
-  return [Math.min(1, p.r[0] * g + s), Math.min(1, p.r[1] * g), Math.min(1, p.r[2] * g - s)];
+  const o = tohumOran(tohum, 11, 78), p = PALET[tarz].find((a) => o < a.k) ?? PALET[tarz][0], g = 0.9 + tohumOran(tohum, 12, 79) * 0.17, s = (tohumOran(tohum, 13, 80) - 0.5) * 0.05;
+  // sıvalı konutlarda boya biraz daha renkli: gün ışığı uzakta hepsini aynı bej gösteriyordu
+  const d = [0, 1, 4, 5, 9, 11].includes(tarz) ? 1.4 : 1.12, l = p.r[0] * 0.3 + p.r[1] * 0.55 + p.r[2] * 0.15, c = (v: number, e: number) => Math.min(1, Math.max(0, (l + (v - l) * d) * g + e)); return [c(p.r[0], s), c(p.r[1], 0), c(p.r[2], -s)];
 }
 
 const dizi = (a: number[]) => `int[12](${a.join(',')})`;
@@ -202,7 +203,7 @@ bool cepheYanik(int tarz,int tohum,int aks,int kat,int katman){
   int k=tohumYuzde(tohum,aks*64+kat,73),y=katman&7;
   if(y==7) return tohumYuzde(tohum,aks>>1,74)<72; if(y==4) return k<80;
   if(tarz==6||tarz==7) return k<(tohumYuzde(tohum,kat,75)<34?74:16);
-  return k<(tarz==10?46:tarz==8?10:34);
+  return k<(tarz==10?56:tarz==8?14:46);
 }
 vec3 cepheBoya(int tarz,int tohum,int aks,int n,int kat,int m,vec3 r){
   int v=tohumYuzde(tohum,9,76),s=min(aks,n-1-aks); bool e=false;
@@ -218,7 +219,7 @@ vec3 cepheIsikRengi(int tarz,float o,float o2){
   vec3 c=o<a?vec3(1.,.6,.27):o<b?vec3(1.,.82,.58):o<.97?vec3(.78,.92,1.):vec3(.35,.55,1.); return c*(.45+.75*o2);
 }
 /** Hücrenin ortalama gece ışığı: piksel hücreden büyük olunca titremesin diye */
-vec3 cepheIsikOrta(int tarz){ return (tarz==6||tarz==7?vec3(.9,.86,.74)*.3:tarz==10?vec3(1.,.66,.36)*.38:tarz==8?vec3(.9,.8,.62)*.08:vec3(1.,.7,.42)*.27); }
+vec3 cepheIsikOrta(int tarz){ return (tarz==6||tarz==7?vec3(.9,.86,.74)*.3:tarz==10?vec3(1.,.66,.36)*.38:tarz==8?vec3(.9,.8,.62)*.08:vec3(1.,.72,.45)*.36); }
 /** Bir duvar noktasının hücresi. p: soldan ve zeminden metre (duvara dışarıdan bakınca); L duvar uzunluğu, H zeminden saçağa */
 struct CepheHucre{ int katman,aks,kat,n,m; vec2 uv,birim; bool ayna; float buyuk; }; // birim: uv / metre · buyuk: pikselin hücreye oranı
 CepheHucre cepheHucre(int tarz,int tohum,float L,float H,vec2 p,int tur){

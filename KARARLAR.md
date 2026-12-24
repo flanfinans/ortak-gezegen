@@ -62,3 +62,6 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Maç ekranında her oyuncunun son üç rozeti görünür; bütün rozetler mal varlığı ekranındaki vitrindedir.
 - Defter'deki "Ödendi" dart programındaki işaretin aynısıdır; iki dokunuş ister.
 - Örnek veride 180 yoktur: rastgele kart örnek ödül planını bozardı. Simülatörle denenince rozet ve kart gelir.
+
+## Panel kopyası (24.12.2026, Ferhat'ın kararı)
+- `bulut-panel-istanbul` klasörüne bu görevde dokunulmaz (GOREV-2 §0'daki izin geri alındı). Panel tarafında gerekenler yalnız bu depoda dosya ve YAYIN.md adımı olarak durur; `panel-esitle` çalıştırılmaz.

@@ -24,8 +24,8 @@ export function pusYukseklik(y: number) { PUS.carpan = 1 / (1 + Math.max(0, y - 
 const d = (h: string, g = 1) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r * g, c.g * g, c.b * g); };
 export const ZAMANLAR: Record<Zaman, { azimut: number; yukselti: number; gunes: THREE.Vector3; ust: THREE.Vector3; ufuk: THREE.Vector3; yer: THREE.Vector3; pus: THREE.Vector3; gunesPus: THREE.Vector3; poz: number; gece: number; bulut: number; pusEn: number; pusUzak: number }> = {
   gunduz: { azimut: 212, yukselti: 47, gunes: d('#ffeccf', 4.9), ust: d('#4f93df', 0.86), ufuk: d('#c6dff3', 0.86), yer: d('#b3a78f', 0.3), pus: d('#b4d2ec', 0.94), gunesPus: d('#fff1d6', 0.5), poz: 0.94, gece: 0, bulut: 0.3, pusEn: 0.55, pusUzak: 60000 },
-  gunbatimi: { azimut: 268, yukselti: 17, gunes: d('#ffb98c', 4.3), ust: d('#8285c4', 0.8), ufuk: d('#ffc3a6', 0.95), yer: d('#a98f86', 0.4), pus: d('#e9b8ac', 0.82), gunesPus: d('#ffa268', 0.95), poz: 1.04, gece: 0.42, bulut: 0.2, pusEn: 0.55, pusUzak: 48000 },
-  gece: { azimut: 150, yukselti: 42, gunes: d('#b4bcff', 0.66), ust: d('#23264f', 0.34), ufuk: d('#6a5688', 0.5), yer: d('#5f5872', 0.22), pus: d('#3b3358', 0.42), gunesPus: d('#7c78c0', 0.12), poz: 1.38, gece: 1, bulut: 0.1, pusEn: 0.45, pusUzak: 52000 },
+  gunbatimi: { azimut: 258, yukselti: 15, gunes: d('#ffb873', 6.4), ust: d('#5f8fe0', 0.86), ufuk: d('#ffd2a4', 0.66), yer: d('#6a6470', 0.3), pus: d('#e2b79c', 0.6), gunesPus: d('#ff9a4c', 0.95), poz: 1.06, gece: 0.34, bulut: 0.16, pusEn: 0.42, pusUzak: 70000 },
+  gece: { azimut: 150, yukselti: 42, gunes: d('#a9c0f0', 0.5), ust: d('#0a1838', 0.34), ufuk: d('#1f3560', 0.5), yer: d('#2c3444', 0.2), pus: d('#14213f', 0.42), gunesPus: d('#5674b4', 0.1), poz: 1.42, gece: 1, bulut: 0.1, pusEn: 0.42, pusUzak: 56000 },
 };
 /** Azimut: kuzeyden saat yönünde derece */
 export function zamanUygula(a: Zaman, b: Zaman = a, t = 0) {
@@ -39,6 +39,8 @@ precision highp float; precision highp sampler2DShadow; precision highp sampler2
 uniform vec3 uGunes,uGunesRenk,uGokUst,uGokUfuk,uYer,uPusRenk,uGunesPus,uKam; uniform vec2 uPus; uniform float uPoz,uGece,uSaat,uBulutGuc,uSenlik;
 uniform sampler2D uBulut; uniform sampler2DShadow uGolgeA,uGolgeB; uniform mat4 uGolgeMA,uGolgeMB; uniform vec4 uGolgeVar;
 float kare(float x){return x*x;}
+/** Yapay ışık gücü: gece 1; merkezde yoğun, kıyı ilçelerde seyrek; kutlamada artar */
+float isikGuc(vec2 p){ return uGece*(1.+uSenlik*.9)*mix(.72,1.25,exp(-dot(p,p)*7.5e-9)); }
 float karma(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 dogrusal(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 float pcf(sampler2DShadow t,vec3 u,float px){
@@ -55,9 +57,9 @@ float golge(vec3 p,vec3 n){
 }
 /** Bulut gölgesi (yavaş kayan, yumuşak) */
 float bulutGolge(vec3 p){ float b=texture(uBulut,p.xz*.000085+vec2(uSaat*.00042,uSaat*.00016)).r; return 1.-uBulutGuc*smoothstep(.52,.74,b); }
-vec3 gokAydinlik(vec3 n){ float u=n.y*.5+.5; return mix(mix(uYer,uGokUfuk,smoothstep(0.,.55,u)),mix(uGokUfuk,uGokUst,.62),smoothstep(.5,1.,u)); }
+vec3 gokAydinlik(vec3 n){ float u=n.y*.5+.5,g=dot(n,uGunes)*.5+.5; vec3 uf=mix(uGokUfuk,uGokUst*1.05,.7*(1.-g)*smoothstep(.02,.3,uGece)); return mix(mix(uYer,uf,smoothstep(0.,.55,u)),mix(uf,uGokUst,.62),smoothstep(.5,1.,u)); }
 /** Yansıma ve kubbe için gök rengi (bulutsuz) */
-vec3 gokRengi(vec3 v){ float h=max(v.y,0.); vec3 c=mix(uGokUfuk,uGokUst,1.-exp(-h*3.4)); float s=max(dot(v,uGunes),0.); c+=uGunesPus*(pow(s,6.)*.18+pow(s,48.)*.35)*(1.-h*.5); return c; }
+vec3 gokRengi(vec3 v){ float h=max(v.y,0.); vec3 c=mix(uGokUfuk,uGokUst,1.-exp(-h*3.4)); float s=max(dot(v,uGunes),0.); c+=uGunesPus*(pow(s,6.)*.18+pow(s,48.)*.35)*(1.-h*.5); c+=vec3(.085,.055,.034)*uGece*uGece*uGece*exp(-h*11.); return c; }
 /** Ana ışıklandırma: albedo doğrusal; puruz 0–1; f0 yansıma; ao ortam örtüsü; g güneş görünürlüğü */
 vec3 isikla(vec3 a,vec3 n,vec3 v,float puruz,float f0,float ao,float g){
   float nl=max(dot(n,uGunes),0.),nv=max(dot(n,v),.02); vec3 h=normalize(uGunes+v); float nh=max(dot(n,h),0.),vh=max(dot(v,h),0.);

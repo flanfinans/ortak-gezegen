@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { MALZEMELER, MALZEME_RENK, type Malzeme } from './kurucu';
-import { TARZLAR, cepheAyna, cepheBalkonMu, cepheBoya, cepheCikma, cepheGiris, cepheKatman, cepheOlcu, cepheYanik, tohumSayi, tohumYuzde, type Renk3 } from './cephe';
+import { TARZLAR, cepheAyna, cepheBalkonMu, cepheBoya, cepheCikma, cepheGiris, cepheKatman, cepheOlcu, cepheYanik, tohumSayi, tohumYuzde, type Renk3, tohumOran } from './cephe';
 
 export type BinaGirdi = {
   /** Taban çokgeni [x, z]*n (metre, dünya; x doğu, z güney). Duvar i, p[i] → p[i+1] gider ve +y'den (kuzey yukarı haritada) bakınca dışarısı
@@ -231,7 +231,7 @@ export class AyrintiYazici {
     }
     if (b.cati === 0) {
       if (t === 8) { for (let k = 0; k < Math.min(5, 1 + alan / 260); k++) if (yer((uzun + k * 2) % n, 0.2 + this.o() * 0.6, 2 + this.o() * 4)) { this.boya(GALVANIZ, M.metal); this.kutu(-0.9, 0.9, 0, 1.1, -0.7, 0.7, ON | 2 | YAN | UST); } return; }
-      if (m >= 3 && ic > 2.2 && this.o() < 0.7) { orta(y); const e = Math.min(1.25, ic * 0.45), k = Math.min(1.7, L[uzun] * 0.17); this.boya(boyaR, M.siva); this.kutu(-k, k, 0, 2.4, -e, e, ON | 2 | YAN); this.boya(BETON, M.beton); this.kutu(-k - 0.2, k + 0.2, 2.4, 2.55, -e - 0.2, e + 0.2, ON | 2 | YAN | UST); this.boya(KOYU, M.metal); this.kutu(-0.45, 0.45, 0, 2.05, 0, e + 0.02, ON); }
+      if (m >= 3 && ic > 2.2 && tohumOran(b.tohum, 21, 93) < 0.72) { orta(y); const e = Math.min(1.25, ic * 0.45), k = Math.min(1.7, L[uzun] * 0.17); this.boya(boyaR, M.siva); this.kutu(-k, k, 0, 2.4, -e, e, ON | 2 | YAN); this.boya(BETON, M.beton); this.kutu(-k - 0.2, k + 0.2, 2.4, 2.55, -e - 0.2, e + 0.2, ON | 2 | YAN | UST); this.boya(KOYU, M.metal); this.kutu(-0.45, 0.45, 0, 2.05, 0, e + 0.02, ON); }
       const say = m > 9 ? 5 : m > 3 ? 4 : 2; for (let k = 0; k < say; k++) { const i = (uzun + k) % n; if (L[i] < 3 || !yer(i, 0.15 + this.o() * 0.7, 0.9 + this.o() * 1.2)) continue; const z = this.o(); if (z < 0.17) gunes(); else if (z < 0.45) canak(1.3); else if (z < 0.78) baca(1.5 + this.o(), 0.3); else depo(); }
     } else {
       let pw = -1; if (ic > 3.2 && (t === 0 || t === 1 || t === 2 || t === 3 || t === 9) && this.o() < 0.42) for (let i = 0; i < n && pw < 0; i++) if ((this.T[i] === 1 || this.T[i] === 2) && L[i] > 6) pw = i; // çatı katı pencereli duvar
