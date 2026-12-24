@@ -1,13 +1,15 @@
 # İstanbul oyununu yayına alma
 
 **Durum: hiçbir adım yapılmadı.** Ferhat "yayına al" deyince bu sırayla uygulanır.
-SQL gerçek veritabanında denenmedi; sütun adlarının bir bölümü tahmindir (1. adımdaki kontrol bunun içindir).
+SQL bu Mac'te boş bir yerel Postgres'te sınandı (`node inceleme/sql-dene.mjs`), gerçek veritabanında denenmedi. Dart ve taraf
+tablolarının sütun adlarının bir bölümü tahmindir (1. adımdaki kontrol bunun içindir).
 
 ## 0. Yayından önce (bu Mac'te)
-1. `npm run denetle`, `npm test`, `npm run derle`: üçü de hatasız.
-2. Ferhat iPhone'da dener: ilk açılış 10 saniyenin altında mı, birkaç dakika gezince Safari sayfayı kapatıyor mu.
-3. Panel kopyasını yenile: `node scripts/panel-esitle.mjs ../bulut-panel-istanbul`, sonra o klasörde `python3 test_istanbul.py`.
-4. Panelin `ORTAK_ALAN.md` ve `schema.sql` dosyaları `yayin/istanbul.sql` ile aynı mı bak.
+1. `npm run denetle`, `npm test`, `npm run derle`, `node inceleme/sql-dene.mjs`: dördü de hatasız.
+2. Ferhat iPhone'da dener (`Istanbul-Telefon-Deneme.command`): ilk açılış 10 saniyenin altında mı, birkaç dakika gezince Safari sayfayı kapatıyor mu.
+3. Panel kopyası ikinci görevde **güncellenmedi** (dokunulmadı); bu adım artık zorunlu. Panel kopyasını yenile: `node scripts/panel-esitle.mjs ../bulut-panel-istanbul`, sonra o klasörde `python3 test_istanbul.py`.
+4. Panelin `ORTAK_ALAN.md` ve `schema.sql` dosyalarını `yayin/istanbul.sql` ile aynı yap.
+5. Panel sunucusuna aşağıdaki "Panel sunucusunun yeni işleri" bölümünü ekle ve dene.
 
 ## 1. Supabase (giriş Ferhat'ta)
 1. Proje yedeğinin tarihine bak.
@@ -15,7 +17,25 @@ SQL gerçek veritabanında denenmedi; sütun adlarının bir bölümü tahmindir
    `ortak_taraflar(kullanici_id, ad)` ve dart sütunları (`seri_id` gibi) farklıysa 1. bölümdeki adları düzelt.
 3. Dosyanın tamamını çalıştır. Eksik sütun bulursa hiçbir şey kurmadan durur.
 4. Sondaki "SONRA DOĞRULA" sorgularını çalıştır.
-Yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
+Beş yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
+
+| Tablo | Ne tutar | Kim görür |
+|---|---|---|
+| `ortak_istanbul_hamleler` | semt, otel, düello, maç dökümü | Ferhat ve Volkan okur, ekler; değiştiremez, silemez |
+| `ortak_istanbul_davetler` | izleyici daveti ve canlı skor | kimse doğrudan göremez, yalnız işlevler |
+| `ortak_istanbul_izleyiciler` | takma ad ve taraf | kimse doğrudan göremez, yalnız işlevler |
+| `ortak_istanbul_olaylar` | şehir olayları (haftada 1 büyük, günde 1 küçük) | Ferhat ve Volkan okur, ekler |
+| `ortak_istanbul_hava` | son hava (tek satır) | Ferhat ve Volkan okur |
+
+### Panel sunucusunun yeni işleri
+- `istanbul-durum`: hamlelere `veri` sütununu, cevaba `olaylar`, `hava` ve `simdi` alanlarını ekle.
+- `istanbul-hamle`: `dokum` (`baslangic`, `veri`) ve `duello-red` türlerini kabul et. İzleyici seçimini veritabanı kendisi ekler.
+- `izleyici-davet`: 16 rastgele baytlık kod üret, `ortak_istanbul_davet_ac(kod)` çağır, `https://<panel>/izle#<kod>` döndür.
+- `izleyici-yay`: yayını denetle, `ortak_istanbul_davet_yay(yayin)` çağır. `izleyici-kapat`: `ortak_istanbul_davet_iptal()`.
+- `/izle` yolu oturum istemez ve yalnız `ortak_istanbul_izle_bak` ile `ortak_istanbul_izle_sec` işlevlerini çağırır (`ev-sahibi/izleyici-sunucu.ts`
+  hazır; Python sunucuda aynı sınırlarla yazılır). İstek sınırı ve adres başına sayaç sunucudadır.
+- Bunlar hazır olunca `izleyici` yeteneğini bildir. Bildirilmezse davet düğmesi görünmez, oyunun gerisi çalışır.
+- Hava ve olay toplama (`scripts/istanbul/olay/`) **zamanlanmadı**. Açmak ayrı karar: önce Open-Meteo'nun şartını oku, sonra `--canli --kuru` ile bir kez dene.
 
 ## 2. Oyun modülü (GitHub)
 1. Uzak adres bilerek kapalıdır (`yayin-kapali`). Ferhat'ın onayıyla açılır.
@@ -28,12 +48,14 @@ Yeni tablo kurulur; mevcut dart, gezegen ve telsiz tablolarına dokunulmaz.
 2. Aç: gezegen → İstanbul. Semtler boş, iki tarafta 100.000 akçe görünmeli.
 3. Bir deneme maçı kaydet, ödül seç, maçı sil: ödül geri gitmeli.
 
+4. Canlı maç aç, telefondan izleyici sayfasına gir, taraf seç, daveti iptal et: sayfa kapanmalı.
+
 ## 4. Volkan'ın paneli
 Volkan'ın kendisinin yapması gerekir. Aşağıdaki metin hazır; Ferhat isterse kendisi gönderir.
 
 > Selam, ortak gezegene İstanbul oyunu ekledik: dart maçını kazanan İstanbul'dan semt alıyor. Senin panelinde çalışması için dört şey gerekiyor:
 > 1. ortak-gezegen deposundaki `ev-sahibi/kopru-ev.ts` ve `src/ortak/kopruTipleri.ts` dosyalarının güncel halini paneline al.
-> 2. Sunucuna iki işlem ekle: `istanbul-durum` ve `istanbul-hamle`. Ne alıp ne döndürdükleri KOPRU.md'nin "İstanbul" bölümünde yazıyor.
+> 2. Sunucuna iki işlem ekle: `istanbul-durum` ve `istanbul-hamle`. İzleyici daveti istersen üç işlem daha var. Ne alıp ne döndürdükleri KOPRU.md'nin "İstanbul" bölümünde yazıyor.
 > 3. Kuralları sunucuda doğrulamak için `ev-sahibi/istanbul_kurallar.py` ile yanındaki `oranlar.json` ve `semtler.json` dosyalarını kopyala.
 > 4. Sunucun tabloyu okuyabiliyorsa modülü açarken `istanbul` yeteneğini bildir.
 > Bunları yapana kadar gezegen, dart ve telsiz sende aynen çalışır; İstanbul'a girince "Panel güncellemesi gerekiyor" yazar.
@@ -43,5 +65,7 @@ Volkan güncelleyene kadar onun panelinden girilen maçlar sayılır, ama düell
 ## 5. Geri alma
 - Modül: GitHub'daki `geri-al` işiyle önceki sürüme dön.
 - Panel: Render'da önceki yayına dön.
-- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
+- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, beş tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
+- Yalnız izleyici sayfasını kapatmak: aynı dosyanın başındaki iki satır. Oyun sürer, açık davetler hemen kapanır.
+- Yeniden açmak: tablo adlarındaki `_kapali_...` ekini kaldır, `yayin/istanbul.sql`'i çalıştır. Kayıtlar yerinde durur (yerelde sınandı).
 Sıra: önce SQL (İstanbul hemen kapanır), gerekirse panel, en son modül.

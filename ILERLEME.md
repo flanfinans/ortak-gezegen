@@ -1,6 +1,6 @@
 # İstanbul oyunu · ilerleme
 
-> **İKİNCİ GÖREV SÜRÜYOR (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
+> **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
 
 ## İkinci görev · aşamalar
 - [x] 1 Kurallar: döküm, fırsatlar, kartlar, başkanlık, olaylar, izleyici evi, rozetler (TS + Python + vektör)
@@ -11,7 +11,17 @@
 - [x] 6 İzleyici sayfası (QR, bağlantı, seçim, kötüye kullanım testleri; `node inceleme/izle-cek.mjs` baştan sona dener)
 - [x] 7 Hava, olaylar, haber bandı, sokak görüntüsü (`node inceleme/yasayan-cek.mjs` baştan sona dener; toplama betiği örnek veriyle denendi; canlı kaynağa izin yoktu, yanlışlıkla iki hava isteği gitti, KARARLAR.md)
 - [x] 8 Telefon denemesi (ev ağı), akıcılık, hata kontrolü (`Istanbul-Telefon-Deneme.command`, `node inceleme/ev-agi-cek.mjs`; gerçek iPhone ile henüz denenmedi)
-- [ ] 9 Teslim: deneme çubuğu, teslim-2, YAYIN.md, SQL, rapor
+- [x] 9 Teslim: deneme çubuğu, `teslim-2/` (12 görüntü, 92 saniyelik kayıt), YAYIN.md, SQL, rapor
+
+### İkinci görev · eksik kalanlar
+- Gerçek iPhone'da denenmedi; hız ve bellek bilinmiyor.
+- `Istanbul-Deneme.command` son değişiklikten sonra çalıştırılmadı (komuta izin çıkmadı). Yazımı denetlendi; açtığı deneme sunucusu ve sayfa ayrıca denendi.
+- Haber kaynakları kapalı, hava ve olay toplama zamanlanmadı. Canlı kaynağa izin yoktu; yanlışlıkla iki hava isteği gitti (KARARLAR.md).
+- SQL gerçek Supabase'de çalıştırılmadı; bu Mac'teki boş Postgres'te sınandı (`node inceleme/sql-dene.mjs`).
+- Panel tarafı (izleyici yolu, yeni işlemler) yazılmadı; yapılacaklar `YAYIN.md` içinde. Panel kopyasına dokunulmadı.
+
+### İkinci görev · komutlar
+- Teslim görüntüleri `node inceleme/teslim-2.mjs resim`, kayıt `node inceleme/teslim-2.mjs kayit`
 
 Dal: `istanbul-oyunu` (yalnız bu bilgisayarda; hiçbir yere gönderilmedi). Görevin tam metni: `.yerel-arac/GOREV.md` (depoya girmez).
 

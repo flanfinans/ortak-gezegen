@@ -1,19 +1,29 @@
--- İstanbul oyununu ortak alanda kapatır. HİÇBİR KAYIT SİLİNMEZ: tablo yeniden adlandırılır ve erişime kapatılır.
+-- İstanbul oyununu ortak alanda kapatır. HİÇBİR KAYIT SİLİNMEZ: tablolar yeniden adlandırılır ve erişime kapatılır.
 -- Sonrasında paneller tabloyu okuyamaz; modül "Panel güncellemesi gerekiyor" der, gezegen ve dart aynen çalışır
--- (panel en geç 1 dakikada fark eder). Dart tablolarına dokunmaz.
--- Yeniden açmak: kapatılan tablonun adını ortak_istanbul_hamleler yap ve yayin/istanbul.sql'i çalıştır (izinleri kurar).
+-- (panel en geç 1 dakikada fark eder). Açık izleyici davetleri de hemen kapanır. Dart tablolarına dokunmaz.
+-- Yeniden açmak: kapatılan tabloların adından "_kapali_..." ekini kaldır ve yayin/istanbul.sql'i çalıştır (izinleri kurar).
+--
+-- Yalnız izleyici sayfasını kapatmak (oyun sürsün) için bu dosya yerine şu iki satır yeter:
+--   update public.ortak_istanbul_davetler set iptal = true where not iptal;
+--   revoke execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text) from anon, authenticated;
+-- Yanlış bir şehir olayını etkisiz yapmak: satır silinmez; Ferhat'ın onayıyla yuzde = 100 yapılır.
 
 begin;
 
 do $$
-declare yeni text := 'ortak_istanbul_hamleler_kapali_' || to_char(clock_timestamp(), 'YYYYMMDD_HH24MI');
+declare ek text := '_kapali_' || to_char(clock_timestamp(), 'YYYYMMDD_HH24MI'); t text; f record; n int := 0;
 begin
-  if to_regclass('public.ortak_istanbul_hamleler') is null then
-    raise exception 'ortak_istanbul_hamleler tablosu yok; yapılacak bir şey yok.';
-  end if;
-  execute 'revoke all on public.ortak_istanbul_hamleler from public, anon, authenticated';
-  execute format('alter table public.ortak_istanbul_hamleler rename to %I', yeni);
-  raise notice 'Tablo % adıyla saklandı.', yeni;
+  for f in select p.oid::regprocedure as ad from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+            where s.nspname = 'public' and p.proname like 'ortak\_istanbul\_%' loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.ad);
+  end loop;
+  foreach t in array array['ortak_istanbul_hamleler', 'ortak_istanbul_davetler', 'ortak_istanbul_izleyiciler', 'ortak_istanbul_olaylar', 'ortak_istanbul_hava'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+    execute format('alter table public.%I rename to %I', t, t || ek);
+    n := n + 1; raise notice 'Tablo % adıyla saklandı.', t || ek;
+  end loop;
+  if n = 0 then raise exception 'İstanbul tabloları yok; yapılacak bir şey yok.'; end if;
 end $$;
 
 commit;
