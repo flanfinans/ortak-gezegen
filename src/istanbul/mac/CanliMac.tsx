@@ -17,7 +17,7 @@ import { Isaret } from '../arayuz/parca';
 import { Makam, RozetSirasi } from '../arayuz/rozet';
 import { ROZETLER, rozetleriHesapla, type Rozet, type RozetId } from '../../ortak/istanbul/rozetler';
 import { Gezgin, duraklar, type Durak } from './gezgin';
-import { kaynakBul, type KaynakId } from './kaynak';
+import { esitligeGetir, kaynakBul, type KaynakId } from './kaynak';
 import { KartYuzu, KutlamaKatmani, SonucSeridi, type Gosteri } from './Kutlama';
 import { SonEkran } from './SonEkran';
 import { Ses } from './ses';
@@ -71,7 +71,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     const k = kutlamaBul(once, sonra), n = ++no.current, ekle = (g: Omit<Gosteri, 'no'>) => sahneKoy((x) => [...x.filter((q) => q.tur === 'mac'), { ...g, no: n }]);
     if (k === 'mac') ekle({ tur: 'mac', kim: kim(sonra.kazanan!), yazi: `${sonra.skor[sonra.kazanan!]}–${sonra.skor[digerNo(sonra.kazanan!)]}` });
     else if (o.tur === 'oyun-bitti') { const b = sonra.ist[o.oyuncu].bitisler.at(-1)!, yazi = `${sonra.skor[1]}–${sonra.skor[2]}`; ekle(k === 'bitis' ? { tur: 'bitis', kim: kim(o.oyuncu), yazi: String(b), alt: yazi } : { tur: 'oyun', kim: kim(o.oyuncu), yazi, alt: o.ok === 1 ? 'Tek okla bitirdi' : `${b} bitirdi` }); }
-    else if (k && o.tur === 'atis') ekle({ tur: k as Gosteri['tur'], kim: kim(o.oyuncu), yazi: String(o.puan) });
+    else if (k && o.tur === 'atis' && (k === 'yuzseksen' || !oneriRef.current)) ekle({ tur: k as Gosteri['tur'], kim: kim(o.oyuncu), yazi: String(o.puan) });
     if (o.tur === 'oyun-bitti') durSon.current = performance.now() + 3200; if (k) ({ yuz: () => s.yuz(), yuzkirk: () => s.yuzKirk(), yuzseksen: () => s.yuzSeksen(), bitis: () => s.bitis(), mac: () => s.mac() })[k](); else if (o.tur === 'oyun-bitti') s.oyun();
     // kart ve fırsat sonuçları (kurallarla aynı hesap)
     const a = icOlaylar(oy.durum, once), b = icOlaylar(oy.durum, sonra);
@@ -160,7 +160,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   }, [elle, rakamBas, gec, gir, sil, geri, kabul, tvSec, sesSec, kaydet]);
   // —— deneme çubuğu
   useEffect(() => { if (!komut) return; if (komut.ad === '180') { const m = dRef.current; if (elle) { if (m.kalan[m.sira] > 181) gir(180); else { zor.current = true; } } else zor.current = true; } else if (komut.ad === 'kart') { const kim = kimdir(dRef.current.sira); setKartlar((k) => [...k, { kim, kart: ORANLAR.sansKartlari.kartlar[Math.floor(Math.random() * 16)].id, no: ++no.current }]); }
-    else if (komut.ad === 'firsat') { const o = oyunRef.current.durum, bul = (t: Taraf, g?: number) => Object.keys(o.semtler).find((s) => o.semtler[s].sahip === t && (!g || semtBul(s).grup === g)); const a = bul('ferhat', 5) ?? bul('ferhat'), b = a && (bul('volkan', semtBul(a).grup) ?? bul('volkan')); if (a && b) { ses.current?.firsat(); setOneri({ firsat: { o: Math.max(0, dRef.current.oyunlar.length - 1), t: 'duello', a, b }, kabul: [false, false], son: Date.now() + ORANLAR.firsatlar.beklemeSaniye * 1000 }); } } }, [komut?.no]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (komut.ad === 'firsat') { const y = esitligeGetir(lRef.current); if (y) { gosterilen.current = []; lRef.current = y; dRef.current = macHesapla(y); setKartlar([]); setSonuc(null); setOneri(null); sahneKoy(() => []); setL(y); } } }, [komut?.no]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // —— seri ve kira
   const seriler = useMemo(() => dartSerileriHesapla(oyun.seriler, oyun.maclar), [oyun.seriler, oyun.maclar]), suren = dartSurenSeri(seriler), seriSkor = (n: No) => (suren ? (suren.oyuncu1 === d.oyuncular[n - 1] ? suren.skor1 : suren.skor2) : 0), macNo = seriSkor(1) + seriSkor(2) + 1;
@@ -194,7 +194,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     <div className={`mc${tv ? ' is-tv' : ''}${elle && !bitti ? ' is-tuslu' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
       <div className={`mc-gok${perde ? ' is-kapali' : ''}`} />
       <header className="mc-ust">
-        <p className="mc-seri"><b>{suren?.ad ?? 'Yeni seri'}</b><span>{macNo}. maç</span></p>
+        <p className="mc-seri"><b>{suren ? `${suren.no}. seri` : 'Yeni seri'}</b><span>{macNo}. maç</span></p>
         {durak && <p className={`mc-yer ${durak.kim ?? ''}`} key={durak.id}><Isaret kim={durak.kim} /><b>{durak.ad}</b><span>{durak.not}</span></p>}
         {du && <p className="mc-duello"><small>Bu maçta ortada</small><b>{semtBul(du.konan).ad}</b><i>–</i><b>{semtBul(du.istenen).ad}</b></p>}
       </header>
@@ -214,9 +214,9 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         <button type="button" aria-pressed={tv} onClick={() => tvSec(!tv)} title="T">{tv ? 'Televizyon modundan çık' : 'Televizyon modu'}</button>
         <button type="button" onClick={() => setCikSor(true)} title="Esc">Çık</button>
       </nav>
-      {oneri && <FirsatKarti o={oneri} d={d} kisi={kisi} onKabul={kabul} onRet={() => setOneri(null)} />}
+      {oneri && !ilkSahne && <FirsatKarti o={oneri} d={d} kisi={kisi} onKabul={kabul} onRet={() => setOneri(null)} />}
       {kartSu && !bitti && <div className="mc-kart-yeri" key={kartSu.no}><KartYuzu kart={kartBul(kartSu.kart)} kim={kartSu.kim} /></div>}
-      {sonuc && !ilkSahne && !kartSu && !bitti && <SonucSeridi {...sonuc} key={sonuc.no} />}
+      {sonuc && !ilkSahne && !kartSu && !oneri && !bitti && <SonucSeridi {...sonuc} key={sonuc.no} />}
       <KutlamaKatmani g={ilkSahne ?? null} az={az} onGec={gec} />
       {bitti && <SonEkran d={d} kisi={kisi} canli={canli} kayit={kayit} yazilir={yazilir} deneme={deneme} izleyen={<TaraftarAdlari adlar={iz.adlar} kazanan={kisi[d.kazanan! - 1]} />} onKaydet={() => void kaydet()} onDokumsuz={() => void kaydet(true)} onGeri={geri} onCik={() => cik(true)} />}
       {davetAcik && davetVar && !bitti && <div className="mc-sor" role="dialog" aria-label="İzleyiciler" onClick={(e) => { if (e.target === e.currentTarget) setDavetAcik(false); }}><div className="is-davet"><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} kilit={d.skor[1] + d.skor[2] > 0} /><button type="button" onClick={() => setDavetAcik(false)}>Maça dön</button></div></div>}

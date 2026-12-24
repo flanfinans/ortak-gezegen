@@ -30,6 +30,13 @@ export function havaSaati(h: HavaDTO | null | undefined, an: number): HavaSaat |
 export function havaGorunumu(s: HavaSaat): Hava {
   return { bulut: kis(s.bulut / 100), yagmur: s.yagmur < 0.05 ? 0 : kis(0.22 + s.yagmur / 5), kar: s.kar < 0.02 ? 0 : kis(0.3 + s.kar / 2), ortu: kis(s.yerdeKar / 6), sis: kis((6000 - s.gorus) / 5600), ruzgar: kis(s.ruzgar / 62), yon: s.yon };
 }
+/** Haritadaki hava ile kutudaki yazı tek yerden çıkar: sahnede kar varsa yazı da kar der. kaynak: verinin geldiği yer */
+export type SahneHavasi = { gorunum: Hava; yazi: string; alt: string };
+export function sahneHavasi(saat: HavaSaat | null, kaynak: string, acik: boolean, zorla: 'kar' | null = null): SahneHavasi | null {
+  if (zorla === 'kar') { const s: HavaSaat = { t: saat?.t ?? 0, bulut: 100, yagmur: 0, kar: 0.9, yerdeKar: 5.4, gorus: 5160, ruzgar: 18, yon: 20, derece: Math.min(-1, saat?.derece ?? -1) }; return { gorunum: havaGorunumu(s), yazi: havaSozu(s), alt: 'Deneme: kar açık' }; }
+  if (!saat) return null;
+  return acik ? { gorunum: havaGorunumu(saat), yazi: havaSozu(saat), alt: `Hava: ${kaynak}` } : { gorunum: ACIK_HAVA, yazi: 'Açık hava', alt: `Gerçekte ${havaSozu(saat)}` };
+}
 export function havaSozu(s: HavaSaat): string {
   const y = s.kar >= 0.02 ? (s.kar > 1 ? 'yoğun kar' : 'kar yağışlı') : s.yagmur >= 0.05 ? (s.yagmur > 4 ? 'kuvvetli yağmur' : s.yagmur < 0.5 ? 'hafif yağmur' : 'yağmurlu') : s.gorus < 1500 ? 'sisli' : s.gorus < 4000 ? 'puslu' : s.bulut > 80 ? 'kapalı' : s.bulut > 35 ? 'parçalı bulutlu' : 'açık';
   return `${Math.round(s.derece)}° ${y}${s.ruzgar > 40 ? (s.yon > 125 && s.yon < 250 ? ', lodos' : s.yon < 80 || s.yon > 325 ? ', poyraz' : ', rüzgârlı') : ''}`;

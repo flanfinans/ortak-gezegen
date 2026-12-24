@@ -146,18 +146,75 @@ async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const bildir = (m: string) => { $('not').textContent = m; };
+
+// ---------------------------------------------------------------- çubuk: tek grup açık, tek satırda ne olacağı yazar
+type Ekran = 'gezegen' | 'sehir' | 'mac';
+const GRUP_SOZU: Record<string, string> = {
+  sonuc: 'Bitmiş bir maç kaydeder. Fark büyüdükçe alınabilecek semt değerlenir.',
+  mac: 'Canlı maç ekranını dener. Simülatör atar, sen izlersin.',
+  sehir: 'Şehirde olup biteni dener.',
+  diger: 'Bütün veriler uydurmadır, gerçek kayda dokunmaz.',
+};
+/** Basınca ne olur */
+const NE: Record<string, () => string> = {
+  kazan: () => `Sen 5-${kaybedenSkor()} kazanmış olursun, ödülünü haritada seçersin.`,
+  kaybet: () => `Volkan 5-${kaybedenSkor()} kazanmış olur ve ödülünü kendisi seçer.`,
+  'kap-otel': () => 'Skor seçimine bakmaz: 5-1 kazanır, Volkan’ın bir semtinden 2 otel kaparsın.',
+  duello: () => 'Skor seçimine bakmaz: iki semt ortaya konur, sen 5-3 kazanıp Volkan’ın semtini alırsın.',
+  canli: () => 'Maçı simülatör oynatır. Hızını maç ekranının sağ üstünden seç.',
+  yuzseksen: () => 'Sıradaki oyuncu 180 atar.',
+  kart: () => 'Rastgele bir şans kartı gösterir, oyunu değiştirmez.',
+  anlik: () => 'Maçı 3-3’e (geçildiyse 4-4’e) getirir: iki otel ortaya konur, sıradaki oyunu alan ikisini de alır.',
+  izleyici: () => 'Maçı izleyen birinin telefonunda ne gördüğünü ayrı pencerede açar.',
+  olay: () => 'Uydurma bir haber gelir, birkaç semtin kirası bir hafta değişir.',
+  kar: () => 'Karı açar ya da kapatır. Yalnız görüntü, oyunu değiştirmez.',
+  ay: () => 'Saati ay sonuna alır: devir töreni oynar, ayın başkanı değişir.',
+  bastan: () => 'Yaptığın her şey silinir, örnek veri baştan kurulur.',
+  eski: () => (eskiPanel ? 'İstanbul’un açık olduğu yeni panele döner.' : 'Paneli güncellenmemiş biri ne görür: İstanbul kapalı, gezegen ve dart çalışır.'),
+};
+const ekranOku = (): Ekran => (yerel.get('ist-ekran') as Ekran | undefined) ?? 'gezegen';
+/** Düğme şu an işe yaramıyorsa nedeni; '' ise basılabilir, null ise hiç görünmez */
+function engel(id: string): string | null {
+  const e = ekranOku(), sehirli = ['canli', 'yuzseksen', 'kart', 'anlik', 'izleyici', 'olay', 'kar', 'ay'].includes(id);
+  if (sehirli && eskiPanel) return 'Eski panelde İstanbul yok.';
+  if (sehirli && e === 'gezegen') return 'Önce İstanbul’a gir.';
+  if (id === 'canli' && e === 'mac') return null;
+  if (['yuzseksen', 'kart', 'anlik'].includes(id) && e !== 'mac') return 'Önce canlı maçı başlat.';
+  if (['kazan', 'kaybet', 'kap-otel', 'duello', 'ay'].includes(id) && e === 'mac') return 'Canlı maç sürerken olmaz, önce maçtan çık.';
+  return '';
+}
+let grup = 'sonuc', sonucSozu = '';
+const dugmeler = () => [...document.querySelectorAll<HTMLButtonElement>('.grup button')];
+const satirYaz = (m: string, sonuc = false) => { const n = $('not'); n.textContent = m; n.classList.toggle('sonuc', sonuc); };
+const satirDon = () => satirYaz(sonucSozu || GRUP_SOZU[grup], !!sonucSozu);
+/** Basılan düğmenin sonucu; başka gruba geçince silinir */
+const bildir = (m: string) => { sonucSozu = m; satirDon(); };
+function cubukYenile() {
+  document.querySelectorAll<HTMLElement>('.grup').forEach((g) => { g.hidden = g.dataset.grup !== grup; });
+  document.querySelectorAll<HTMLElement>('#gruplar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ac === grup)));
+  for (const b of dugmeler()) { const n = engel(b.id); b.hidden = n === null; b.setAttribute('aria-disabled', String(!!n)); }
+  $('yuzseksen').classList.toggle('ana', ekranOku() === 'mac');
+}
+document.querySelectorAll<HTMLElement>('#gruplar button').forEach((b) => { b.onclick = () => { grup = b.dataset.ac!; sonucSozu = ''; cubukYenile(); satirDon(); }; });
+for (const b of dugmeler()) {
+  const goster = () => { const n = engel(b.id); satirYaz(n ? n : NE[b.id]?.() ?? ''); };
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') goster(); }); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) goster(); });
+  b.addEventListener('pointerleave', satirDon); b.addEventListener('blur', satirDon);
+  // işe yaramayan düğme basılınca nedenini söyler
+  b.addEventListener('click', (e) => { const n = engel(b.id); if (n) { e.stopImmediatePropagation(); bildir(n); } }, true);
+}
+$('skor').onchange = () => { sonucSozu = ''; satirYaz(NE.kazan()); };
 const kaybedenSkor = () => Number($<HTMLSelectElement>('skor').value);
 
 function ac() {
-  ev?.birak();
+  ev?.birak(); yerel.delete('ist-ekran'); cubukYenile();
   $('yukleme').hidden = false;
   $('eski').textContent = eskiPanel ? 'Yeni panel gibi aç' : 'Eski panel gibi aç';
   ev = ortakGezegenAc({
     adres: `${location.origin}/`, sabitSurum: 'yerel', cerceveSayfasi: '/cerceve', kap: $('kap'),
     ev: { kalite, ben: AD.ferhat, ...(eskiPanel ? {} : { yetenekler: ['istanbul', 'deneme', ...(denemeAnahtari ? ['izleyici'] : [])] }) },
     yerelOku: () => Object.fromEntries(yerel),
-    yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); },
+    yerelYaz: (k, v) => { if (v === null) yerel.delete(k); else yerel.set(k, v); if (k === 'ist-ekran') { if (v === 'mac' && grup !== 'mac') { grup = 'mac'; sonucSozu = ''; satirDon(); } cubukYenile(); } },
     islem,
     kapat: () => { bildir('Modül "Dünyaya dön" dedi; yeniden açılıyor.'); setTimeout(ac, 300); },
     durum: (d, bilgi) => {
@@ -204,14 +261,14 @@ $('duello').onclick = () => {
   bildir(`${ilk}Düello: ${semtAdi(du.istenen)} ↔ ${semtAdi(du.konan)} (ilan eden ${AD[du.meydanOkuyan]}). Sen 5-3 kazandın, ${semtAdi(du.meydanOkuyan === BEN ? du.istenen : du.konan)} ${AD[rakip(BEN)]}'dan sana geçti.`);
 };
 $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatıyor. Hızı sağ üstten seç (fareyi oynat).'); };
-$('yuzseksen').onclick = () => { komutVer('180'); bildir('Sıradaki tur 180 olacak (canlı maç açıkken).'); };
+$('yuzseksen').onclick = () => { komutVer('180'); bildir('Sıradaki tur 180 olacak.'); };
 $('izleyici').onclick = () => {
   // Telefon boyunda ayrı pencere: iki ekran yan yana izlenebilsin. Davet yoksa modül açar, adresi bu pencereye gelir
   const w = window.open(sonDavet ?? 'about:blank', 'izleyici', 'popup,width=400,height=840'); if (!sonDavet) { izlePencere = w; komutVer('izleyici'); } setTimeout(() => komutVer('mac'), 700);
   bildir(w ? 'İzleyici sayfası ayrı pencerede. Takma ad yaz, taraf seç; maçı bu pencere oynatıyor.' : 'Tarayıcı yeni pencereye izin vermedi; maç ekranındaki "İzleyiciler" düğmesinden QR kodu kullan.');
 };
 $('kart').onclick = () => { komutVer('kart'); bildir('Rastgele bir şans kartı gösterildi; oyunu değiştirmez.'); };
-$('anlik').onclick = () => { komutVer('firsat'); bildir('Anlık düello teklifi: iki taraf da kabul ederse sıradaki oyuna işler.'); };
+$('anlik').onclick = () => { komutVer('firsat'); bildir('Skor eşitlendi, düello teklifi açılıyor. İki taraf da kabul ederse bu oyuna işler.'); };
 /** İstanbul saatiyle gelecek ayın ilk dakikası */
 const aySonu = () => { const [y, a] = new Date(saat()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).split('-').map(Number); return Date.UTC(a === 12 ? y + 1 : y, a === 12 ? 0 : a, 1) - 3 * 3_600_000 + 60_000; };
 $('ay').onclick = () => { kay += aySonu() - saat(); degisti(); bildir('Deneme saati ay sonuna alındı: devir töreni birkaç saniye içinde oynar.'); };
@@ -231,6 +288,7 @@ new ResizeObserver(sigdir).observe($('cubuk'));
 $('gizle').onclick = () => { $('cubuk').hidden = true; $('ac').hidden = false; sigdir(); };
 $('ac').onclick = () => { $('cubuk').hidden = false; $('ac').hidden = true; sigdir(); };
 
+cubukYenile(); satirDon();
 // Telefonda çubuk kapalı başlar (sağdaki "Deneme" açar): oyun ekranın tamamını kullansın
 if (matchMedia('(max-width: 760px), (max-height: 480px)').matches) $('gizle').click();
 sifirla();

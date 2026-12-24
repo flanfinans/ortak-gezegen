@@ -1,6 +1,6 @@
 /** Yaşayan şehir: gerçek hava, süren olayların haber bandı, sokak görüntüsü kartı. */
 import { useEffect, useMemo, useState } from 'react';
-import { havaGorunumu, havaSaati, havaSozu, ACIK_HAVA, type HavaDTO } from '../../ortak/istanbul/hava';
+import { havaSaati, sahneHavasi, ACIK_HAVA, type HavaDTO, type SahneHavasi } from '../../ortak/istanbul/hava';
 import type { SehirOlayi } from '../../ortak/istanbul/kurallar';
 import type { OlayYeri } from '../motor/olay';
 import type { Sehir } from '../motor/sehir';
@@ -20,22 +20,22 @@ export function olayYeri(o: SehirOlayi): OlayYeri {
   return { tur: o.tur, x: m.x, z: m.z, semtler: l, kopru: o.tur === 'kopru' ? o.yer ?? undefined : undefined };
 }
 
-/** Havayı ve olayları motora işler */
-export function useYasayanSehir(S: Sehir | null, hava: HavaDTO | null, olaylar: SehirOlayi[], an: number, acik: boolean, zorla: 'kar' | null) {
-  const saat = havaSaati(hava, an), anahtar = saat ? [saat.bulut, saat.yagmur * 10, saat.kar * 10, saat.yerdeKar, saat.gorus / 500, saat.ruzgar, saat.yon / 10].map(Math.round).join() : '';
-  useEffect(() => { if (!S) return; S.havaSec(zorla === 'kar' ? { bulut: 1, yagmur: 0, kar: 0.75, ortu: 0.9, sis: 0.15, ruzgar: 0.3, yon: 20 } : acik && saat ? havaGorunumu(saat) : ACIK_HAVA); }, [S, anahtar, acik, zorla]); // eslint-disable-line react-hooks/exhaustive-deps
+/** Havayı ve olayları motora işler; haritadaki havayı ve onun yazısını birlikte döner */
+export function useYasayanSehir(S: Sehir | null, hava: HavaDTO | null, olaylar: SehirOlayi[], an: number, acik: boolean, zorla: 'kar' | null): SahneHavasi | null {
+  const g = sahneHavasi(havaSaati(hava, an), hava?.kaynak ?? '', acik, zorla), h = g?.gorunum ?? ACIK_HAVA, anahtar = [h.bulut * 50, h.yagmur * 40, h.kar * 40, h.ortu * 20, h.sis * 20, h.ruzgar * 40, h.yon / 10].map(Math.round).join();
+  useEffect(() => { S?.havaSec(h); }, [S, anahtar]); // eslint-disable-line react-hooks/exhaustive-deps
   const olayAnahtar = olaylar.map((o) => o.id).join(); useEffect(() => { S?.olaylariKoy(olaylar.map(olayYeri)); }, [S, olayAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
-  return saat;
+  return g;
 }
 
 /** Alt köşedeki bant: hava ve son olay. Olaylar 9 saniyede bir değişir; dokununca harita oraya gider. */
-export function HaberBandi({ hava, saat, acik, onHava, olaylar, an, azHareket, onOlay }: { hava: HavaDTO | null; saat: ReturnType<typeof havaSaati>; acik: boolean; onHava: () => void; olaylar: SehirOlayi[]; an: number; azHareket: boolean; onOlay: (o: SehirOlayi) => void }) {
+export function HaberBandi({ hava, acik, onHava, olaylar, an, azHareket, onOlay }: { hava: SahneHavasi | null; acik: boolean; onHava: () => void; olaylar: SehirOlayi[]; an: number; azHareket: boolean; onOlay: (o: SehirOlayi) => void }) {
   const [n, setN] = useState(0), dur = azHareket || olaylar.length < 2; useEffect(() => { if (dur) return; const id = setInterval(() => setN((k) => k + 1), 9000); return () => clearInterval(id); }, [dur]);
   const o = olaylar.length ? olaylar[n % olaylar.length] : null, gun = o ? Math.min(7, Math.max(1, Math.ceil((Date.parse(o.zaman) + 7 * GUN - an) / GUN))) : 0;
   const yer = useMemo(() => (o ? o.semtler.map((s) => semtBul(s)?.ad).filter(Boolean) : []), [o]);
-  if (!o && !saat) return null;
+  if (!o && !hava) return null;
   return <div className="ist-haberler" role="region" aria-label="Şehirden haberler">
-    {saat && <button type="button" className="ist-hava" onClick={onHava} aria-pressed={acik} title={acik ? 'Gerçek hava açık. Dokun: açık havaya geç' : 'Açık hava gösteriliyor. Dokun: gerçek havaya dön'}><b>{havaSozu(saat)}</b><small>{acik ? `Hava: ${hava!.kaynak}` : 'Haritada açık hava'}</small></button>}
+    {hava && <button type="button" className="ist-hava" onClick={onHava} aria-pressed={acik} title={acik ? 'Gerçek hava açık. Dokun: açık havaya geç' : 'Açık hava gösteriliyor. Dokun: gerçek havaya dön'}><b>{hava.yazi}</b><small>{hava.alt}</small></button>}
     {o && <button type="button" className="ist-son-haber" key={o.id} onClick={() => onOlay(o)}><Ikon ad="olay" /><span><b>{o.baslik}</b><small>{yer.slice(0, 2).join(', ')}{yer.length > 2 ? ` ve ${yer.length - 2} semt` : ''}: kira {yuzdeSoz(o.yuzde)}, {gun} gün daha. Kaynak: {o.kaynak}</small></span>{olaylar.length > 1 && <em aria-hidden>{(n % olaylar.length) + 1}/{olaylar.length}</em>}</button>}
   </div>;
 }

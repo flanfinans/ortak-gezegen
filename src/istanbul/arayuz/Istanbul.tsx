@@ -57,9 +57,11 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
   const macBitir = (kaydedildi: boolean, birakildi = false) => { if (kaydedildi) iz.birak(); else if (birakildi && iz.davet) void iz.iptal(); setMac(null); const m = motor.current; m?.S.zamanSec(zamanRef.current); if (m) { const s = m.S.kamera.su; m.S.kamera.git({ x: s.x, z: s.z, uz: 1600, az: s.az, eg: 0.36 }, az ? 0.01 : 2.4); } if (kaydedildi) { izle.current = true; setIzleSay((k) => k + 1); } };
   useEffect(() => kopru.durumDinle((d) => { if (deneme && d.deneme) setKomut((k) => (k?.no === d.deneme!.no ? k : d.deneme!)); }), [deneme]);
   useEffect(() => { if (komut?.ad === 'mac' && !macRef.current && hazir && oyun.hazir) macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'sim', ucret: 2000 }); if (komut?.ad === 'izleyici' && hazir && !iz.davet) void iz.ac(); }, [komut, hazir, oyun.hazir]); // eslint-disable-line react-hooks/exhaustive-deps
+  // deneme çubuğu hangi düğmenin işe yaradığını bilsin
+  useEffect(() => { if (!deneme) return; yerelBellek.yaz('ist-ekran', mac ? 'mac' : hazir ? 'sehir' : null); return () => yerelBellek.yaz('ist-ekran', null); }, [deneme, !!mac, hazir]); // eslint-disable-line react-hooks/exhaustive-deps
   // —— yaşayan şehir: hava, süren olaylar, sokak görüntüsü
   const [havaAcik, setHavaAcik] = useState(() => yerelBellek.oku(HAVA) !== '0'), [zorlaKar, setZorlaKar] = useState(false), [sokak, setSokak] = useState<SokakBilgi | null>(null), sokakRef = useRef(sokak), [sokakHata, setSokakHata] = useState(''), igne = useRef<HTMLDivElement>(null), sokakNo = useRef(0); sokakRef.current = sokak;
-  const suren = useMemo(() => surenOlaylar(oyun.girdi.olaylar, olaylar, oyun.simdi), [oyun.girdi.olaylar, olaylar, oyun.simdi]), havaSaati = useYasayanSehir(hazir ? motor.current?.S ?? null : null, oyun.hava, suren, oyun.simdi, havaAcik, zorlaKar ? 'kar' : null);
+  const suren = useMemo(() => surenOlaylar(oyun.girdi.olaylar, olaylar, oyun.simdi), [oyun.girdi.olaylar, olaylar, oyun.simdi]), gorunenHava = useYasayanSehir(hazir ? motor.current?.S ?? null : null, oyun.hava, suren, oyun.simdi, havaAcik, zorlaKar ? 'kar' : null);
   useEffect(() => { if (komut?.ad === 'kar') setZorlaKar((k) => !k); }, [komut]);
   const olayaGit = (o: SehirOlayi) => { const m = motor.current; if (!m || m.yon.suren || harita) return; const y = olayYeri(o); setSokak(null); const deniz = o.tur === 'tanker' ? m.S.canli.ariza : null; m.S.kamera.git({ x: deniz?.x ?? y.x, z: deniz?.z ?? y.z, uz: o.tur === 'elektrik' || o.tur === 'trafik' ? 1500 : 1100, eg: 0.42 }, az ? 0.01 : 2.4); };
   const sokagaBak = (x: number, y: number) => {
@@ -165,7 +167,7 @@ export function Istanbul({ ev, onKapat }: { ev: EvBilgi; onKapat: () => void }) 
               : rakipHak ? <p className="ist-cam ist-cagri"><span><small>{adi(rakip(ben))} ödülünü henüz seçmedi</small></span></p> : null)}
         </div>
         {yerSemt && !harita && <button type="button" className="ist-yer" onClick={() => semtAc(yerSemt.id, false)}><Isaret kim={durum.semtler[yerSemt.id].sahip} /><b>{yerSemt.ad}</b><span>{yerSemt.ilce}</span></button>}
-        {!harita && !panel && <HaberBandi hava={oyun.hava} saat={havaSaati} acik={havaAcik} onHava={() => { setHavaAcik(!havaAcik); yerelBellek.yaz(HAVA, havaAcik ? '0' : null); }} olaylar={suren} an={oyun.simdi} azHareket={az} onOlay={olayaGit} />}
+        {!harita && !panel && <HaberBandi hava={gorunenHava} acik={havaAcik} onHava={() => { setHavaAcik(!havaAcik); yerelBellek.yaz(HAVA, havaAcik ? '0' : null); }} olaylar={suren} an={oyun.simdi} azHareket={az} onOlay={olayaGit} />}
         {sokak && !panel && !harita && <><div className="ist-igne" ref={igne} aria-hidden><i /></div><SokakKarti s={sokak} acabilir={kopru.yetenek('sokak')} hata={sokakHata} onIn={sokagaIn} onKapat={sokakKapa} /></>}
         {harita && <p className="ist-cam ist-aciklik"><span><Isaret kim="ferhat" />{adi('ferhat')}</span><span><Isaret kim="volkan" />{adi('volkan')}</span><span><Isaret kim={null} />Boş</span></p>}
         <p className="ist-kaynak">Harita verisi © OpenStreetMap katkıcıları</p>

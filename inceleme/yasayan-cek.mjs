@@ -26,7 +26,7 @@ try {
   // olaylar
   for (let i = 0; i < 6; i++) { await o.dugme('olay'); await bekle(i % 2 ? 1500 : 5200); if (i < 4) await o.cek(`2-olay-${i + 1}-sahne`); await o.bos(); const h = await o.yazi('.ist-son-haber'); olc(`olay ${i + 1}`, h, /Örnek: .*kira .*Kaynak: örnek veri/s); await o.f.click('.ist-son-haber'); await bekle(3600); if ([1, 3].includes(i)) { await o.f.evaluate(() => window.__ist.S.zamanSec('gece')); await bekle(2600); } await o.cek(`3-olay-${i + 1}-yer`); if ([1, 3].includes(i)) await o.f.evaluate(() => window.__ist.S.zamanSec('gunduz')); }
   await o.dugme('kar'); await o.git({ x: -3431, z: 2152, uz: 900, az: -0.3, eg: 0.34 }); await bekle(7000); await o.cek('4-kar'); await o.dugme('kar'); await bekle(500);
-  await o.f.click('.ist-hava'); await bekle(400); olc('açık hava', await o.yazi('.ist-hava'), /Haritada açık hava/); await o.c.close();
+  await o.f.click('.ist-hava'); await bekle(400); olc('açık hava', await o.yazi('.ist-hava'), /Açık hava .*Gerçekte/); await o.c.close();
   // telefon
   const t = await ac({ viewport: { width: 390, height: 844 }, hasTouch: true }, 'telefon'); await t.dugme('olay'); await bekle(3000); await t.bos(); await t.cek('5-telefon'); await t.git({ x: -3300, z: 1700, uz: 700, az: 0, eg: 0.6 }); await bekle(1800);
   await t.p.touchscreen.tap(190, 420); await bekle(90); await t.p.touchscreen.tap(192, 423); await bekle(2800); olc('telefonda çift dokunma', await t.yazi('.ist-sokak'), /Sokağa in/); await t.cek('6-telefon-sokak');

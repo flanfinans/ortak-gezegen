@@ -114,3 +114,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Çatıdaki "kırık" şeritler cumba ve çatı penceresi üstündeki küçük örtülerdi: ana çatıdan başka renkteydiler. Artık aynı renk ve aynı kiremit boyası.
 - Gece mor-pembe aydınlatma yalnız üç Boğaz köprüsünün kule ve kablolarında; yolları, Galata Köprüsü'nü ve Haliç metrosunu sıcak lamba aydınlatır.
 - Oran 1 ekranda uyarlanır kalite çözünürlüğü hiç düşürmez; yük artarsa yansıma, uzak ağaç ve gölge tazeleme azalır.
+
+## Küçük düzeltmeler ve deneme çubuğu (24.12.2026, üçüncü görev 5b ve 5d)
+- Dart programındaki seri adları ("Altıncı oyun") aynen durur. Yalnız İstanbul'un canlı maçında "6. seri" yazar, çünkü yanındaki büyük "Oyun 0–0" ile karışıyordu.
+- Teklif kartı açıkken 100 ve 140 kutlamasının yazısı çıkmaz, sesi çıkar. 180 ve bitiriş kutlaması öne geçer, kart arkasından döner.
+- Çubuk nötr koyu gri: oyunun altın, kırmızı ve kremini kullanmaz, yayında olmadığı belli olur. "Diğer" grubunda ana düğme yok; ikisi de geri planda.
+- Modül, yalnız denemede, hangi ekranda olduğunu çubuğa söyler (`ist-ekran`); yayında bu kayıt yapılmaz.

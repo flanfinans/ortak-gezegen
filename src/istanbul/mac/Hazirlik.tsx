@@ -14,7 +14,7 @@ export function Hazirlik({ oyun, yarim, onBasla, onSurdur, onKapat, children }: 
   const [bas, setBas] = useState<No>(() => (sonMac?.kazanan === adi('ferhat') ? 2 : 1)), [kaynak, setKaynak] = useState<KaynakId>('elle'), [ucret, setUcret] = useState(String(DART_MAC_DEGERI)), n = suren ? suren.macDegeri : /^\d{1,7}$/.test(ucret) ? Number(ucret) : NaN, tamam = n >= 1 && n <= DART_UCRET_AZAMI, du = oyun.durum.duello;
   const basla = () => onBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [ORANLAR.oyuncular.ferhat, ORANLAR.oyuncular.volkan], baslayan: bas, puan: BASLANGIC_PUANI }], { kaynak, ucret: n });
   return (
-    <Panel baslik="Canlı maç" ust={suren ? `${suren.ad}, ${suren.skor1 + suren.skor2 + 1}. maç` : 'Yeni seri açılacak'} onKapat={onKapat} alt={<button type="button" className="ist-dugme is-ana is-genis" disabled={!tamam} onClick={basla}>Maçı başlat</button>}>
+    <Panel baslik="Canlı maç" ust={suren ? `${suren.no}. seri, ${suren.skor1 + suren.skor2 + 1}. maç` : 'Yeni seri açılacak'} onKapat={onKapat} alt={<button type="button" className="ist-dugme is-ana is-genis" disabled={!tamam} onClick={basla}>Maçı başlat</button>}>
       {yarim && <div className="ist-yarim"><p><b>Yarım maç var</b><span>{yarim.ozet}</span></p><button type="button" className="ist-dugme" onClick={onSurdur}>Sürdür</button></div>}
       <h3>İlk oyuna kim başlıyor?</h3>
       <div className="ist-sekmeler" role="tablist">{(['ferhat', 'volkan'] as Taraf[]).map((t, i) => <button key={t} type="button" role="tab" aria-selected={bas === i + 1} onClick={() => setBas((i + 1) as No)}><Isaret kim={t} />{adi(t)}</button>)}</div>

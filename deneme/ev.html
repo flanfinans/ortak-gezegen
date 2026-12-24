@@ -5,47 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>İstanbul · yerel deneme</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #03050f; color: #e8ecff; font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #03050f; color: #d9dde0; font: 14px/1.35 -apple-system, system-ui, sans-serif; }
   #kap { position: fixed; inset: 0 0 var(--cubuk, 0px); }
   #yukleme { position: fixed; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none; z-index: 1; padding: 0 16px; }
-  #cubuk, #ac { position: fixed; z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); }
-  #cubuk { left: 0; right: 0; bottom: 0 !important; box-sizing: border-box; background: #0a0e1e; border-top: 1px solid #33406b; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
-  #dugmeler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
-  .ara { width: 1px; height: 22px; background: #33406b; }
-  #cubuk b { color: #ffb347; }
-  #not { margin: 4px 0 0; text-align: center; font-size: 12px; color: #9fb0e8; }
-  button, select { font: inherit; color: inherit; background: #1b2547; border: 1px solid #3d4c80; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-  button:hover { background: #27346a; }
-  #ac { right: 0; bottom: 42% !important; opacity: .8; border-radius: 8px 0 0 8px; padding: 6px; font-size: 12px; }
   [hidden] { display: none !important; }
+  /* Deneme çubuğu: oyunun altında ayrı, sakin bir şerit. Oyunun üstüne hiç binmez; tek dolu düğme o grubun ana işidir */
+  #cubuk { position: fixed; z-index: 2; inset: auto 0 0; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); background: #17191b; }
+  #cubuk button, #cubuk select, #ac { font: inherit; color: inherit; border: 0; border-radius: 7px; background: none; min-height: 34px; padding: 0 11px; cursor: pointer; white-space: nowrap; }
+  #cubuk button:focus-visible, #cubuk select:focus-visible, #ac:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  #gruplar { display: flex; align-items: center; background: #0d0e10; border-radius: 9px; padding: 3px; }
+  #gruplar button { min-height: 30px; color: #969da2; }
+  #gruplar button:hover { color: #fff; }
+  #gruplar button[aria-selected="true"] { background: #33383c; color: #fff; font-weight: 600; }
+  #gruplar .arka { font-size: 13px; }
+  .grup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  #cubuk .grup button:hover { background: #2a2e31; }
+  #cubuk .grup button.ana { background: #e4e7e9; color: #121416; font-weight: 600; margin-right: 4px; }
+  #cubuk .grup button.ana:hover { background: #fff; }
+  #cubuk .grup button[aria-disabled="true"], #cubuk .grup button.ana[aria-disabled="true"] { background: none; color: #6b7277; cursor: help; font-weight: 400; }
+  .grup label { display: flex; align-items: center; gap: 7px; color: #969da2; margin-right: 8px; }
+  #cubuk .grup select { background: #0d0e10; color: #fff; font-weight: 600; padding: 0 8px; }
+  .ayrac { width: 1px; height: 20px; background: #3a4044; margin: 0 6px; }
+  #not { flex: 1 1 300px; min-width: 0; margin: 0; color: #a9b0b5; }
+  #not.sonuc { color: #fff; }
+  #gizle { margin-left: auto; color: #969da2 !important; }
+  #gizle:hover { color: #fff !important; }
+  #ac { position: fixed; z-index: 2; right: 0; bottom: 42%; min-height: 0; padding: 9px 5px; border-radius: 7px 0 0 7px; background: #17191bd9; color: #c9ced2; font-size: 12px; writing-mode: vertical-rl; }
+  @media (max-width: 760px) {
+    #cubuk { gap: 6px; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
+    #gruplar { flex: 1; } #gruplar button { flex: 1; padding: 0 4px; font-size: 13px; min-height: 36px; }
+    #gizle { order: 1; margin: 0; padding: 0 6px !important; } .grup { order: 2; width: 100%; } .grup button { min-height: 40px !important; } .ayrac { display: none; }
+    #not { order: 3; flex-basis: 100%; font-size: 13px; min-height: 2.7em; }
+  }
 </style>
 </head>
 <body>
 <div id="kap"></div>
 <p id="yukleme">Yükleniyor…</p>
-<div id="cubuk" role="toolbar" aria-label="Deneme düğmeleri">
-  <div id="dugmeler">
-    <b>Deneme</b>
-    <select id="skor" aria-label="Maç skoru"><option value="4">5-4</option><option value="3">5-3</option><option value="2">5-2</option><option value="1">5-1</option><option value="0" selected>5-0</option></select>
-    <button type="button" id="kazan">Maç kazandım</button>
+<div id="cubuk" role="region" aria-label="Deneme çubuğu (yayında yoktur)">
+  <div id="gruplar" role="tablist" aria-label="Deneme grupları">
+    <button type="button" role="tab" data-ac="sonuc">Maç sonucu</button>
+    <button type="button" role="tab" data-ac="mac">Canlı maç</button>
+    <button type="button" role="tab" data-ac="sehir">Şehir</button>
+    <button type="button" role="tab" data-ac="diger" class="arka">Diğer</button>
+  </div>
+  <div class="grup" data-grup="sonuc" role="tabpanel" aria-label="Maç sonucu">
+    <label>Maç şu skorla bitsin <select id="skor"><option value="0" selected>5-0</option><option value="1">5-1</option><option value="2">5-2</option><option value="3">5-3</option><option value="4">5-4</option></select></label>
+    <button type="button" id="kazan" class="ana">Maç kazandım</button>
     <button type="button" id="kaybet">Maç kaybettim</button>
+    <i class="ayrac"></i>
     <button type="button" id="kap-otel">Otel kap</button>
-    <button type="button" id="duello">Düello</button>
-    <span class="ara"></span>
-    <button type="button" id="canli">Canlı maç başlat</button>
+    <button type="button" id="duello">Semt düellosu</button>
+  </div>
+  <div class="grup" data-grup="mac" role="tabpanel" aria-label="Canlı maç">
+    <button type="button" id="canli" class="ana">Canlı maç başlat</button>
     <button type="button" id="yuzseksen">180 at</button>
     <button type="button" id="kart">Şans kartı</button>
-    <button type="button" id="anlik">Anlık düello</button>
+    <button type="button" id="anlik">Maç içi düello</button>
     <button type="button" id="izleyici">İzleyici sayfası</button>
-    <button type="button" id="ay">Ay sonu</button>
-    <button type="button" id="olay">Olay</button>
+  </div>
+  <div class="grup" data-grup="sehir" role="tabpanel" aria-label="Şehir">
+    <button type="button" id="olay" class="ana">Şehir olayı</button>
     <button type="button" id="kar">Kar yağdır</button>
-    <span class="ara"></span>
+    <button type="button" id="ay">Ay sonu</button>
+  </div>
+  <div class="grup" data-grup="diger" role="tabpanel" aria-label="Diğer">
     <button type="button" id="bastan">Başa al</button>
     <button type="button" id="eski">Eski panel gibi aç</button>
-    <button type="button" id="gizle" aria-label="Deneme çubuğunu gizle">✕</button>
   </div>
-  <p id="not">Uydurma veri; gerçek kayıtlara dokunmaz. Sayfayı yenilemek de başa alır.</p>
+  <p id="not" role="status"></p>
+  <button type="button" id="gizle">Küçült</button>
 </div>
 <button type="button" id="ac" hidden>Deneme</button>
 <script src="/ev.js"></script>

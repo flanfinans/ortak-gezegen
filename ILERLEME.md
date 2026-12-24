@@ -6,10 +6,18 @@
 Görev metni: `istanbul-oyunu-ornek/GOREV-3.md`. Yerel dal `istanbul-oyunu`, hiçbir yere gönderilmedi.
 
 - [x] 5c görüntü kırılması
-- [ ] 5b küçük düzeltmeler, 5d deneme çubuğu
+- [x] 5b küçük düzeltmeler, 5d deneme çubuğu
 - [ ] 5g ortak canlı maç, 5e ve 5f ekrandan okuma
 - [ ] 1–5 ortak sahnede İstanbul dünyası
 - [ ] 6 teslim
+
+### 5b ve 5d · Küçük düzeltmeler ve deneme çubuğu
+- Hava kutusu: yazı ile harita ayrı yerden besleniyordu, artık tek işlevden çıkıyor (`sahneHavasi`). Kar yağarken "-1° kar yağışlı" yazar; açık hava seçilince büyük yazı "Açık hava", küçüğü "Gerçekte 9° …".
+- "Altıncı oyun": hata değildi, serinin adıydı (6. serinin 8. maçı); gerçek maçta da böyle yazıyordu. Karışmasın diye canlı maçta artık "6. seri · 8. maç".
+- Maç içi düello 0-0'da yalnız deneme düğmesiyle açılıyordu. Sınama 400 maçta bütün skorlara baktı: yalnız 3-3 ve 4-4. Deneme düğmesi de artık maçı 3-3'e getiriyor, teklifi asıl akış açıyor.
+- Teklif açıkken arkada "100" yazısı çıkmaz; büyük kutlama gelirse teklif o bitene kadar bekler. "Ferhat kabul" yazısı sarı üstünde beyazdı, koyu oldu.
+- Galata Köprüsü'nün mor yolu 5c'de düzeldi.
+- Deneme çubuğu: dört grup, aynı anda biri açık, tek dolu düğme, tek satır açıklama. İşe yaramayan düğme soluk ve basınca nedenini söyler. "Küçült" ile tek dokunuşta kapanır; oyunun üstüne hiç binmez. Deneme: `node inceleme/cubuk-cek.mjs` (masaüstü, 5120×1440, telefon; 28 madde).
 
 ### 5c · Görüntü kırılması, önce ve sonra
 Ölçü: 5120×1440, oran 1. Kamera dört yolda çok yavaş oynar, dünya durur; art arda üç karede gidip gelen pikseller sayılır (on binde). "İdeal", aynı yolun piksel başına 16 örnekli hali: hareketin kendi doğal payı. Sonuç ideale eşit ya da altındaysa titreme kalmamış demektir.
