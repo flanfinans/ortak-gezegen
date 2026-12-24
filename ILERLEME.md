@@ -9,7 +9,20 @@ Görev metni: `istanbul-oyunu-ornek/GOREV-3.md`. Yerel dal `istanbul-oyunu`, hi�
 - [x] 5b küçük düzeltmeler, 5d deneme çubuğu
 - [x] 5g ortak canlı maç, 5e ve 5f ekrandan okuma
 - [x] 1–5 ortak sahnede İstanbul dünyası
-- [ ] 6 teslim
+- [x] 6 teslim: `teslim-3/`, `YAYIN.md`, `Istanbul-Deneme.command`
+
+### Nasıl bakılır
+`Istanbul-Deneme.command` dosyasına çift tıkla. Ortak gezegen açılır, arkasında İstanbul durur; dokununca uçulur. Alttaki "Deneme" çubuğu örnek olayları başlatır. Şehre doğrudan girmek için adresin sonuna `?istanbul=1` yaz.
+
+`teslim-3/` klasöründe: `gunduz.png`, `gece.png`, `gunduz-yakin.png`, `gece-yakin.png`, `genis-gunduz.png`, `genis-gece.png` (5120×1440), `telefon-gunduz.png`, `telefon-gece.png`, `ucus-gunduz.mp4`, `ucus-gece.mp4`, `ucus-telefon.mp4` ve 5c'nin önce/sonra kayıtları.
+
+### Üçüncü görev · eksik kalanlar
+- Ekrandan okuma gerçek Autodarts penceresiyle canlı maçta denenmedi; örnek görüntüler ve sahte skor ekranıyla denendi.
+- Görüntü kırılması ölçümle düzeldi; Odyssey ekranında gözle bakmak Ferhat'a kaldı.
+- Gerçek iPhone'da denenmedi; telefon sonuçları Mac'te telefon boyu pencereden.
+- Ortak canlı maç iki ayrı pencereyle, aynı Mac'te denendi; iki ayrı evden, gerçek Supabase üzerinden denenmedi.
+- `Istanbul-Deneme.command` dosyasına çift tıklama denenmedi (görev `open` komutunu yasaklıyor); yazımı ve açtığı sunucu denendi.
+- Panel tarafındaki yeni işlemler yazılmadı, SQL çalıştırılmadı, hiçbir şey yayınlanmadı. Adımlar `YAYIN.md` içinde.
 
 ### 1–5 · Ortak sahnede İstanbul dünyası
 - Ortak gezegenin arkasında, ondan büyük, üstü düz bir maket. Kıyı, tepeler, bina yoğunluğu, semt sınırları, simgeler ve vapur hatları oyunun gerçek harita verisinden küçültüldü (`node scripts/istanbul/dunya.mjs` → `varliklar/dunya.bin` 450 KB, `dunya-renk.webp` 79 KB).
@@ -29,6 +42,7 @@ Hız (bu Mac, Chrome; aynı bakış, `node inceleme/dunya-cek.mjs hiz`):
 
 - İlk açılış: sahne 352–391 ms'de hazır (İstanbul yokken), 355–356 ms (varken). Dünya yarım saniye sonra yüklenir; o sırada en çok bir-iki kare 33 ms sürüyor.
 - Giriş ve çıkış uçuşu 59,6–59,8 kare/sn. Dokunuştan 3 saniye sonra şehir hazır, 4,4 saniyede bulutlar tamamen kalkıyor (yerel sunucuda; internetten ilk giriş daha uzun sürer, o sırada bulutların üstünde ilerleme çizgisi durur).
+- Mac aynı anda dört video parçası işlerken ortak sahne yine 60 kare/sn; uçuş 30–44 kareye düşüyor ve şehir geç geliyor (5–17 sn). O sırada bulutlar kapalı kalıyor, boş ya da siyah ekran çıkmıyor.
 - Gerçek telefonda ölçülmedi.
 - Yolda bulunan üç kusur düzeldi: sahne ayarlarında hiç kayıt yokken yapılan ilk değişiklik sayfa yenilenene kadar görünmüyordu; simülatör maçında düello teklifi ara sıra hiç açılmıyordu (araya atış giriyordu); deneme çubuğu dizüstü genişliğinde iki satıra taşıp oyunun altını örtüyordu.
 - Son kontrol (24.12.2026): 191 birim testi, Python kural vektörleri, SQL, iki panelli maç (masaüstü ve telefon), ekrandan okuma, deneme çubuğu (üç boy), izleyici, hava ve olay, ev ağı: hepsi tamam. İki panelli maç testi 6 koşudan birinde ekran görüntüsü alırken zaman aşımına uğradı; o sırada Mac'te başka bir iş video işliyordu, sonraki 4 koşu temiz.

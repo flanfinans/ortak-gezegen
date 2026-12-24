@@ -195,7 +195,7 @@ html, body { margin: 0; height: 100%; background: #03050f; overflow: hidden; fon
 .og-istanbul.is-kisa svg { width: 22px; height: 22px; }
 .og-istanbul:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
 @media (pointer: coarse) { .og-istanbul.is-kisa { min-height: 44px; } }
-.og-kaynak { position: absolute; z-index: 3; right: 10px; bottom: 8px; font-size: 11px; color: rgba(190, 200, 235, 0.62); pointer-events: none; }
+.og-kaynak { position: absolute; z-index: 3; right: 10px; bottom: 10px; width: 118px; text-align: right; line-height: 1.35; font-size: 11px; color: rgba(190, 200, 235, 0.62); pointer-events: none; }
 /* Bulut perdesi: İstanbul'a giriş ve çıkış */
 .og-bulut { position: fixed; inset: 0; z-index: 60; overflow: hidden; --zemin: radial-gradient(120% 90% at 50% 38%, #fffaf0, #e4edf7 46%, #b9cde4); }
 .og-bulut.is-gece { --zemin: radial-gradient(120% 90% at 50% 42%, #6b6f9c, #2c3664 48%, #101a3c); }
