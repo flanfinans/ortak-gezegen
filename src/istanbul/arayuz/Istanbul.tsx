@@ -4,7 +4,7 @@ import { kopru, yerelBellek } from '../../kopru';
 import type { EvBilgi } from '../../ortak/kopruTipleri';
 import { macBasligi, ORANLAR, an, kilitli, otelSayisi, rakip, type Taraf, type Olay } from '../../ortak/istanbul/kurallar';
 import { KALITE, Sehir, type Kalite } from '../motor/sehir';
-import { girisIzi } from '../../ortak/telefon';
+import { girisIzi, telefonMu } from '../../ortak/telefon';
 import type { Zaman } from '../motor/isik';
 import type { Bakis } from '../motor/kamera';
 import { Etiketler } from './etiket';
@@ -100,7 +100,7 @@ export function Istanbul({ ev, ortak: ortakGelen, davetler, giris, onMacta, gece
 
   useEffect(() => {
     const k = kap.current!, tuval = document.createElement('canvas'); tuval.className = 'ist-tuval'; k.prepend(tuval); let bitti = false, kare = 0;
-    const secim = telefon && girisIzi.hafif() ? KALITE.hafif : telefon || ev.kalite === 'dusuk' ? KALITE.telefon : KALITE.yuksek, kal: Kalite = { ...secim, agac: { ...secim.agac } };
+    const secim = telefonMu() ? (girisIzi.enHafif() ? KALITE.enHafif : KALITE.hafif) : telefon || ev.kalite === 'dusuk' ? KALITE.telefon : KALITE.yuksek, kal: Kalite = { ...secim, agac: { ...secim.agac } };
     let S: Sehir; try { S = new Sehir(tuval, (ad) => kopru.istek('varlik', { ad }), kal); } catch { setHata('Bu tarayıcı 3B görüntüyü açamadı.'); return; }
     const kayip = (e: Event) => { e.preventDefault(); setHata('Ekran kartı görüntüyü bıraktı. Sayfayı yenile.'); }; tuval.addEventListener('webglcontextlost', kayip);
     const ro = new ResizeObserver(() => { if (S.hazir) S.boyut(); });

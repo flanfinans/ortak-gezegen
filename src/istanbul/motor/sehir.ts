@@ -27,11 +27,13 @@ import { Yansima } from './yansima';
 import { Ornekleme } from './ornekleme';
 import { atlasDizisi, rastgele } from './yardim';
 export type Kalite = { ad: string; oran: number; golge: number; zemin: number; r1: number; r0: number; agac: { yakin: number; orta: number; uzak: number }; bolge: number; bolgeDoku: number; cephe: 128 | 256; insaat: number; paket: number; yogun: [number, number]; /** zamansal örnekleme (ornekleme.ts); kapalıysa tuvalin kendi kenar yumuşatması */ zamanli: boolean };
-export const KALITE: Record<'yuksek' | 'telefon' | 'hafif', Kalite> = {
+export const KALITE: Record<'yuksek' | 'telefon' | 'hafif' | 'enHafif', Kalite> = {
   yuksek: { ad: 'yuksek', oran: 2, golge: 4096, zemin: 2048, r1: 2700, r0: 330, agac: { yakin: 85, orta: 240, uzak: 4200 }, bolge: 17000, bolgeDoku: 1, cephe: 256, insaat: 5, paket: 30, yogun: [4200, 15000], zamanli: true },
   telefon: { ad: 'telefon', oran: 1.5, golge: 1024, zemin: 1024, r1: 1700, r0: 170, agac: { yakin: 45, orta: 130, uzak: 2000 }, bolge: 8000, bolgeDoku: 2, cephe: 128, insaat: 3, paket: 10, yogun: [2600, 9000], zamanli: false },
-  // önceki giriş yarıda kaldıysa (ortak/telefon.ts); ad 'telefon' kalır, motor telefon ayarlarını kullanır
+  // gerçek telefonların varsayılanı (25.12.2026: iPhone 18 Pro 'telefon' ayarıyla açamadı, bununla açtı); ad 'telefon' kalır, motor telefon ayarlarını kullanır
   hafif: { ad: 'telefon', oran: 1, golge: 512, zemin: 512, r1: 1200, r0: 110, agac: { yakin: 28, orta: 80, uzak: 1100 }, bolge: 6000, bolgeDoku: 2, cephe: 128, insaat: 2, paket: 7, yogun: [1800, 6500], zamanli: false },
+  // önceki giriş yarıda kaldıysa (ortak/telefon.ts → girisIzi)
+  enHafif: { ad: 'telefon', oran: 1, golge: 256, zemin: 512, r1: 800, r0: 70, agac: { yakin: 15, orta: 45, uzak: 600 }, bolge: 4000, bolgeDoku: 4, cephe: 128, insaat: 1, paket: 4, yogun: [1200, 4500], zamanli: false },
 };
 export class Sehir {
   readonly r: THREE.WebGLRenderer; readonly sahne = new THREE.Scene(); veri: Veri; kamera!: Kamera; doku!: ZeminDoku; zemin!: Zemin; golge!: Golge; su!: Su; bina!: Binalar; agac?: Agaclar; simge!: Simgeler; canli!: Canli; isaret!: Isaretler; bayrak!: SemtBayraklari; t = 0; hazir = false; zaman: Zaman = 'gunduz'; private gecis: { a: Zaman; b: Zaman; t: number } | null = null;

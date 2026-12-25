@@ -1,5 +1,5 @@
 /**
- * Telefonda bellek: İstanbul açılırken arkadaki sahnelerin ekran kartı belleği bırakılır, yarıda kalan giriş hatırlanır.
+ * Telefonda bellek: İstanbul açılırken arkadaki sahnelerin ekran kartı belleği bırakılır.
  * Neden: iPhone'da ofis şehri + ortak gezegen + İstanbul aynı anda bellekte kalınca tarayıcı sayfayı kapatıp baştan açabiliyor.
  */
 import type * as THREE from 'three';
@@ -25,10 +25,10 @@ export function kartiBosalt(kok: THREE.Object3D) {
 }
 
 // Giriş izi: açılışta yazılır, şehir 25 sn sorunsuz çalışınca ya da çıkınca silinir. Bir sonraki girişte hâlâ duruyorsa
-// önceki deneme yarıda kalmıştır; bu cihaz bu sürümde hafif görüntüyle açar.
-const IZ = 'ist-iz', HAFIF = 'ist-hafif';
+// önceki deneme yarıda kalmıştır; bu cihaz bu sürümde en hafif görüntüyle açar (daha eski telefonlar için).
+const IZ = 'ist-iz', EN_HAFIF = 'ist-en-hafif';
 export const girisIzi = {
-  basla() { if (yerelBellek.oku(IZ) === SURUM) yerelBellek.yaz(HAFIF, SURUM); yerelBellek.yaz(IZ, SURUM); },
+  basla() { if (yerelBellek.oku(IZ) === SURUM) yerelBellek.yaz(EN_HAFIF, SURUM); yerelBellek.yaz(IZ, SURUM); },
   bitir() { if (yerelBellek.oku(IZ) !== null) yerelBellek.yaz(IZ, null); },
-  hafif: () => yerelBellek.oku(HAFIF) === SURUM,
+  enHafif: () => yerelBellek.oku(EN_HAFIF) === SURUM,
 };
