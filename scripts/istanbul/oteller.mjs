@@ -8,6 +8,7 @@
 import v8 from 'node:v8';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { icindeCok, xz } from './ortak.mjs';
+import { goztepeEk } from './sinir-goztepe.mjs';
 import { semtKirasiTL } from './kira-kaynak.mjs';
 const oku = (y) => JSON.parse(readFileSync(y, 'utf8'));
 const S = oku('src/ortak/istanbul/semtler.json').semtler, N = oku('src/ortak/istanbul/oranlar.json').grupOtel, { poly } = v8.deserialize(readFileSync('.yerel-veri/semt-sinir.v8'));
@@ -33,7 +34,7 @@ const altKume = (a, b) => { const [k, u] = a.length < b.length ? [a, b] : [b, a]
 const GENIS = new Set(['Taksim', 'Galata', 'Sultanahmet', 'Şişli', 'Fatih', 'Topkapı', 'Maltepe', 'Kartal', 'Pendik', 'Tuzla', 'Üsküdar', 'Eyüp', 'Esentepe', 'Yıldız', 'Çakmak', 'Fener', 'Laleli', 'Karaköy', 'Levent', 'Ataşehir', 'Gazi Mahallesi', 'Turgut Reis', 'Nişantaşı', 'Merter', 'Yeşilyurt', 'Göztepe', 'Cihangir', 'Bostancı']);
 const yakin = (s, m) => Math.hypot(s.x - m[0], s.z - m[1]) < 2500, sozcuk = (metin, ad) => ` ${sadele(metin)} `.includes(` ${sadele(ad)} `), sadele = (a) => a.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]+/g, ' ').trim();
 const adindan = (o) => { for (const metin of [[o.ad], (o.adres ?? []).slice(0, 2)]) for (const t of metin) { const i = S.findIndex((s) => !GENIS.has(s.ad) && sozcuk(t, s.ad) && yakin(s, o.m)); if (i >= 0) return i; } };
-const yer = (m) => poly.findIndex((p) => p.some((q) => icindeCok(q, ...m)));
+const yer = (m) => goztepeEk(...m) ? S.findIndex((s) => s.id === 'goztepe') : poly.findIndex((p) => p.some((q) => icindeCok(q, ...m)));
 
 const ham = oku('.yerel-veri/otel-ham.json').filter((o) => !/[^\u0000-\u024f\u2010-\u2030]/.test(o.t.name) && (o.t.tourism === 'hotel' || TUR.test(o.t.name))).map((o) => {
   const t = o.t, ad = t.name, p = (t.wikidata || t.wikipedia ? 6 : 0) + (+(String(t.stars ?? '').match(/\d/)?.[0] ?? 0)) * 1.2 + (t.brand ? 4 : 0) + (t.website || t['contact:website'] ? 2 : 0) + (t.phone || t['contact:phone'] ? 1 : 0) + (TUR.test(ad) ? 2 : -1) + (t.tourism === 'hotel' ? 1 : 0) + (o.id[0] === 'a' ? 1.5 : 0) + (ad === ad.toLowerCase() ? -1 : 0);

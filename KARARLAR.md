@@ -237,3 +237,7 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yeni kira 27 Aralık 2026 gecesinden başlar (`oranlar.json` → `apartmanKira.baslangic`); önceki gecelerin hesabı, alımlar, başlangıç semtleri değişmez. Kodda iki bina türünün de adı hâlâ "otel" parselidir.
 - Ekranda ikisinin ortak adı "bina". Taraftarlardan ve imar affından gelen, günde 1 akçelik "ev" ayrı bir şeydir.
 - Ad binanın numarasına bağlıdır; `oteller.json` yeniden üretilirse kimin hangi oteli olduğu değişebilir.
+
+## Göztepe'nin sınırı
+- Semt sınırları resmî mahalle sınırlarıdır; tek istisna Göztepe (Ferhat, 25 Aralık 2026). Göztepe Parkı ve doğusundaki sokaklar resmî olarak Caddebostan'dadır, halk arasında Göztepe'dir; oyunda Göztepe'ye geçti (`scripts/istanbul/sinir-goztepe.mjs`).
+- Komşuluklar, bina sayıları ve fiyatlar değişmedi. O alanda duran üç Caddebostan oteli haritada Caddebostan'ın içine taşındı.
