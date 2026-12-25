@@ -29,8 +29,16 @@ export function izleyiciKur(a: { taban: () => string; dosya: IzleyiciAyar['dosya
     async oyuncu(i: IncomingMessage, govde: Buffer): Promise<{ kod: number; veri: unknown }> {
       if (!yerelMi(i) || !anahtarli(i.headers['x-deneme'])) return { kod: 403, veri: { hata: 'Bu işlem yalnız deneme bilgisayarında.' } };
       try {
-        const v = JSON.parse(govde.toString('utf8')) as { ne?: string; yayin?: unknown; baslangic?: unknown; ben?: string; sqlsiz?: boolean; ad?: unknown; veri?: unknown; yatay?: unknown; dikey?: unknown; saat?: unknown; n?: unknown; dur?: unknown; ok?: unknown; sil?: unknown; oda?: unknown }, kim = v.ben === 'volkan' ? 'volkan' : 'ferhat';
+        const v = JSON.parse(govde.toString('utf8')) as { ne?: string; yayin?: unknown; baslangic?: unknown; ben?: string; sqlsiz?: boolean; ad?: unknown; veri?: unknown; yatay?: unknown; dikey?: unknown; saat?: unknown; final?: unknown; id?: unknown; n?: unknown; dur?: unknown; ok?: unknown; sil?: unknown; oda?: unknown }, kim = v.ben === 'volkan' ? 'volkan' : 'ferhat';
         if (v.ne === 'ac') { const d = await oda.ac(kim); if (v.sqlsiz) return { kod: 200, veri: { baglanti: `${a.taban()}izle#${d.kod}`, kapanir: d.kapanir } }; const g = randomBytes(16).toString('base64url'); await oda.ek({ gorsel: g }); return { kod: 200, veri: { baglanti: `${a.taban()}izle?d=${g}#${d.kod}`, kapanir: d.kapanir, davetiye: true } }; }
+        const plan = (p: { id: number; saat: number; final: boolean; acan: string; kod: string; gorsel: string }) => ({ id: p.id, saat: p.saat, final: p.final, acan: p.acan, baglanti: `${a.taban()}izle?d=${p.gorsel}#${p.kod}` });
+        if (v.ne?.startsWith('plan-') && v.sqlsiz) return { kod: 503, veri: { hata: 'İleri tarihli davetiye bu panelde henüz yok.' } };
+        if (v.ne === 'plan-ekle') return { kod: 200, veri: plan(oda.planEkle(kim, v.saat, v.final)) };
+        if (v.ne === 'plan-gorsel') return { kod: 200, veri: oda.planGorsel(v.id, v) };
+        if (v.ne === 'plan-liste') return { kod: 200, veri: oda.planListe().map(plan) };
+        if (v.ne === 'plan-iptal') return { kod: 200, veri: oda.planIptal(v.id) };
+        if (v.ne === 'plan-beklet') return { kod: 200, veri: oda.planBeklet() };
+        if (v.ne === 'plan-basla') { const p = await oda.planBasla(v.id); return { kod: 200, veri: p && { baglanti: `${a.taban()}izle?d=${p.gorsel}#${p.kod}`, kapanir: p.kapanir, final: p.final } }; }
         if (v.ne === 'ek') return { kod: 200, veri: await oda.ek({ yatay: v.yatay, dikey: v.dikey, saat: v.saat }) };
         if (v.ne === 'gorsel-liste') return { kod: 200, veri: oda.gorselListe() };
         if (v.ne === 'gorsel-oku') return { kod: 200, veri: { veri: oda.gorselOku(v.ad) } };

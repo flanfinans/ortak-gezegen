@@ -10,7 +10,7 @@ import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
 import type { EskiSonuc, Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
 import type { Dokum } from './istanbul/dokum';
-import type { Adlar, GorselAd, Izleyen, MesajEki, Sayi, Yayin } from './istanbul/izleyici';
+import type { Adlar, GorselAd, Izleyen, MesajEki, Sayi, Yayin, Plan } from './istanbul/izleyici';
 import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
@@ -93,6 +93,8 @@ export type IslemVeri = {
   'davetiye-liste': Record<string, never>; 'davetiye-oku': { ad: GorselAd }; 'davetiye-yaz': { ad: GorselAd; veri: string | null };
   /** Dikey davetiyeyi telefona ya da bilgisayara indirir; ev sahibinin içinde biter */
   'davetiye-indir': { veri: string };
+  /** ileri tarihli davetiye (istanbul-3.sql): saat ms · gorsel ikisini ayrı ayrı alır · basla: başlayan maçın davetine çevirir · beklet: bırakılan maçtan sonra davet açık kalır · paylas: ev sahibi son listedeki bağlantıyı kullanır */
+  'plan-ekle': { saat: number; final: boolean }; 'plan-gorsel': { id: number; yatay?: string; dikey?: string }; 'plan-liste': Record<string, never>; 'plan-iptal': { id: number }; 'plan-basla': { id: number }; 'plan-beklet': Record<string, never>; 'plan-paylas': { id: number };
   /** Google Sokak Görünümü: modül yalnız enlem ve boylam verir, sınırı ve bağlantıyı ev sahibi kurar */
   sokak: { enlem: number; boylam: number };
   /** Ortak canlı maç ('canli' yeteneği). Kim olduğunu sunucu oturumdan bilir. Açık maç varsa yenisi açılmaz, ona katılınır. ba: ilk oyuna başlayan, u: yeni seri için maç değeri */
@@ -118,13 +120,14 @@ export type IslemCevap = {
   'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen; mesaj?: MesajEki; tahta?: { kapali: boolean; var: boolean; resim: boolean } } | { acik: false };
   'izleyici-kapat': unknown; 'izleyici-mesaj': unknown; 'izleyici-tahta': unknown;
   'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
+  'plan-ekle': Plan; 'plan-gorsel': boolean; 'plan-liste': Plan[]; 'plan-iptal': boolean; /** null: plan öbür panelde başladı ya da süren maç var */ 'plan-basla': { baglanti: string; kapanir: number; final: boolean } | null; 'plan-beklet': boolean; 'plan-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean };
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
 /** Tahta görüntüsünün genel kapatma satırı: false ise izleyicilere hiç görüntü gitmez, düğmesi de görünmez */
 export const TAHTA_YAYINI_ACIK = true;
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 'plan-basla', 'plan-beklet', 'plan-paylas', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
 
 // ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
 /** 1 Ferhat, 2 Volkan */

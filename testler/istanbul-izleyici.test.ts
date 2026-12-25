@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { izleyiciSunucusu, SINIR } from '../ev-sahibi/izleyici-sunucu';
-import { GelenGidenIzci, IzleyiciOdasi, adDenetle, gelenGidenYazi, yayinDenetle, yayinMaci, type Izleyen, type IzleyenKisi, type Yayin } from '../src/ortak/istanbul/izleyici';
+import { ayniGun, gunYazi, planAni, saatYazi, yakinPlan, GelenGidenIzci, IzleyiciOdasi, adDenetle, gelenGidenYazi, yayinDenetle, yayinMaci, type Izleyen, type IzleyenKisi, type Yayin } from '../src/ortak/istanbul/izleyici';
 import { ORANLAR, SEMTLER } from '../src/ortak/istanbul/kurallar';
 import { qrUret } from '../src/ortak/qr';
 
@@ -107,4 +107,16 @@ test('sunucu: görülme seyrek yazılır, sahte çıkış sayılmaz, çıkış s
   const kez = new Map<string, number>(); for (const [g] of nab) for (const b of g) kez.set(b, (kez.get(b) ?? 0) + 1); assert.equal(kez.size, 50); assert.ok(Math.max(...kez.values()) <= 6, 'kişi başına 10 saniyede en çok bir'); assert.ok(nab.length <= 31, `60 saniyede ${nab.length} yazma`);
   const n = nab.length; await isle(iste('/izle/cik', { k: a.kod, b: kod() }), 'kotu'); assert.equal(nab.length, n, 'hiç gelmemiş biri çıkamaz'); await isle(iste('/izle/cik', { k: a.kod, b: l[0] }), 'ev0'); assert.deepEqual(nab.at(-1)![1], [l[0]]);
   let son = 0; for (let i = 0; i < SINIR.cikKisi + 1; i++) son = (await isle(iste('/izle/cik', { k: a.kod, b: l[1] }), 'ev1'))!.status; assert.equal(son, 429); assert.equal((await isle(iste('/izle/cik', { k: a.kod, b: l[2] }, { 'sec-fetch-site': 'cross-site' }), 'ev2'))!.status, 403);
+});
+
+test('ileri tarihli davetiye: günü gelince aynı bağlantı maçı gösterir, bırakılan maçta ölmez', async () => {
+  const { s, oda } = kur(), p = oda.planEkle('ferhat', T0 + 48 * SAAT, true), b = await oda.bak(p.kod); assert.equal(b?.plan, true); assert.equal(b?.saat, T0 + 48 * SAAT); assert.equal(b?.yayin, null);
+  const bu = await oda.ac('ferhat'); oda.yay(yayin(0)); assert.equal((await oda.bak(p.kod))?.plan, true, 'arada oynanan maç planı etkilemez'); assert.equal(await oda.planBasla(p.id), null, 'günü gelmedi'); oda.iptal(); assert.equal(await oda.bak(bu.kod), null); assert.ok(await oda.bak(p.kod));
+  s.t = T0 + 47 * SAAT; const d = await oda.planBasla(p.id); assert.equal(d?.final, true); assert.equal(d?.kod, p.kod); const y = await oda.bak(p.kod); assert.equal(y?.plan, undefined); assert.notEqual(y?.surum, b?.surum); assert.equal(oda.planListe().length, 0);
+  const m = { b: s.t, z: s.t }; assert.equal(oda.yay(yayin(0, m)).acik, true); assert.equal(oda.planBeklet(), true); assert.equal((await oda.bak(p.kod))?.yayin, null); assert.equal(oda.yay(yayin(0, { b: s.t + 60_000, z: s.t + 60_000 })).acik, true, 'sonraki maça bağlanır');
+  const q = oda.planEkle('volkan', s.t + SAAT, false); s.t += 8 * SAAT; assert.equal(await oda.bak(q.kod), null, 'oynanmayan plan 6 saat sonra kapanır');
+});
+test('ileri tarih yazıları İstanbul saatiyle; maç başlarken en yakın plan bağlanır', () => {
+  const an = planAni('2026-12-27', '21:00')!; assert.equal(an, Date.UTC(2026, 11, 27, 18)); assert.equal(gunYazi(an), '27 Aralık Pazar'); assert.equal(saatYazi(an), '21.00'); assert.equal(saatYazi(planAni('2027-01-01', '00:05')!), '00.05'); for (const [g, t] of [['', '21:00'], ['2026-12-27', ''], ['27.12.2026', '21:00'], ['2026-13-40', '21:00']]) assert.equal(planAni(g, t), null);
+  assert.equal(ayniGun(an, an + 2 * SAAT), true); assert.equal(ayniGun(an, an + 4 * SAAT), false); const l = [{ saat: an }, { saat: an + 24 * SAAT }]; assert.equal(yakinPlan(l, an - SAAT), l[0]); assert.equal(yakinPlan(l, an + 5 * SAAT), l[0]); assert.equal(yakinPlan(l, an + 23 * SAAT), l[1]); assert.equal(yakinPlan(l, an + 12 * SAAT), null);
 });

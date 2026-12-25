@@ -4,14 +4,15 @@ import { kopru, yerelBellek } from '../../kopru';
 import { SEMTLER, type Durum, type Taraf } from '../../ortak/istanbul/kurallar';
 import { macPaketle, type MacOlayi } from '../../ortak/istanbul/mac';
 import { davetiyeHazirla, fotograf, hazirGorsel, type Davetiye } from './davetiye';
+import { yakinPlan } from '../../ortak/istanbul/izleyici';
 import type { Adlar, GorselAd, Izleyen, MesajEki, Sayi, Yayin } from '../../ortak/istanbul/izleyici';
 import { qrYolu } from '../../ortak/qr';
 import { adi } from '../arayuz/mantik';
 import { Isaret } from '../arayuz/parca';
 
 const YEREL = 'ist-davet', ARALIK = 4000;
-type Davet = { baglanti: string; kapanir: number; /** görseli eklenebilir */ davetiye?: boolean; final?: boolean };
-export type Izleyiciler = { var: boolean; davet: Davet | null; sayi: Sayi; /** açık davetin izleyenleri (bu panel açmamış olsa da) ve bağlı olduğu maçın başlangıcı */ izleyen: Izleyen | null; b: number | null; /** son mesajlar; eski veritabanında null */ mesaj: MesajEki | null; /** n: o kişiyi sustur · null: bütün mesajları kapat */ mesajAyar: (n: number | null, dur: boolean) => void; /** dart tahtası izleyicilere gidiyor mu; eski veritabanında null */ tahta: { kapali: boolean; var: boolean; resim: boolean } | null; tahtaAyar: (dur: boolean) => void; /** ortak maç ekranı açıkken daveti öbür panel açmış olabilir */ dinle: (v: boolean) => void; adlar: Adlar; mesgul: boolean; not: string; /** bu maçın davetiyesi; hazırlanana kadar null */ gorsel: Davetiye | null; /** final: kazanılınca seriyi bitirecek set · saat: söylenen başlama saati (ms) */ ac: (o: { final: boolean; saat: number | null }) => Promise<void>; /** kaynak görseller değişince davetiye yeniden hazırlanır */ gorselYenile: () => Promise<void>; indir: () => Promise<void>; iptal: () => Promise<void>; paylas: () => Promise<void>; yay: (y: Yayin) => void; /** maç kapandı: davet izleyicide 2 saat daha açık kalır, burada unutulur */ birak: () => void };
+type Davet = { baglanti: string; kapanir: number; /** görseli eklenebilir */ davetiye?: boolean; final?: boolean; /** ileri tarihli davetiyeden geldi: maç bırakılınca kapanmaz */ plan?: boolean };
+export type Izleyiciler = { /** maç başladı: saati gelen ileri tarihli davetiye varsa bu maça bağlanır */ planBagla: () => Promise<boolean>; /** maç bırakıldı */ birakildi: () => void; var: boolean; davet: Davet | null; sayi: Sayi; /** açık davetin izleyenleri (bu panel açmamış olsa da) ve bağlı olduğu maçın başlangıcı */ izleyen: Izleyen | null; b: number | null; /** son mesajlar; eski veritabanında null */ mesaj: MesajEki | null; /** n: o kişiyi sustur · null: bütün mesajları kapat */ mesajAyar: (n: number | null, dur: boolean) => void; /** dart tahtası izleyicilere gidiyor mu; eski veritabanında null */ tahta: { kapali: boolean; var: boolean; resim: boolean } | null; tahtaAyar: (dur: boolean) => void; /** ortak maç ekranı açıkken daveti öbür panel açmış olabilir */ dinle: (v: boolean) => void; adlar: Adlar; mesgul: boolean; not: string; /** bu maçın davetiyesi; hazırlanana kadar null */ gorsel: Davetiye | null; /** final: kazanılınca seriyi bitirecek set · saat: söylenen başlama saati (ms) */ ac: (o: { final: boolean; saat: number | null }) => Promise<void>; /** kaynak görseller değişince davetiye yeniden hazırlanır */ gorselYenile: () => Promise<void>; indir: () => Promise<void>; iptal: () => Promise<void>; paylas: () => Promise<void>; yay: (y: Yayin) => void; /** maç kapandı: davet izleyicide 2 saat daha açık kalır, burada unutulur */ birak: () => void };
 const BOS_SAYI: Sayi = { ferhat: 0, volkan: 0 }, BOS_AD: Adlar = { ferhat: [], volkan: [] };
 
 /** İzleyicinin göreceği kayıt: skor, tur puanları, semtler kimde. Maç değeri ve başka hiçbir bilgi girmez */
@@ -41,13 +42,18 @@ export function useIzleyiciler(): Izleyiciler {
   /** Davetiyeyi hazırlar ve bağlantının önizlemesine koyar; olmazsa davet görselsiz çalışır */
   const gorselKoy = async (d: Davet, gonder2: boolean) => { if (!d.davetiye) return; try { const g = await davetiyeHazirla(!!d.final); if (gonder2) { await kopru.istek('izleyici-davetiye', { yatay: g.yatay }); await kopru.istek('izleyici-davetiye', { dikey: g.dikey }); } if (davetRef.current === d) setGorsel(g); } catch (e) { setNot(`Davetiye görseli hazırlanamadı: ${(e as Error).message || 'tekrar dene'}. Bağlantı görselsiz çalışır.`); } };
   useEffect(() => { if (davetRef.current?.davetiye) void gorselKoy(davetRef.current, false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const ac = (o: { final: boolean; saat: number | null }) => is(async () => { const c = await kopru.istek('izleyici-davet', {}), d: Davet = { baglanti: c.baglanti, kapanir: c.kapanir, ...(c.davetiye ? { davetiye: true, final: o.final } : {}) }; yeni.current = !!son.current; setGorsel(null); sakla(d); if (c.davetiye && o.saat) await kopru.istek('izleyici-davetiye', { saat: o.saat }).catch(() => null); await gorselKoy(d, true); });
+  const planBagla = async () => {
+    if (davetRef.current || !yetenek) return false;
+    try { const p = yakinPlan(await kopru.istek('plan-liste', {}), Date.now()); if (!p || davetRef.current) return false; const c = await kopru.istek('plan-basla', { id: p.id }); if (!c) return false; const d: Davet = { baglanti: c.baglanti, kapanir: c.kapanir, davetiye: true, final: c.final, plan: true }; yeni.current = !!son.current; setGorsel(null); sakla(d); void gonder(); void gorselKoy(d, false); return true; } catch { return false; /* panel ya da veritabanı eski: plan yok */ }
+  };
+  const birakildi = () => { const d = davetRef.current; if (!d) return; if (!d.plan) { void iptal(); return; } son.current = null; yeni.current = false; void kopru.istek('plan-beklet', {}).catch(() => null); };
+  const ac = (o: { final: boolean; saat: number | null }) => is(async () => { if (await planBagla()) { setNot('Önceden gönderdiğin davetiye bu maça bağlandı.'); return; } const c = await kopru.istek('izleyici-davet', {}), d: Davet = { baglanti: c.baglanti, kapanir: c.kapanir, ...(c.davetiye ? { davetiye: true, final: o.final } : {}) }; yeni.current = !!son.current; setGorsel(null); sakla(d); if (c.davetiye && o.saat) await kopru.istek('izleyici-davetiye', { saat: o.saat }).catch(() => null); await gorselKoy(d, true); });
   const gorselYenile = () => is(async () => { if (davetRef.current) await gorselKoy(davetRef.current, true); });
   const indir = () => is(async () => { if (gorsel) await kopru.istek('davetiye-indir', { veri: gorsel.dikey }); });
   const iptal = () => is(async () => { await kopru.istek('izleyici-kapat', {}); sakla(null); setNot('Davet iptal edildi; bağlantı artık açılmaz.'); });
   const paylas = () => is(async () => { const c = await kopru.istek('izleyici-paylas', {}); setNot(c.yol === 'kopyalandi' ? 'Bağlantı kopyalandı.' : c.yol === 'olmadi' ? 'Kopyalanamadı; QR kodu okut.' : ''); });
   const birak = useCallback(() => { son.current = null; yeni.current = false; sakla(null); setNot(''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return { var: yetenek, davet, sayi, izleyen, b, mesaj, mesajAyar, tahta, tahtaAyar, dinle, adlar, mesgul, not, gorsel, ac, gorselYenile, indir, iptal, paylas, yay, birak };
+  return { planBagla, birakildi, var: yetenek, davet, sayi, izleyen, b, mesaj, mesajAyar, tahta, tahtaAyar, dinle, adlar, mesgul, not, gorsel, ac, gorselYenile, indir, iptal, paylas, yay, birak };
 }
 
 const Qr = ({ metin }: { metin: string }) => { const q = useMemo(() => qrYolu(metin), [metin]); return <svg className="iz-qr" viewBox={`0 0 ${q.n} ${q.n}`} role="img" aria-label="İzleyici sayfasının QR kodu" shapeRendering="crispEdges"><rect width={q.n} height={q.n} fill="#fff" /><path d={q.yol} fill="#0b1118" /></svg>; };
@@ -57,7 +63,7 @@ export const Tribun = ({ sayi }: { sayi: Sayi }) => (toplam(sayi) ? <p className
 /** "21:00" → bugünün (geçtiyse yarının) o saati */
 function saatten(v: string) { const m = /^(\d\d):(\d\d)$/.exec(v); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d.getTime() < Date.now() - 1_800_000) d.setDate(d.getDate() + 1); return d.getTime() - Date.now() < 17.5 * 3_600_000 ? d.getTime() : null; }
 /** Davetiyenin kaynak görselleri: herkes kendi fotoğrafını, ikisi de hazır görselleri değiştirir */
-function GorselAyari({ ben, onDegisti }: { ben: Taraf; onDegisti?: () => void }) {
+export function GorselAyari({ ben, onDegisti }: { ben: Taraf; onDegisti?: () => void }) {
   const [l, setL] = useState<{ ad: GorselAd; an: number }[] | null>(null), [not, setNot] = useState(''), [mesgul, setMesgul] = useState(false), hazir = l?.filter((g) => g.ad !== 'ferhat' && g.ad !== 'volkan') ?? [], benim = !!l?.some((g) => g.ad === ben);
   const oku = () => { if (!l) void kopru.istek('davetiye-liste', {}).then(setL).catch((e: Error) => setNot(e.message)); };
   const yap = async (f: () => Promise<string>) => { setMesgul(true); setNot(''); try { const n = await f(); setNot(n); onDegisti?.(); } catch (e) { setNot((e as Error).message || 'Olmadı, tekrar dene.'); } finally { setMesgul(false); } }, yaz = async (ad: GorselAd, veri: string | null) => setL(await kopru.istek('davetiye-yaz', { ad, veri }));

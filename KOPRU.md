@@ -212,3 +212,12 @@ const ev = ortakGezegenAc({
 ev.durumGonder(durum);   // ortak alan her değiştiğinde (Realtime ya da yoklama)
 ev.birak();              // katman kapanınca
 ```
+
+## İleri tarihli davetiye (`plan-*`, istanbul-3.sql)
+Hepsi oyuncunun oturumuyla aynı adlı işlevi çağırır; örnek: panelin `ortak_alan.py` dosyası.
+- `plan-ekle {saat, final}`: sunucu iki rastgele kod üretir, `ortak_istanbul_plan_ekle(kod, gorsel, saat, final)` çağırır → `{id, saat, final, acan, baglanti}`. Bağlantı: `https://<panel>/izle?d=<gorsel>#<kod>`.
+- `plan-gorsel {id, yatay?, dikey?}`, `plan-iptal {id}`, `plan-beklet {}` → doğru/yanlış.
+- `plan-liste {}` → aynı biçimde satırlar (veritabanının döndürdüğü `kod` ve `gorsel` bağlantıya çevrilir).
+- `plan-basla {id}` → `{baglanti, kapanir, final}` ya da null (öbür panel başlattı ya da süren maç var).
+- `plan-paylas {id}` sunucuya gitmez; `kopru-ev.ts` son listedeki bağlantıyı paylaşır.
+- `/izle/bak` cevabındaki `plan: true` alanı sayfaya geçirilir.

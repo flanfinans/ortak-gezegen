@@ -103,7 +103,7 @@ export async function ortakAlan() {
     try { cevap(...(await isle(i.method, u, govde, ben && HESAP[ben], i.headers.prefer))); } catch (e) { cevap(kod(e, ben), { code: e.code, message: e.message }); }
   });
   s.on('connection', () => { d.baglanti++; }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); d.adres = `http://127.0.0.1:${s.address().port}`;
-  d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) await db.exec(readFileSync('yayin/istanbul-2.sql', 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
+  d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
   /** Bir oyuncu adına biten maç yazar (dart programının yaptığı gibi) */
   d.say = async (sql, p) => (await db.query(sql, p)).rows; return d;
 }

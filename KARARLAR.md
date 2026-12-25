@@ -181,6 +181,12 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 
 # Beşinci görev (25.12.2026)
 
+## İleri tarihli davetiye (istanbul-3.sql, 25.12.2026)
+- Davetler bölümünden gün ve saat seçilir (en çok 90 gün sonrası, aynı anda en çok 10). Altın şeritte maçın günü ve saati, altında "Tıkla ve izle" yazar; hazır görsellerde de aynı şeridin üstüne yazılır.
+- Bağlantı günler önce gönderilir. Söylenen saate 6 saatten yakın başlayan ilk maça kendiliğinden bağlanır; arada oynanan maçlar onu etkilemez. Maç bırakılırsa bağlantı ölmez, sonraki maçı bekler. Oynanmazsa saatinden 6 saat sonra kapanır.
+- Davet kodu yalnız bu planlarda düz saklanır: günler sonra iki panelden de yeniden paylaşılabilsin diye. Maç başlayınca ya da iptalde silinir.
+- WhatsApp önizlemesinin başlığı "Ferhat – Volkan · İstanbul Dart Şampiyonası" oldu; "Şimdi" ileri tarihli davetiyede yanlış olurdu.
+
 ## Günlük kira (oranlar.json, sürüm 3)
 - Kira, setlerin önüne geçmesin diye ilk hâlinin dörtte birine indirildi (Ferhat'ın kararı, 25.12.2026). İlk hâliyle gelirin yalnız onda birinden azı setlerden geliyordu.
 - Bir otelin günlük kirası değer grubuna göre 3, 4, 7, 11, 18 akçe; fiyatı 500, 750, 1.200, 1.900, 3.000. Semtin sahibine yarısı kadar fazla gelir. Otel parasını kirayla aylar içinde çıkarır; asıl kazanç maçlardan gelir. Görevdeki "25–30 gün" hedefi bu kararla kalktı.

@@ -6,6 +6,7 @@ import { acikMi } from '../../ortak/istanbul/canli';
 import { Isaret } from '../arayuz/parca';
 import { davetSatirlari, kapanisHaberi, neZaman, type DavetSatiri } from './davet';
 import type { OrtakIstemci } from './ortak';
+import { Planlar } from './Planlar';
 import { Ses } from './ses';
 
 export const KART = 'ist-davet-kart';
@@ -41,6 +42,7 @@ export function DavetListesi({ d, onGir, onKapat }: { d: Davetler; onGir: (izle:
           <Isaret kim={s.acan} buyuk /><div><b>{s.baslik}</b><small>{neZaman(s.an, an)} · <Skor s={s} /></small><small className="dv-durum">{s.durum}</small>{s.karsi && <small>{s.karsi}</small>}</div>
           {s.acik && <p><button type="button" className="is-ana" onClick={() => onGir(false)}>{s.dugme}</button><button type="button" onClick={() => onGir(true)}>Yalnız izle</button>{s.vazgec && <button type="button" className={emin ? 'is-tehlike' : ''} onClick={() => { if (s.vazgec === 'iptal' && !emin) setEmin(true); else { setEmin(false); d.vazgec(s); } }}>{s.vazgec === 'olmaz' ? 'Şimdi olmaz' : emin ? 'Evet, iptal et' : 'Daveti iptal et'}</button>}</p>}
         </li>))}</ul>
+      <Planlar ben={d.ben} />
     </section>);
 }
 /** Gelen davetin ya da karşı tarafın kapattığı davetin kartı; kapatılsa da listede kalır */

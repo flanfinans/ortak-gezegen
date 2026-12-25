@@ -47,7 +47,21 @@ export type IzleyenKisi = { n: number; ad: string; taraf: Taraf; geldi: number; 
 export type Mesaj = { no: number; ad: string; t: Taraf; y: string; yas: number; n?: number };
 export type MesajEki = { /** oyuncular mesajları kapattı */ kapali: boolean; l: Mesaj[] };
 export type Izleyen = { simdi: number; toplam: number; enCok: number; /** adını yazmamış, şu an bakan */ bakan: number; kisiler: IzleyenKisi[]; /** yalnız maç bitince: sonuna kadar kalanlar */ kaldi: string[] | null };
-export type Bakis = { surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; /** söylenen başlama saati (ms); eski veritabanında gelmez */ saat?: number | null; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null; /** son 15 saniyenin mesajları; eski veritabanında gelmez */ mesaj?: MesajEki; /** dart tahtası; yoksa null */ tahta?: TahtaEki | null };
+/** İleri tarihli davetiye: maç başlayınca aynı bağlantıyla o maçın davetine dönüşür */
+export type Plan = { id: number; saat: number; final: boolean; acan: Taraf; baglanti: string };
+const IST = 'Europe/Istanbul';
+/** "27 Aralık Pazar" · "21.00" (İstanbul saatiyle) */
+export const gunYazi = (ms: number) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: IST }).format(ms);
+export const saatYazi = (ms: number) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: IST }).format(ms).replace(':', '.');
+/** İki an İstanbul'da aynı gün mü */
+export const ayniGun = (a: number, b: number) => gunYazi(a) === gunYazi(b) && Math.abs(a - b) < 86_400_000;
+/** Tarih ve saat kutularından ("2026-12-27", "21:00") İstanbul saatiyle an; bozuksa null */
+export function planAni(gun: string, saat: string) { if (!/^\d{4}-\d\d-\d\d$/.test(gun) || !/^\d\d:\d\d$/.test(saat)) return null; const t = Date.parse(`${gun}T${saat}:00+03:00`); return Number.isFinite(t) ? t : null; }
+/** Maç başlarken kendiliğinden bağlanacak plan: saatine (önce ya da sonra) en çok 6 saat olan en yakını */
+export const yakinPlan = <T extends { saat: number }>(l: readonly T[], simdi: number): T | null => l.filter((p) => Math.abs(p.saat - simdi) < PLAN.sonra).sort((a, b) => Math.abs(a.saat - simdi) - Math.abs(b.saat - simdi))[0] ?? null;
+export const PLAN = { azami: 10, gun: 90 * 86_400_000, sonra: 6 * 3_600_000, once: 12 * 3_600_000 };
+
+export type Bakis = { /** ileri tarihli davetiye: maç daha başlamadı */ plan?: true; surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; /** söylenen başlama saati (ms); eski veritabanında gelmez */ saat?: number | null; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null; /** son 15 saniyenin mesajları; eski veritabanında gelmez */ mesaj?: MesajEki; /** dart tahtası; yoksa null */ tahta?: TahtaEki | null };
 
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
 const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v), YAPI_VAR = new Set(SIMGELER.filter((s) => s.tur !== 'ibadet').map((s) => s.id));
@@ -137,6 +151,7 @@ export type OdaAyar = { saat: () => number; rastgele: () => string; ozet: (s: st
 export class IzleyiciOdasi {
   private l: Davet[] = [];
   private n = 0;
+  private planlar: { id: number; kod: string; gorsel: string; acan: Taraf; saat: number; final: boolean; yatay: string | null; dikey: string | null }[] = [];
   private gorseller = new Map<GorselAd, { veri: string; an: number }>();
   private azami(d: Davet) { return Math.max(d.acildi + IZLEYICI.azamiSaat * 3_600_000, d.saat === null ? 0 : d.saat + IZLEYICI.saatSonrasi); }
   constructor(private a: OdaAyar) {}
@@ -148,12 +163,27 @@ export class IzleyiciOdasi {
 
   // —— oyuncu tarafı: çağıran, oturumu açık iki oyuncudan biri olmalı
   /** Yeni davet açar; önceki davet kapanır */
-  async ac(acan: Taraf) {
+  async ac(acan: Taraf, hazir?: string) {
     for (const d of this.l) d.iptal = true; this.l = this.l.filter((d) => this.a.saat() - d.kapanir < IZLEYICI.silinme);
-    const kod = this.a.rastgele(); if (!KOD.test(kod)) throw new Error('kod üretilemedi'); const t = this.a.saat();
+    const kod = hazir ?? this.a.rastgele(); if (!KOD.test(kod)) throw new Error('kod üretilemedi'); const t = this.a.saat();
     this.l.push({ tahta: null, tahtaKapali: false, mesaj: [], mesajKapali: false, saat: null, gorsel: null, izleme: [], enCok: 0, bitis: null, ozet: await this.a.ozet(kod), acan, acildi: t, kapanir: t + IZLEYICI.azamiSaat * 3_600_000, b: null, yayin: null, kilit: false, bitti: false, iptal: false, surum: 1, izleyici: [] }); if (this.l.length > 20) this.l.shift();
     return { kod, kapanir: this.l.at(-1)!.kapanir };
   }
+  // —— ileri tarihli davetiyeler (yayin/istanbul-3.sql ile aynı)
+  private planSu() { return (this.planlar = this.planlar.filter((p) => p.saat > this.a.saat() - PLAN.sonra)); }
+  planEkle(acan: Taraf, saat: unknown, final: unknown) {
+    const t = this.a.saat(); if (!tam(saat, 0, 9_999_999_999_999)) throw new Error('Saat geçersiz.'); if (saat <= t) throw new Error('Bu saat geçti, ileri bir saat seç.'); if (saat > t + PLAN.gun) throw new Error('En çok 90 gün sonrasına davetiye hazırlanır.');
+    if (this.planSu().length >= PLAN.azami) throw new Error('En çok 10 ileri tarihli davetiye olur. Önce birini iptal et.'); const p = { id: ++this.n, kod: this.a.rastgele(), gorsel: this.a.rastgele(), acan, saat, final: final === true, yatay: null, dikey: null }; this.planlar.push(p); return p;
+  }
+  planGorsel(id: unknown, v: { yatay?: unknown; dikey?: unknown }) { const p = this.planSu().find((x) => x.id === id); for (const a of ['yatay', 'dikey'] as const) if (v[a] !== undefined && v[a] !== null) { if (!gorselMi(v[a], a === 'yatay' ? GORSEL_AZAMI.yatay : GORSEL_AZAMI.diger)) throw new Error('Davetiye geçersiz.'); if (p) p[a] = v[a]; } return !!p; }
+  planListe() { return [...this.planSu()].sort((a, b) => a.saat - b.saat || a.id - b.id).map(({ id, saat, final, acan, kod, gorsel }) => ({ id, saat, final, acan, kod, gorsel })); }
+  planIptal(id: unknown) { const n = this.planlar.length; this.planlar = this.planlar.filter((p) => p.id !== id); return this.planlar.length < n; }
+  async planBasla(id: unknown) {
+    const s = this.son(), t = this.a.saat(); if (s && s.b !== null && !s.bitti) return null; const p = this.planSu().find((x) => x.id === id && x.saat < t + PLAN.once); if (!p) return null;
+    this.planIptal(id); const a = await this.ac(p.acan, p.kod), d = this.l.at(-1)!; d.saat = p.saat; d.kapanir = this.azami(d); d.gorsel = { ozet: await this.a.ozet(p.gorsel), yatay: p.yatay, dikey: p.dikey }; return { kapanir: d.kapanir, saat: p.saat, final: p.final, kod: a.kod, gorsel: p.gorsel };
+  }
+  /** Başlatılan maç bırakıldı: plandan gelen davet kapanmaz, sonraki maçı bekler */
+  planBeklet() { const d = this.son(); if (!d || d.bitti) return false; d.b = null; d.yayin = null; d.kilit = false; d.tahta = null; d.surum++; return true; }
   iptal() { const d = this.son(); if (d) d.iptal = true; return !!d; }
   /** Canlı skoru yazar (yayin yoksa yalnız sorar) */
   yay(v?: unknown): { acik: boolean; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; b: number | null; izleyen: Izleyen; mesaj: MesajEki; tahta: { kapali: boolean; /** izleyiciye şu an giden var mı */ var: boolean; resim: boolean } } | { acik: false } {
@@ -191,7 +221,7 @@ export class IzleyiciOdasi {
     return true;
   }
   /** Resim adresinden: yalnız gizli kodunu bilen */
-  async gorsel(kod: unknown, dikey: boolean) { if (typeof kod !== 'string' || !KOD.test(kod)) return null; const o = await this.a.ozet(kod), d = this.l.find((x) => x.gorsel?.ozet === o); return (d && this.a.saat() - d.kapanir < IZLEYICI.silinme && d.gorsel![dikey ? 'dikey' : 'yatay']) || null; }
+  async gorsel(kod: unknown, dikey: boolean) { if (typeof kod !== 'string' || !KOD.test(kod)) return null; const o = await this.a.ozet(kod), d = this.l.find((x) => x.gorsel?.ozet === o); return (d && this.a.saat() - d.kapanir < IZLEYICI.silinme && d.gorsel![dikey ? 'dikey' : 'yatay']) || this.planSu().find((p) => p.gorsel === kod)?.[dikey ? 'dikey' : 'yatay'] || null; }
   gorselListe() { return [...this.gorseller].map(([ad, g]) => ({ ad, an: g.an })).sort((p, q) => (p.ad < q.ad ? -1 : 1)); }
   gorselOku(ad: unknown) { return this.gorseller.get(ad as GorselAd)?.veri ?? null; }
   gorselYaz(kim: Taraf, ad: unknown, veri: unknown) {
@@ -220,7 +250,7 @@ export class IzleyiciOdasi {
     d.enCok = Math.max(d.enCok, d.izleme.filter((i) => this.burada(i)).length); return true;
   }
   async bak(kod: unknown, kimlik?: unknown): Promise<Bakis | null> {
-    const d = await this.bul(kod); if (!d) return null; const o = typeof kimlik === 'string' && KOD.test(kimlik) ? await this.a.ozet(kimlik) : null, i = o ? d.izleyici.find((x) => x.kimlik === o) : null;
+    const d = await this.bul(kod); if (!d) { const p = this.planSu().find((x) => x.kod === kod); return p ? { surum: 1_000_000_000 + p.id, plan: true, yayin: null, kilit: false, bitti: false, kapanir: p.saat + PLAN.sonra, saat: p.saat, sayi: { ferhat: 0, volkan: 0 }, adlar: null, ben: null, mesaj: { kapali: false, l: [] }, tahta: null } : null; } const o = typeof kimlik === 'string' && KOD.test(kimlik) ? await this.a.ozet(kimlik) : null, i = o ? d.izleyici.find((x) => x.kimlik === o) : null;
     return { surum: d.surum, yayin: d.yayin, kilit: d.kilit, bitti: d.bitti, kapanir: d.kapanir, saat: d.saat, sayi: this.sayi(d), adlar: d.bitti ? this.adlar(d) : null, ben: i ? { ad: i.ad, taraf: i.taraf } : null, mesaj: this.mesajlar(d, false), tahta: ((t) => t && { no: t.no, resim: !!t.veri, ok: t.ok })(this.tahtaSu(d)) };
   }
   /** Görüntünün kendisi: yalnız geçerli izleme kodu olan */

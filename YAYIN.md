@@ -1,3 +1,10 @@
+# Üçüncü yayın: ileri tarihli davetiye
+
+Sıra: süren maç yokken `yayin/istanbul-3.sql` çalıştırılır ("Success") → `Istanbul-Yayinla-3.command` (panel, sonra modül). SQL çalışmadan yayınlanırsa bölüm hiç görünmez, gerisi çalışır.
+`istanbul.sql` ya da `istanbul-2.sql` bir daha çalıştırılırsa ardından `istanbul-3.sql` de çalıştırılır.
+Volkan'ın paneli için `KOPRU.md`'deki `plan-*` işlemleri gerekir; eklemezse bölüm onda görünmez.
+
+---
 # İstanbul oyununu yayına alma
 
 ## İKİNCİ YAYIN (GOREV-5) · hiçbir adımı yapılmadı
