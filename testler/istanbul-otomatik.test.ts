@@ -79,3 +79,15 @@ test('ortak maç: açan, tur atılmadan başlayanı değiştirebilir; sonra ve b
   const oda = new CanliOda({ saat: () => 1_800_000_000_000, kayitli: () => false }); oda.ac('ferhat', { ba: 1, kip: 'ekran', u: 2000 }); const id = oda.bak('ferhat').mac!.id; oda.ac('volkan', { ba: 2, kip: 'telefon', u: 2000 }); assert.deepEqual([oda.bak('ferhat').mac!.ba, oda.bak('ferhat').mac!.id], [1, id], 'açmayan değiştiremez');
   oda.ac('ferhat', { ba: 2, kip: 'ekran', u: 2000 }); assert.deepEqual([oda.bak('ferhat').mac!.ba, oda.bak('ferhat').mac!.id], [2, id]); const m = oda.bak('ferhat').mac!; oda.yaz('ferhat', { mac: m.id, n: 0, k: 'ffff.1', o: { t: 'atis', p: 60 } } as never); oda.ac('ferhat', { ba: 1, kip: 'ekran', u: 2000 }); assert.equal(oda.bak('ferhat').mac!.ba, 2);
 });
+
+test('sıra elle çevrilince okuyucu eski sıraya döndürmez; ekran ilerlerse sorar', () => {
+  const k = kur(bas()); k.goster({}); k.goster({ kalan: [441, 501], toplam: 60, atilan: 3 }); k.goster({ kalan: [441, 501], sira: 2 }); assert.equal(k.d().sira, 2); const n = k.s.yazilan.length;
+  k.s.l = yereleUygula(k.s.l, [{ t: 'sira', oyuncu: 1 }], 0); k.ot.skor(); assert.deepEqual([k.d().sira, k.d().kalan[1]], [1, 441]); k.goster({ kalan: [441, 501], sira: 2 }, 30_000); assert.deepEqual([k.d().sira, k.s.yazilan.length, k.ot.soru], [1, n, null], 'ekran aynı kaldıkça ne yazar ne sorar');
+  k.goster({ kalan: [441, 441], sira: 2, toplam: 60, atilan: 3 }, 4000); assert.equal(k.ot.soru?.sira, 2); assert.equal(k.d().sira, 1); k.ot.siraKalsin(); k.goster({ kalan: [441, 401], sira: 2, toplam: 100, atilan: 3 }, 4000); assert.equal(k.ot.soru, null, 'böyle kalsın denince susar');
+  k.goster({ kalan: [441, 401], sira: 1 }, 4000); assert.equal(k.s.yazilan.length, n, 'kaçan tur kendiliğinden yazılmaz');
+});
+test('ekrandaki sıra ayrışırsa kendiliğinden sorulur; evet denince yalnız sıra döner', () => {
+  const k = kur(at(bas(), 60, 45)); k.goster({ kalan: [441, 456], sira: 1 }); k.goster({ kalan: [441, 456], sira: 2 }, 4000); assert.equal(k.ot.soru?.sira, 2); assert.equal(k.s.yazilan.length, 0); k.ot.siraEvet(); k.ot.skor(); const d = k.d(); assert.deepEqual([d.sira, d.kalan[1], d.kalan[2], d.oyunlar[0].turlar.length], [2, 441, 456, 2]); k.goster({ kalan: [441, 456], sira: 2 }, 4000); assert.equal(k.ot.soru, null);
+  k.goster({ kalan: [441, 396], sira: 2, toplam: 60, atilan: 3 }); k.goster({ kalan: [441, 396], sira: 1 }); assert.deepEqual([k.d().kalan[2], k.d().sira], [396, 1], 'okuma sürer');
+});
+test('ilk legde elle seçilen başlayan, ekrandaki yüzünden geri dönmez', () => { const k = kur(bas()); k.goster({ sira: 2 }, 3000); assert.equal(k.d().sira, 2, 'ekrana uyar'); k.s.l = yereleUygula(k.s.l, [{ t: 'sira', oyuncu: 1 }], 0); k.ot.skor(); k.goster({ sira: 2 }, 10_000); assert.equal(k.d().sira, 1); assert.equal(macHesapla(k.s.l).cevir.length, 0, 'atış yokken başlayan değişir'); });

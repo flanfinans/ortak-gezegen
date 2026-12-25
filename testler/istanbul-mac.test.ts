@@ -63,3 +63,8 @@ test('yarım maç saklanıp aynen açılır, bozuk kayıt okunmaz', () => {
   assert.deepEqual([d.skor, d.kalan, d.sira, d.oyunlar, d.baslangic], [e.skor, e.kalan, e.sira, e.oyunlar, e.baslangic]); for (const v of [null, {}, { ...p, e: ['x'] }, { ...p, e: [-2] }, { ...p, ba: 3 }]) assert.equal(macAc(v), null);
   let t = 3; const r = () => { t = (t * 48271) % 2147483647; return t / 2147483647; }; let q: MacOlayi[] = [bas()], m = macHesapla(q); while (!m.kazanan) { const s = simTur(m.kalan[m.sira], 0.05, r); q.push({ tur: 'atis', zaman: 1, oyuncu: m.sira, puan: s.puan }); if (s.ok) q.push({ tur: 'oyun-bitti', zaman: 1, oyuncu: m.sira, ok: s.ok }); m = macHesapla(q); } assert.ok(JSON.stringify(macPaketle(q, { k: 'elle', u: 1 })).length < 15000);
 });
+
+test('sıra çevirme sıfırlık tur değildir: ok, ortalama ve sonraki leg’in başlayanı aynı kalır', () => {
+  const l: MacOlayi[] = [bas(), atis(1, 60)], a = macHesapla(l), b = macHesapla([...l, { tur: 'sira', zaman: 1 }]); assert.deepEqual([b.sira, b.kalan, b.ist, b.oyunlar[0].turlar.length], [1, a.kalan, a.ist, 1]); assert.deepEqual(macHesapla([...l, { tur: 'sira', zaman: 1 }, { tur: 'duzeltme', zaman: 1 }]).sira, 2, 'geri al sırayı da döndürür');
+  const leg = [...l, { tur: 'sira', zaman: 1 } as MacOlayi, atis(1, 180), atis(2, 26), atis(1, 180), atis(2, 26), atis(1, 81), { tur: 'oyun-bitti', zaman: 1, oyuncu: 1, ok: 3 } as MacOlayi]; const d = macHesapla(leg); assert.equal(d.skor[1], 1); assert.equal(d.sira, 2, 'ikinci leg’e öbür oyuncu başlar'); assert.equal(d.ist[1].ok, 12);
+});

@@ -7,9 +7,9 @@ import { Ikon, Isaret } from '../arayuz/parca';
 import { istenebilir, karsiliklar, karsilikSozu, kazanirsan, legNeIcin, ozelSozu, teklifDustu, teklifSozu, yapiSozu, type LegIsi } from './bas';
 
 const IKI: Taraf[] = ['ferhat', 'volkan'];
-export function MacBasi({ durum, baslik, bas, legler, ben, hepsi, izle, bekleyen, basla, onIs, onBasla }: {
+export function MacBasi({ durum, baslik, bas, legler, ben, hepsi, izle, bekleyen, basla, onBaslayan, onIs, onBasla }: {
   durum: Durum; baslik: Baslik; bas: CanliBas; legler: (LegIsi | null)[]; ben: Taraf; /** iki taraf da bu ekrandan basar */ hepsi: boolean; izle: boolean; /** daha katılmayan taraf */ bekleyen: Taraf | null;
-  /** ilk leg'e başlayan */ basla: Taraf; onIs: (o: BasIs, kim: Taraf) => void; onBasla: () => void;
+  /** ilk leg'e başlayan */ basla: Taraf; onBaslayan?: () => void; onIs: (o: BasIs, kim: Taraf) => void; onBasla: () => void;
 }) {
   const [teklif, setTeklif] = useState<{ leg: number } | null>(null), benler = izle ? [] : hepsi ? IKI : [ben], b = baslik.buyuk, oy = (t: Taraf) => (b && bas.oy[t] === b ? 1 : bas.oy[t] === 0 ? 0 : null), hayir = IKI.some((t) => oy(t) === 0), tamam = IKI.every((t) => oy(t) === 1), oz = baslik.ozel, soz = oz && ozelSozu(durum, oz, !!bas.i);
   const hakli = benler.filter((t) => bas.t.filter((x) => x.k === t).length < 2 && istenebilir(durum, t).length > 0), bosLeg = legler.map((x, i) => !x && oz?.leg !== i), teklifOlur = hakli.length > 0 && bosLeg.some(Boolean);
@@ -37,7 +37,7 @@ export function MacBasi({ durum, baslik, bas, legler, ben, hepsi, izle, bekleyen
         })}</ul>}
       </div>
       <footer>
-        <p>{bekleyen ? `${adi(bekleyen)} bekleniyor` : `İlk leg’e ${adi(basla)} başlıyor`}</p>
+        <p>{bekleyen ? `${adi(bekleyen)} bekleniyor` : `İlk leg’e ${adi(basla)} başlıyor`}{onBaslayan && <button type="button" className="mb-baslayan" onClick={onBaslayan}>Değiştir</button>}</p>
         {teklifOlur && <button type="button" className="is-teklif" onClick={() => setTeklif({ leg: bosLeg.indexOf(true) })}>Düello teklif et</button>}
         <button type="button" className="is-basla" onClick={onBasla}>{izle ? 'Skora geç' : 'Başla'}</button>
       </footer>

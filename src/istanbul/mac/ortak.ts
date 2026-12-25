@@ -36,7 +36,7 @@ export class OrtakIstemci {
   /** sunucunun saati (ms) */
   simdi() { return this.a.saat() + this.kay; }
   /** sunucudaki sıra + henüz gitmemiş olanlar */
-  e(): CanliOlay[] { const m = this.mac; if (!m) return []; let e = m.e; for (const s of this.kuyruk) e = tahminEt(m.ba, e, s.o) ?? e; return e; }
+  e(): CanliOlay[] { const m = this.mac; if (!m) return []; let e = m.e; for (const s of this.kuyruk) e = (s.o.t === 'geri' && e === m.e && m.duz?.ne === 'son' && m.duz.n === e.length ? m.duz.once : tahminEt(m.ba, e, s.o)) ?? e; return e; }
   get bekleyen() { return this.kuyruk.length; }
   acik() { return !!this.mac && acikMi(this.mac); }
   private bildir() {

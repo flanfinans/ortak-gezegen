@@ -120,7 +120,7 @@ export type OtoNo = 1 | 2;
 export type OtoRef = { imza: string; kalan: [number, number]; oyun: [number, number]; sira: OtoNo; onceki: [number | null, number | null]; oncekiOyun: { oyuncu: OtoNo; kalan: [number, number] } | null; /** kaçıncı okla bittiği soruluyor */ bekleyen: boolean; bitti: boolean };
 export type OtoOneri = { oyuncu: OtoNo; puan: number; bitti?: true };
 /** Kaynağın emin olamadığı durum; oneri: onaylanırsa yazılacak turlar (yoksa yalnız elle girilir) */
-export type OtoSoru = { kalan: [number, number]; oyun: [number, number] | null; oneri: OtoOneri[] | null };
+export type OtoSoru = { kalan: [number, number]; oyun: [number, number] | null; oneri: OtoOneri[] | null; /** puanlar aynı ama ekranda sıra bu oyuncuda */ sira?: OtoNo };
 export type OtoOlayIcerik =
   /** ok geldi: bu turda şu ana kadar (yalnız gösterim) */
   | { t: 'ok'; oyuncu: OtoNo; tur: number; ok: number | null; oklar: (string | null)[]; kalan: number }

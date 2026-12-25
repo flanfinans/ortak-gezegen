@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { TUR_PUANLARI } from '../../ortak/istanbul/dokum';
 import { burada, kisiNo, okuyor, type CanliMacDTO } from '../../ortak/istanbul/canli';
 import { rakip, type Taraf } from '../../ortak/istanbul/kurallar';
-import { adi, adinin } from '../arayuz/mantik';
+import { adi, adida, adina, adinin } from '../arayuz/mantik';
 import { karsiDurumu } from './davet';
 import type { OrtakIstemci } from './ortak';
 
+const KISI2: [Taraf, Taraf] = ['ferhat', 'volkan'];
 export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; m: CanliMacDTO; ben: Taraf; izle: boolean; sira: 1 | 2; uyari: string }) {
   const r = rakip(ben), t = o.simdi(), var2 = burada(m, r, t), hic = !m.gorulme[r], b = m.bek, yaz = o.yaz.bind(o);
   // rakip görünmüyor bilgisi hemen değil, sıra ondayken ve 30 saniye sonra çıkar (hiç katılmadıysa maçın başından sayılır)
@@ -18,7 +19,8 @@ export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; 
     ic = izle || b.kim === ben ? <><span>{b.kim === ben ? <>{adinin(r)} onayı bekleniyor{b.tur === 'duzelt' && <>: <b>{b.eski}</b> yerine <b>{b.yeni}</b></>}</> : soz}</span>{!izle && <button type="button" onClick={() => void yaz({ t: 'oy', kabul: false })}>Vazgeç</button>}</> : <><span>{soz}</span><button type="button" className="is-ana" onClick={() => void yaz({ t: 'oy', kabul: true })}>Onayla</button><button type="button" onClick={() => void yaz({ t: 'oy', kabul: false })}>{b.tur === 'duzelt' ? 'Eskisi doğru' : 'Devam edelim'}</button></>;
   } else if (m.duz && !izle) {
     const z = m.duz, benim = z.kim === ben && m.kip !== 'tek' && !okuyor(m, t); sinif = z.kim;
-    ic = benim ? <span>Düzeltildi: <b>{z.eski}</b> yerine <b>{z.yeni}</b>. {adi(r)} görüyor.</span> : <><span>{adi(z.kim)} son turunu düzeltti: <b>{z.eski}</b> yerine <b>{z.yeni}</b></span><button type="button" onClick={() => void yaz({ t: 'duzelt-geri' })}>Geri al</button></>;
+    if (z.ne) { const al = KISI2[z.yeni - 1], soz = z.ne === 'sira' ? (al === z.kim ? 'sırayı kendine aldı' : al === ben ? 'sırayı sana verdi' : `sırayı ${adina(al)} verdi`) : `son puanı ${adina(al)} geçirdi`; ic = z.kim === ben ? <span>{z.ne === 'sira' ? `Sıra ${adida(al)}.` : `Son puan ${adinin(al)} oldu.`} {m.kip === 'tek' ? '' : `${adi(r)} görüyor.`}</span> : <span>{adi(z.kim)} {soz}</span>; ic = <>{ic}<button type="button" onClick={() => void yaz({ t: z.kim === ben && !z.ba ? 'geri' : 'duzelt-geri' })}>Geri al</button></>; if (z.kim === ben && z.ba && m.kip !== 'tek' && !okuyor(m, t)) ic = <span>İlk leg’e {adi(al)} başlıyor. {adi(r)} görüyor.</span>; }
+    else ic = benim ? <span>Düzeltildi: <b>{z.eski}</b> yerine <b>{z.yeni}</b>. {adi(r)} görüyor.</span> : <><span>{adi(z.kim)} son turunu düzeltti: <b>{z.eski}</b> yerine <b>{z.yeni}</b></span><button type="button" onClick={() => void yaz({ t: 'duzelt-geri' })}>Geri al</button></>;
   } else if (uyari || o.uyari) ic = <span>{uyari || o.uyari}</span>;
   else if (yok && !izle) ic = <><span>{hic ? karsiDurumu(m, ben, o.panel) ? `${karsiDurumu(m, ben, o.panel).replace(/\.$/, '')}.` : `${adi(r)} maça henüz katılmadı.` : `${adinin(r)} paneli görünmüyor.`}</span><button type="button" onClick={() => void yaz({ t: 'kip', kip: 'tek' })}>İkisini de buradan gir</button></>;
   else if (m.kip === 'tek' && !izle && (m.yazan !== ben || var2)) ic = <><span>{m.yazan === ben ? `${adi(r)} geri geldi.` : 'Kendi puanını buradan girebilirsin.'}</span><button type="button" onClick={() => void yaz({ t: 'kip', kip: 'telefon' })}>Herkes kendi girsin</button></>;
@@ -35,5 +37,17 @@ export function DuzeltKarti({ eski, kime, eskiAlan = false, onGonder, onKapat }:
       <h3>Son turun {eski} yazıldı</h3><p>{kime ? `${adi(kime)} sonradan attı. Doğrusunu yaz, skor hemen düzelir${eskiAlan ? ' (onaylayınca)' : ' ve ona bildirilir'}.` : 'Doğrusunu yaz, skor hemen düzelir.'}</p>
       <input ref={al} inputMode="numeric" aria-label="Doğru puan" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, '').slice(0, 3))} />
       <button type="button" className="is-ana" disabled={!tamam} onClick={() => onGonder(n)}>{kime && eskiAlan ? `${adi(kime)} onaylasın` : 'Düzelt'}</button><button type="button" onClick={onKapat}>Vazgeç</button>
+    </div></div>);
+}
+
+/** "Sıra kimde?" yanlışsa: yalnız sıra döner ya da son puan öbür oyuncuya geçer */
+export function SiraKarti({ sira, son, onSira, onSon, onKapat }: { /** şu an sırada görünen */ sira: 1 | 2; /** son puan öbür oyuncuya geçerse: kimin olur, puan ve yeni kalanlar; olamıyorsa null */ son: { kim: 1 | 2; puan: number; kalan: [number, number, number] } | null; onSira: () => void; onSon: () => void; onKapat: () => void }) {
+  const o = KISI2[2 - sira], ref = useRef<HTMLButtonElement>(null); useEffect(() => ref.current?.focus(), []);
+  return (
+    <div className="mc-sor" role="dialog" aria-label="Sırayı düzelt" onClick={(e) => { if (e.target === e.currentTarget) onKapat(); }}><div onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onKapat(); } }}>
+      <h3>Sıra kimde?</h3>
+      <button ref={ref} type="button" className="is-ana is-iki" onClick={onSira}>Sıra {adida(o)} olsun<small>Puanlar değişmez</small></button>
+      {son && <button type="button" className="is-iki" onClick={onSon}>Son puan {adinin(KISI2[son.kim - 1])}dı<small>{son.puan} ona yazılır: {adi('ferhat')} {son.kalan[1]}, {adi('volkan')} {son.kalan[2]}</small></button>}
+      <button type="button" onClick={onKapat}>Vazgeç</button>
     </div></div>);
 }

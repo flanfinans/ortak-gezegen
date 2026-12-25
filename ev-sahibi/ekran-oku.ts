@@ -194,8 +194,9 @@ export class Izci {
   /** oyun sayısı bu düzende bir kez okunduysa hep okunmalı; kaybolduysa başka bir ekran açılmıştır */ private oyunlu = false; /** ok simgeleri bu ekranda görülüyor; görülmüyorsa atılan ok sayısına güvenilmez */ private simge = false;
   private yay: (o: OtoOlayIcerik) => void;
   constructor(yay: (o: OtoOlayIcerik) => void, basla: number) { this.yay = yay; this.okundu = basla; }
+  /** oyunda sıra elle çevrildi: ekrandaki eski sıra oyuna geri yazılmaz, ekran ilerlerse sorulur */ private elden = ''; private kendi = false;
   /** Oyunun bildiği skor (her değişiklikte). ara: elle giriş vardı, baştan karşılaştır */
-  refKoy(r: OtoRef, ara = false) { if (!this.ref || ara || r.imza !== this.ref.imza) { this.bekle = 0; this.son = null; this.uymaz.a = ''; this.sonOk = ''; this.suphe = 0; } this.ref = r; if (ara) this.bosluk = true; }
+  refKoy(r: OtoRef, ara = false) { const o = this.ref; if (o && o.imza !== r.imza) { const tur = (q: OtoRef) => JSON.stringify([q.imza.split('.').slice(0, 2), q.kalan, q.oyun, q.onceki]); this.elden = !this.kendi && !r.bekleyen && !o.bekleyen && o.sira !== r.sira && tur(o) === tur(r) ? r.imza : ''; this.kendi = false; } if (!this.ref || ara || r.imza !== this.ref.imza) { this.bekle = 0; this.son = null; this.uymaz.a = ''; this.sonOk = ''; this.suphe = 0; } this.ref = r; if (ara) this.bosluk = true; }
   /** Pencere kapandı ya da görüntü durdu */
   koptu(neden: 'kapandi' | 'okunmuyor' | 'kucuk') { if (this.calisiyor) { this.calisiyor = false; this.bosluk = true; this.son = null; this.ayni = 0; this.yay({ t: 'koptu', neden }); } }
   kare(g: Gozlem | null, an: number) {
@@ -206,9 +207,9 @@ export class Izci {
   }
   private uyumlu() { this.uymaz.a = ''; this.suphe = 0; if (this.soruAcik) { this.soruAcik = ''; this.yay({ t: 'soru', soru: null }); } }
   private olay(o: OtoOlayIcerik, an: number) { this.uyumlu(); this.bekle = an + IZCI.cevap; this.son = null; this.sonOk = ''; this.yay(o); }
-  private sor(g: Gozlem, oneri: OtoOneri[] | null, an: number) {
-    this.suphe ||= an; const a = JSON.stringify([g.kalan, g.oyun, g.sira, oneri]); if (an - this.suphe < IZCI.soru || this.soruAcik === a) return;
-    this.soruAcik = a; this.yay({ t: 'soru', soru: { kalan: g.kalan as [number, number], oyun: g.oyun[0] === null || g.oyun[1] === null ? null : (g.oyun as [number, number]), oneri } });
+  private sor(g: Gozlem, oneri: OtoOneri[] | null, an: number, sira?: OtoNo) {
+    this.suphe ||= an; const a = JSON.stringify([g.kalan, g.oyun, g.sira, oneri, sira]); if (an - this.suphe < IZCI.soru || this.soruAcik === a) return;
+    this.soruAcik = a; this.yay({ t: 'soru', soru: { kalan: g.kalan as [number, number], oyun: g.oyun[0] === null || g.oyun[1] === null ? null : (g.oyun as [number, number]), oneri, ...(sira ? { sira } : {}) } });
   }
   private karsilastir(g: Gozlem, r: OtoRef, an: number) {
     const p = r.sira, q = (3 - p) as OtoNo, P = p - 1, Q = q - 1, kp = g.kalan[P]!, kq = g.kalan[Q]!, RP = r.kalan[P], RQ = r.kalan[Q], top = typeof g.toplam === 'number' ? g.toplam : null, yeniOyun = yeniMi(r);
@@ -235,18 +236,20 @@ export class Izci {
       if (kq === RQ && top === 0 && op !== null && turAtilir(op - kp) && !patlar(op, op - kp) && kp > 0) { this.duzelt(g, p, op - kp, kp, an); return; }                      // kendi önceki turu düzeltildi
       this.sor(g, bosluk ? this.birerTur(g, r) : null, an); return;
     }
+    const yalnizSira = kp === RP && kq + (top ?? 0) === RQ;
+    if (this.elden === r.imza && yalnizSira) { this.suphe ||= an; if (top) this.sor(g, null, an, q); else if (this.soruAcik) { this.soruAcik = ''; this.yay({ t: 'soru', soru: null }); } return; }
     if (yeniOyun && kp === 501 && top !== null && kq + top === 501) {
-      if (!r.oyun[0] && !r.oyun[1]) { if (this.onayli(g, an, 700)) this.olay({ t: 'baslayan', oyuncu: q }, an); return; } // ilk oyuna ekranda öbür oyuncu başlıyor
+      if (!r.oyun[0] && !r.oyun[1]) { if (this.onayli(g, an, 700)) { this.kendi = true; this.olay({ t: 'baslayan', oyuncu: q }, an); } return; } // ilk oyuna ekranda öbür oyuncu başlıyor
       if (!top) return; // yeni oyun, daha kimse atmadı: bekle
     }
     // sıra değişti: ya tur bitti ya da rakibin son turu geri açıldı
     const dp = RP - kp, qAyni = kq + (top ?? 0) === RQ || (kq === RQ && (g.toplam === 'yazi' || (top !== null && patlar(RQ, top)))), oq = r.onceki[Q], geri = kp === RP && oq !== null && oq !== RQ && kq + (top ?? 0) === oq;
     if (geri) { if (this.onayli(g, an, 700)) this.olay({ t: 'geri', oyuncu: q, kalan: oq }, an); return; }
     if (qAyni && turAtilir(dp) && !patlar(RP, dp) && dp !== RP) {
-      const s = this.son; if (!bosluk && s && (dp > 0 ? s.toplam === dp : this.sifirMi(RP) || (g.atilan === 0 && top === 0))) { const bosa = typeof s.toplam === 'number' && patlar(RP, s.toplam) && turAtilir(s.toplam) ? s.toplam : 0; this.olay({ t: 'tur', oyuncu: p, puan: dp || bosa, kalan: kp, ...(s.oklar.length && s.oklar.every((x) => x !== null) ? { oklar: s.oklar as string[] } : {}) }, an); return; }
-      this.sor(g, [{ oyuncu: p, puan: dp }], an); return;
+      const s = this.son; if (!bosluk && s && (dp > 0 ? s.toplam === dp : this.sifirMi(RP))) { const bosa = typeof s.toplam === 'number' && patlar(RP, s.toplam) && turAtilir(s.toplam) ? s.toplam : 0; this.olay({ t: 'tur', oyuncu: p, puan: dp || bosa, kalan: kp, ...(s.oklar.length && s.oklar.every((x) => x !== null) ? { oklar: s.oklar as string[] } : {}) }, an); return; }
+      this.sor(g, [{ oyuncu: p, puan: dp }], an, yalnizSira ? q : undefined); return;
     }
-    this.sor(g, null, an);
+    this.sor(g, null, an, yalnizSira ? q : undefined);
   }
   /** Aynı durum en az bu kadar sürdü mü (geri alma gibi seyrek işler için ek bekleme) */
   private onayli(g: Gozlem, an: number, ms: number) { const a = `o${JSON.stringify([g.kalan, g.oyun, g.sira])}`; if (this.uymaz.a !== a) { this.uymaz = { a, t: an }; return false; } return an - this.uymaz.t >= ms; }

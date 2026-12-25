@@ -221,7 +221,8 @@ begin
     elsif en is null or en < be then neden := 'ok';
     else m.son_bitis := an; yeni := m.e || to_jsonb(-en); end if;
   elsif t = 'geri' then
-    if m.e->-1->>'t' = 'sira' then yeni := m.e - (jsonb_array_length(m.e) - 1); m.duz := null;
+    if m.duz->>'ne' = 'son' and (m.duz->>'n')::int = jsonb_array_length(m.e) then yeni := m.duz->'once'; m.duz := null; -- son puanın devri geri alınır, puan silinmez
+    elsif m.e->-1->>'t' = 'sira' then yeni := m.e - (jsonb_array_length(m.e) - 1); m.duz := null;
     elsif son_tur < 0 then neden := 'gecersiz'; elsif not hepsi and son_tur <> ben_son then neden := 'yetki';
     else yeni := public.ortak_istanbul_dilim(m.e, son_tur); m.duz := null; end if;
   elsif t = 'duzelt' then

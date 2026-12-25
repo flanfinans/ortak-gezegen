@@ -12,7 +12,7 @@ import type { OtoNo, OtoOlay, OtoOlayIcerik, OtoOneri, OtoRef, OtoSoru } from '.
 import { enAzOk } from '../../ortak/istanbul/dokum';
 import { digerNo, etkinOlaylar, macHesapla, simTur, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 
-export type OtoIs = { t: 'atis'; oyuncu: No; puan: number; oklar?: string[] } | { t: 'bitti'; oyuncu: No; ok: 1 | 2 | 3 } | { t: 'duzelt'; oyuncu: No; puan: number } | { t: 'geri' } | { t: 'baslayan'; oyuncu: No };
+export type OtoIs = { t: 'atis'; oyuncu: No; puan: number; oklar?: string[] } | { t: 'bitti'; oyuncu: No; ok: 1 | 2 | 3 } | { t: 'duzelt'; oyuncu: No; puan: number } | { t: 'geri' } | { t: 'baslayan'; oyuncu: No } | /** sıra bu oyuncuda olsun */ { t: 'sira'; oyuncu: No };
 /** ac: kaynağı başlatır · ref: oyunun bildiği skor değişti (ara: arada tuşla giriş vardı) · ayar: yeniden ayarla */
 export type OtoKaynak = { dinle: (f: (o: OtoOlay) => void) => () => void; ac: (r: OtoRef) => void; ref: (r: OtoRef, ara: boolean) => void; ayar?: () => void; kapat: () => void };
 
@@ -64,6 +64,7 @@ export function yereleUygula(l: readonly MacOlayi[], isler: readonly OtoIs[], za
   for (const i of isler) {
     if (i.t === 'atis') y.push({ tur: 'atis', zaman, oyuncu: i.oyuncu, puan: i.puan, ...(i.oklar ? { oklar: i.oklar } : {}) });
     else if (i.t === 'bitti') y.push({ tur: 'oyun-bitti', zaman, oyuncu: i.oyuncu, ok: i.ok }); else if (i.t === 'geri') y.push({ tur: 'duzeltme', zaman });
+    else if (i.t === 'sira') { const d = macHesapla(y); if (d.sira !== i.oyuncu && !d.bekleyen && !d.kazanan) { if (d.oyunlar.length === 1 && !d.oyunlar[0].turlar.length) y = yereleUygula(y.filter((o) => o.tur !== 'sira'), [{ t: 'baslayan', oyuncu: i.oyuncu }], zaman); else y.push({ tur: 'sira', zaman }); } }
     else if (i.t === 'baslayan') y = y.map((o) => (o.tur === 'mac-basladi' ? { ...o, baslayan: i.oyuncu } : o));
     else { const e = etkinOlaylar(y); let k = e.length - 1; while (k > 0 && !(e[k].tur === 'atis' && (e[k] as { oyuncu: No }).oyuncu === i.oyuncu)) k--; if (k > 0) y = [...e.slice(0, k), { tur: 'atis', zaman, oyuncu: i.oyuncu, puan: i.puan }, ...e.slice(k + 1)]; }
   }
@@ -90,12 +91,17 @@ export class OtoOturum {
   private yeniden() { const r = refYap(this.a.oku()); this.imza = r.imza; this.a.kaynak.ref(r, true); }
   /** Sorudaki öneri doğru: yazılır */
   evet() { const s = this.soru, l = s?.oneri ? oneriIsleri(s.oneri, this.a.oku()) : null; this.soru = null; if (l) this.a.uygula(l); this.a.degisti(); this.yeniden(); }
+  /** Ekrandaki sıra doğru: puanlar yerinde kalır, yalnız sıra döner */
+  siraEvet() { const s = this.soru?.sira; this.soru = null; if (s) this.a.uygula([{ t: 'sira', oyuncu: s }]); this.a.degisti(); }
+  /** Oyundaki sıra doğru: skor değişene kadar bir daha sorulmaz */
+  siraKalsin() { this.sus = this.imza; this.soru = null; this.a.degisti(); }
+  private sus = '';
   olay(o: OtoOlay) {
     if (o.no <= this.sonNo || this.hal === 'kapali') return; this.sonNo = o.no;
     if (o.t === 'koptu') { const y = this.yazar; this.hal = o.neden === 'vazgecti' && this.hal === 'seciliyor' ? 'kapali' : 'koptu'; this.neden = o.neden; this.soru = null; this.canli = null; if (y || o.neden === 'vazgecti') this.a.yaziyor?.(false); this.a.degisti(); if (this.hal === 'kapali') { this.birak?.(); this.birak = null; } return; }
     if (o.t === 'dondu') { const ilk = !this.yazar; this.hal = 'calisiyor'; this.neden = ''; if (ilk && !this.elle) this.a.yaziyor?.(true); this.a.degisti(); return; }
     if (this.elle) return;
-    if (o.t === 'soru') { this.soru = o.soru; this.a.degisti(); return; }
+    if (o.t === 'soru') { if (o.soru?.sira && this.sus === this.imza) return; this.soru = o.soru; this.a.degisti(); return; }
     if (o.t === 'ok') { this.canli = { oyuncu: o.oyuncu, tur: o.tur, oklar: o.oklar }; this.a.degisti(); return; }
     const k = karar(o, this.a.oku()); if (Array.isArray(k)) { this.soru = null; this.canli = null; this.a.uygula(k); this.a.degisti(); } else if (k === 'uymadi') this.yeniden(); // yazılmaz; kaynak skoru baştan karşılaştırır, gerekirse sorar
   }

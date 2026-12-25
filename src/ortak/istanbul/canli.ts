@@ -173,7 +173,7 @@ export class CanliOda {
         let e: CanliOlay[] = [...m.e, o.p]; if (m.duz && (m.duz.ne || KISI[d.sira - 1] !== m.duz.kim)) m.duz = null; const b = canliHesap(m.ba, e)!.bekleyen, x = o.x === 'd' || o.x === 't' ? o.x : null; if (b && (b.enAz === 3 || (x && ozelOlur(o.p).includes(x)))) { e.push(-3); m.z = an; } if (x) { const z: CanliOlay[] = [...e, { t: 'x', x }]; if (canliHesap(m.ba, z)) e = z; } koy(e); return {}; // üç ok şartsa "kaçıncı okla" sorulmaz
       }
       case 'bitti': if (!d.bekleyen) return 'geride'; if (!yazabilir(m, ben, d.bekleyen.oyuncu, an)) return 'sira-degil'; if (!tam(o.ok, d.bekleyen.enAz, 3)) return 'ok'; m.z = an; koy([...m.e, -o.ok]); return {};
-      case 'geri': if (isaret(m.e.at(-1), 'sira')) { m.duz = null; koy(m.e.slice(0, -1)); return {}; } if (sonTur < 0) return 'gecersiz'; if (!hepsi && sonTur !== d.son[kisiNo(ben)]) return 'yetki'; m.duz = null; koy(m.e.slice(0, sonTur)); return {};
+      case 'geri': if (m.duz?.ne === 'son' && m.duz.n === m.e.length) { const z = m.duz.once; m.duz = null; koy(z); return {}; } if (isaret(m.e.at(-1), 'sira')) { m.duz = null; koy(m.e.slice(0, -1)); return {}; } if (sonTur < 0) return 'gecersiz'; if (!hepsi && sonTur !== d.son[kisiNo(ben)]) return 'yetki'; m.duz = null; koy(m.e.slice(0, sonTur)); return {};
       case 'duzelt': {
         if (!tam(o.i, 0, m.e.length - 1) || !(hepsi ? o.i === d.son[1] || o.i === d.son[2] : o.i === d.son[kisiNo(ben)])) return 'yetki'; if (!tam(o.p, 0, 180) || !TUR_PUANLARI.has(o.p)) return 'puan';
         const once = m.e, eski = once[o.i] as number; if (!this.duzelt(m, o.i, o.p, koy, an)) return 'gecersiz';
