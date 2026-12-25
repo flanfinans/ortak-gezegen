@@ -6,7 +6,7 @@
 import { CanliOda, canliHesap, type CanliOlay } from '../src/ortak/istanbul/canli';
 import type { Taraf } from '../src/ortak/istanbul/kurallar';
 
-/** Denemede "3-3'e getir" düğmesi için: maçın atışlarını doğrudan koyar (gerçekte böyle bir yol yoktur) */
+/** Denemede "Özel leg" düğmesi için: maçın atışlarını doğrudan koyar (gerçekte böyle bir yol yoktur) */
 class DenemeOdasi extends CanliOda { koy(e: CanliOlay[]) { const m = this.acikKayit(); if (!m || !canliHesap(m.ba, e)) return false; m.e = e; m.g = []; m.bek = null; m.surum++; return true; } }
 type Oda = { canli: DenemeOdasi; kayitlar: Set<number>; no: number; alan: unknown };
 export function odalarKur() {

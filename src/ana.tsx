@@ -83,7 +83,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
   let dunya: IstanbulDunyasi | null = null, dunyaVeri: DunyaVeri | null = null, dunyaDurum: DunyaDurum | null = null, dokundu = false;
   let ucus: { yol: ReturnType<typeof ucusYolu>; t: number; yon: 1 | -1; bitti: () => void } | null = null, donus: { konum: THREE.Vector3; hedef: THREE.Vector3 } | null = null;
   // telefonda daha az bina ve vapur
-  const dunyaKur = () => { dunya?.birak(); dunya = null; if (!dunyaVeri || !A.istanbul_dunyasi.goster) return; dunya = istanbulDunyasiKur(Math.min(screen.width, screen.height) < 600 ? 'dusuk' : kalite, A, dunyaVeri); if (dunyaDurum) { dunya.sahiplik(dunyaDurum.sahip); dunya.yazi(dunyaDurum.yazi); } sahne.add(dunya.kok);
+  const dunyaKur = () => { dunya?.birak(); dunya = null; if (!dunyaVeri || !A.istanbul_dunyasi.goster) return; dunya = istanbulDunyasiKur(Math.min(screen.width, screen.height) < 600 ? 'dusuk' : kalite, A, dunyaVeri); if (dunyaDurum) { dunya.sahiplik(dunyaDurum.sahip, dunyaDurum.yapi); dunya.yazi(dunyaDurum.yazi); } sahne.add(dunya.kok);
     // Gezegenin gece yıldızları kameraya İstanbul'dan yakın; önce çizilirler ki haritanın üstüne noktalanmasınlar
     const y = gezegen.kok.getObjectByName('GeceYildizlari') as THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> | undefined; if (y) { y.renderOrder = -5; y.material.transparent = false; y.material.blending = THREE.AdditiveBlending; y.material.needsUpdate = true; } };
   let arac: { tur: OrtakTur; renk: string } | null = null;
@@ -132,7 +132,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
   const motor: Motor = {
     gece: () => gezegen.gece() > 0.5,
     async dunyaYukle() { if (dunyaVeri) return !!dunya; if (!A.istanbul_dunyasi.goster) return false; const v = await dunyaVeriAl((ad) => kopru.istek('varlik', { ad })); if (bitti) return false; dunyaVeri = v; dunyaKur(); if (!dunya) return false; const d = dunya as IstanbulDunyasi; d.kok.visible = true; d.goster(false, true); await renderer.compileAsync(d.kok, kamera, sahne).catch(() => null); d.goster(true); return true; },
-    dunyaDurum(d) { dunyaDurum = d; dunya?.sahiplik(d.sahip); dunya?.yazi(d.yazi); },
+    dunyaDurum(d) { dunyaDurum = d; dunya?.sahiplik(d.sahip, d.yapi); dunya?.yazi(d.yazi); },
     uc(yon, az) {
       if (!dunya || (yon === 'don' && !donus)) return Promise.resolve(); const son = { konum: new THREE.Vector3(), hedef: new THREE.Vector3() }; dunya.varis(son.hedef, son.konum);
       if (yon === 'git') donus = { konum: kamera.position.clone(), hedef: kontrol.target.clone() }; const bas = donus ?? son; kontrol.enabled = false; dunya.goster(true); dunya.vurgula(false); motor.olay.ipucu?.(null); gezegen.vurgula(null); renderer.domElement.style.cursor = '';

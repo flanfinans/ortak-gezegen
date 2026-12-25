@@ -1,4 +1,4 @@
-/** Maç boyunca şehirde yavaş gezinti: ortadaki düello semtleri, son kazanılanlar ve simge yapılar. Uzak yerler arasında karartarak geçer. */
+/** Maç boyunca şehirde yavaş gezinti: bu setin ortaya koydukları, son kazanılanlar ve simge yapılar. Uzak yerler arasında karartarak geçer. */
 import type { Sehir } from '../motor/sehir';
 import type { Bakis } from '../motor/kamera';
 import type { Durum, Taraf } from '../../ortak/istanbul/kurallar';
@@ -7,17 +7,15 @@ import { semtBakisi } from '../arayuz/yonetmen';
 
 export type Durak = { tur: 'semt' | 'simge'; id: string; ad: string; not: string; kim: Taraf | null; bakis?: Bakis };
 /** Gezilecek yerler: önce ortaya konanlar, sonra son kazanılanlar */
-export function duraklar(d: Durum, onde: { id: string; not: string }[] = []): Durak[] {
+export function duraklar(d: Durum, onde: { id: string; not: string; yapi?: boolean }[] = []): Durak[] {
   const l: Durak[] = [], var_ = new Set<string>();
   const semt = (id: string, not: string) => { if (var_.has(id) || !SIRA.has(id)) return; var_.add(id); l.push({ tur: 'semt', id, ad: semtBul(id).ad, not, kim: d.semtler[id]?.sahip ?? null }); };
-  for (const x of onde) semt(x.id, x.not);
-  if (d.duello) { semt(d.duello.istenen, 'Bu maçta ortada'); semt(d.duello.konan, 'Bu maçta ortada'); }
-  const son = [...d.olaylar].reverse(); let n = 0;
+  for (const x of onde) if (x.yapi) { var_.add(x.id); l.push({ tur: 'simge', id: x.id, ad: simgeBul(x.id).ad, not: x.not, kim: d.simgeler[x.id] ?? null }); } else semt(x.id, x.not);
+  const son = [...d.olaylar].reverse(), yapi = (id: string, kim: Taraf, not: string) => { if (var_.has(id)) return; var_.add(id); l.push({ tur: 'simge', id, ad: simgeBul(id).ad, not, kim }); }; let n = 0;
   for (const o of son) {
     if (n >= 7) break;
-    if (o.tur === 'semt') { semt(o.semt, `${adi(o.kim)} aldı`); n++; } else if (o.tur === 'duello') { semt(o.degisen, `Düelloyu ${adi(o.kazanan)} kazandı`); n++; }
-    else if (o.tur === 'otel') { semt(o.semt, `${adi(o.kim)} ${o.geri ? 'otelini geri aldı' : 'otel kaptı'}`); n++; }
-    else if (o.tur === 'simge' && !var_.has(o.simge)) { var_.add(o.simge); l.push({ tur: 'simge', id: o.simge, ad: simgeBul(o.simge).ad, not: `${adinin(o.kim)} simge yapısı`, kim: o.kim }); }
+    if (o.tur === 'al' || o.tur === 'big-fish') { semt(o.semt, `${adi(o.kim)} ${o.adet} otel aldı`); n++; } else if (o.tur === 'ozel-leg' || (o.tur === 'otel-duello' && o.semt)) { semt(o.semt!, `Leg’i ${adi(o.kazanan)} kazandı`); n++; }
+    else if (o.tur === 'simge') yapi(o.simge, o.kim, `${adinin(o.kim)} yapısı`); else if (o.tur === 'buyuk-mac') yapi(o.yapi, o.kim, `Büyük Maç’ı ${adi(o.kim)} kazandı`);
   }
   if (l.length < 3) for (const id of ['ortakoy', 'galata', 'moda', 'bebek']) semt(id, semtBul(id).ilce);
   return l;
@@ -27,12 +25,13 @@ export class Gezgin {
   /** perde(true): karart · bildir: ekranda adı yazacak yer */
   constructor(readonly S: Sehir, readonly perde: (v: boolean) => void, readonly bildir: (d: Durak | null) => void, readonly az: boolean) { const k = S.kamera; this.asil = { gorus: k.gorus, kilit: k.kilit }; k.gorus = 21; k.kilit = true; }
   kur(l: Durak[]) { const once = this.l[this.i]?.id; this.l = l; this.i = l.findIndex((x) => x.id === once); if (this.i < 0) this.sonraki(); }
-  /** Belirli bir yere hemen geç (anlık düello, 180) */
+  /** Belirli bir yere hemen geç (sırası gelen leg) */
   git(id: string) { const i = this.l.findIndex((x) => x.id === id); if (i >= 0 && i !== this.i) { this.i = i - 1; this.sonraki(); } }
+  /** Aynı yerde bekler (maç başı ekranı) */ tut = false;
   get su() { return this.l[this.i] ?? null; }
   private bakis(d: Durak): Bakis {
     if (d.bakis) return d.bakis; const S = this.S;
-    if (d.tur === 'simge') { const s = simgeBul(d.id), k = d.id.includes('koprusu'); return (d.bakis = { x: s.x, z: s.z, uz: k ? 3400 : 760, az: -0.5, eg: k ? 0.17 : 0.2 }); }
+    if (d.tur === 'simge') { const s = simgeBul(d.id), k = s.tur === 'kopru'; return (d.bakis = { x: s.x, z: s.z, uz: k ? 3400 : 760, az: -0.5, eg: k ? 0.17 : 0.2 }); }
     const b = semtBakisi(S, SIRA.get(d.id)!); return (d.bakis = { ...b, uz: Math.min(2600, b.uz * 1.75), eg: 0.25 });
   }
   private sonraki() {
@@ -44,7 +43,7 @@ export class Gezgin {
   kare(dt: number) {
     if (this.birakildi || this.i < 0) return; this.t += dt; const k = this.S.kamera;
     if (!k.ucuyor && !this.az) { k.hedef.az += this.donus * dt; k.hedef.uz *= Math.exp(-0.0042 * dt); }
-    if (this.t > this.sure && this.l.length > 1) this.sonraki();
+    if (!this.tut && this.t > this.sure && this.l.length > 1) this.sonraki();
   }
   birak() { this.birakildi = true; const k = this.S.kamera; k.gorus = this.asil.gorus; k.kilit = this.asil.kilit; this.perde(false); }
 }

@@ -33,10 +33,9 @@ class VektorTesti(unittest.TestCase):
             with self.subTest(v["ad"]):
                 d = K.hesapla(v["girdi"], SEMTLER, SIMGELER, o)
                 self.assertEqual(d, v["beklenen"])
-                for s in v["secenekler"]:
-                    self.assertEqual(K.odul_secenekleri(d, s["hak"], SEMTLER, o), s["sonuc"])
                 for t in K.TARAFLAR:
-                    self.assertEqual(K.duello_secenekleri(d, t, SEMTLER), v["duello"][t])
+                    self.assertEqual(K.alinabilir(d, t, SEMTLER, o), v["alinabilir"][t])
+                    self.assertEqual(K.big_fish_semtleri(d, t, SEMTLER, o), v["bigFish"][t])
                     self.assertEqual(K.kira_toplami(d, t, SEMTLER, o), v["kira"][t])
                     self.assertEqual(K.sehir_degeri(d, t, SEMTLER, o), v["deger"][t])
 

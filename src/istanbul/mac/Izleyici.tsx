@@ -14,9 +14,9 @@ export type Izleyiciler = { var: boolean; davet: Davet | null; sayi: Sayi; adlar
 const BOS_SAYI: Sayi = { ferhat: 0, volkan: 0 }, BOS_AD: Adlar = { ferhat: [], volkan: [] };
 
 /** İzleyicinin göreceği kayıt: skor, tur puanları, semtler kimde. Maç değeri ve başka hiçbir bilgi girmez */
-export function yayinYap(l: readonly MacOlayi[], durum: Durum, ev?: string): Yayin | null {
-  const p = macPaketle(l, { k: '', g: [], u: 0 }); if (!p) return null; const s = SEMTLER.map((x) => { const k = durum.semtler[x.id]?.sahip; return k === 'ferhat' ? 'f' : k === 'volkan' ? 'v' : '.'; }).join('');
-  return { s: 1, b: p.b, z: Math.max(p.b, p.z), ad: p.ad, ba: p.ba, p: p.p, e: p.e, sahip: s, ...(durum.duello ? { d: [durum.duello.konan, durum.duello.istenen] } : {}), ...(ev ? { ev } : {}) };
+export function yayinYap(l: readonly MacOlayi[], durum: Durum, ek: { ev?: string; /** istanbul-2.sql çalışmış */ yeni: boolean; y?: string; l?: Yayin['l'] }): Yayin | null {
+  const p = macPaketle(l, { k: '', u: 0 }); if (!p) return null; const s = SEMTLER.map((x) => { const k = durum.semtler[x.id]; return k?.sahip === 'ferhat' ? 'f' : k?.sahip === 'volkan' ? 'v' : ek.yeni && k?.ferhat && k.volkan ? 'c' : '.'; }).join('');
+  return { s: 1, b: p.b, z: Math.max(p.b, p.z), ad: p.ad, ba: p.ba, p: p.p, e: ek.yeni ? p.e : p.e.filter((x) => typeof x === 'number'), sahip: s, ...(ek.yeni && ek.y ? { y: ek.y } : {}), ...(ek.yeni && ek.l?.length ? { l: ek.l } : {}), ...(ek.ev ? { ev: ek.ev } : {}) };
 }
 
 export function useIzleyiciler(): Izleyiciler {
@@ -50,7 +50,7 @@ export function IzleyiciDavet({ iz, kilit }: { iz: Izleyiciler; kilit?: boolean 
   return (
     <div className="iz-davet">
       {iz.davet ? <><Qr metin={iz.davet.baglanti} /><div><p>Telefon kamerasıyla okutan, kayıt olmadan bu maçı izler. Bağlantı maçtan 2 saat sonra kapanır.</p>{toplam(iz.sayi) ? <Tribun sayi={iz.sayi} /> : <p><small>Henüz taraf seçen yok.</small></p>}<p className="iz-dugmeler"><button type="button" disabled={iz.mesgul} onClick={() => void iz.paylas()}>Bağlantıyı paylaş</button><button type="button" className="is-iptal" disabled={iz.mesgul} onClick={() => void iz.iptal()}>Daveti iptal et</button></p></div></>
-        : <div><p>{kilit ? 'İlk oyun bitti: yeni gelen izler ama taraf seçemez.' : 'Arkadaşların telefondan izler ve taraf seçer. Tuttukları taraf kazanırsa o tarafın bir semtine ev eklenir.'}</p><p className="iz-dugmeler"><button type="button" disabled={iz.mesgul} onClick={() => void iz.ac()}>{iz.mesgul ? 'Hazırlanıyor' : 'İzleyici davet et'}</button></p></div>}
+        : <div><p>{kilit ? 'İlk leg bitti: yeni gelen izler ama taraf seçemez.' : 'Arkadaşların telefondan izler ve taraf seçer. Tuttukları taraf kazanırsa o tarafın bir semtine ev eklenir.'}</p><p className="iz-dugmeler"><button type="button" disabled={iz.mesgul} onClick={() => void iz.ac()}>{iz.mesgul ? 'Hazırlanıyor' : 'İzleyici davet et'}</button></p></div>}
       {iz.not && <p className="iz-not" role="status">{iz.not}</p>}
     </div>
   );

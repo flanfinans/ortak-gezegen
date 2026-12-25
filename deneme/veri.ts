@@ -1,22 +1,16 @@
 /**
- * Yerel deneme verisi: uydurma dart maçları, seçilmiş ödüller, kapılmış oteller, düellolar. Gerçek kayıtlarla ilgisi yoktur.
+ * Yerel deneme verisi: uydurma dart maçları, örnek evler, satın almalar, düellolar. Gerçek kayıtlarla ilgisi yoktur; evler de örnektir.
  * Her hamle aynı kurallarla (kurallar.ts → hamleDene) kabul edilerek eklenir; biri reddedilirse kurulum hata verir.
  *
- * İçerik: 5 bitmiş + 1 süren seri (50 maç) · iki tarafta ~20'şer semt · 8 semtte kapılmış otel · 1 oynanmış ve 1 açık
- * düello · seçilmemiş 1 ödül (Ferhat'ın) · 5 simge yapı.
+ * İçerik: 5 bitmiş + 1 süren seri (50 maç), otuz kadar semt, birkaç çizgili semt, 5 seri yapısı, son maçların akçesi harcanmamış.
  */
-import { ORANLAR, SEMTLER, hamleDene, rakip, an, type Girdi, type Hamle, type HamleTur, type SehirOlayi, type Taraf } from '../src/ortak/istanbul/kurallar';
+import { ORANLAR, SEMTLER, SIMGELER, alimTutari, alinabilir, bosOtel, cogunluk, hamleDene, hesapla, otelleri, rakip, an, type Girdi, type Hamle, type HamleTur, type SehirOlayi, type Taraf } from '../src/ortak/istanbul/kurallar';
 import type { DartMacDTO, DartSeriDTO } from '../src/ortak/dart';
-import { enAzOk, type Dokum } from '../src/ortak/istanbul/dokum';
+import { istenebilir, karsiliklar } from '../src/istanbul/mac/bas';
+import { enAzOk, type Dokum, type MacBasi } from '../src/ortak/istanbul/dokum';
 
 export type Alan = { maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hamleler: Hamle[]; olaylar?: SehirOlayi[] };
 export const AD: Record<Taraf, string> = { ferhat: 'Ferhat', volkan: 'Volkan' };
-
-const semtBul = (id: string) => {
-  const s = SEMTLER.find((x) => x.id === id);
-  if (!s) throw new Error(`Deneme verisindeki semt listede yok: ${id}`);
-  return s;
-};
 
 /** Sıradaki maçın oyun dökümü: kaybedenin oyunları araya serpilir, son oyunu kazanan alır */
 function dokum(kazananNo: 1 | 2, kaybedenSkor: number): (1 | 2)[] {
@@ -26,7 +20,7 @@ function dokum(kazananNo: 1 | 2, kaybedenSkor: number): (1 | 2)[] {
   return [...l, kazananNo];
 }
 
-/** Örnek tur puanları: verilen oyun sırasına uyan döküm. 180 ve tek ok konmaz: şans kartı açtırır, örnek ödül planını bozardı */
+/** Örnek tur puanları: verilen oyun sırasına uyan döküm. 180 ve tek ok konmaz: şans kartı açtırırdı */
 function turDokumu(oyunlar: (1 | 2)[], no: number): Dokum {
   let t = no * 7919 + 17; const r = (n: number) => { t = (t * 48271) % 2147483647; return t % n; };
   const l = oyunlar.map((k, i) => {
@@ -35,7 +29,14 @@ function turDokumu(oyunlar: (1 | 2)[], no: number): Dokum {
     kaz.push(bitis); const yen: number[] = [], n = kaz.length - (bas === k ? 1 : 0); let y = 501; while (yen.length < n) { const p = [26, 41, 45, 60, 81][r(5)]; if (y - p >= 40) { yen.push(p); y -= p; } else yen.push(0); }
     const s: number[] = []; for (let a = 0; a < kaz.length; a++) { if (bas === k) { s.push(kaz[a]); if (a < n) s.push(yen[a]); } else s.push(yen[a], kaz[a]); } return [bas, ok, ...s];
   });
-  return { s: 1, p: 501, l };
+  const x = no % 5 === 2 ? l.flatMap((o, i) => { const j = o.slice(2, -1).indexOf(60); return j < 0 ? [] : [[i, j, 'd'] as [number, number, 'd']]; }).slice(0, 1) : [];
+  return { s: 1, p: 501, l, m: {}, ...(x.length ? { x } : {}) };
+}
+
+/** Örnek maç başı: çıkan Büyük Maç kabul edilir, arada bir otel düellosu teklif edilir */
+function basAnlasmasi(a: Alan, baslangic: string, no: number): MacBasi {
+  const d = hesapla({ ...a, canli: baslangic }), k: Taraf = no % 2 ? 'ferhat' : 'volkan', leg = d.bas?.ozel?.leg === 1 ? 2 : 1, istenen = no % 4 === 1 && d.evler.ferhat ? istenebilir(d, k)[no % 3] : undefined, b = istenen ? karsiliklar(d, k, istenen)[0] : null;
+  return { ...(d.bas?.buyuk ? { y: d.bas.buyuk } : {}), ...(istenen && b !== undefined ? { t: [{ k, o: leg, a: istenen, b }] } : {}) };
 }
 
 /** Bir maç kaydı kurar (deneme ve deneme düğmeleri) */
@@ -58,70 +59,33 @@ export function hamleEkle(a: Alan, tur: HamleTur, kim: Taraf, zaman: number, ek:
   return neden;
 }
 
-type Odul = { semt: string } | { otel: string } | { duello: [string, string] } | { bos: number };
-const semt = (...l: string[]): Odul[] => l.map((s) => ({ semt: s }));
-
-// Sıra önemli: önce semtler, sonra oteller (kapılacak semt sahipli olmalı), sonra düello ve seçilmemiş ödül
-const ODULLER: Record<Taraf, Odul[]> = {
-  ferhat: [
-    ...semt('ortakoy', 'galata', 'moda', 'nisantasi', 'kurucesme', 'kuzguncuk', 'karakoy', 'uskudar', 'bebek', 'cihangir',
-      'besiktas-carsi', 'tesvikiye', 'balat', 'yeldegirmeni', 'kurtulus', 'kasimpasa'),
-    { otel: 'sultanahmet' }, { otel: 'kadikoy-carsi' },
-    ...semt('sariyer', 'kanlica'),
-    { otel: 'arnavutkoy-besiktas' }, { otel: 'beylerbeyi' },
-    ...semt('bagcilar', 'avcilar'),
-    { otel: 'emirgan' },
-    { duello: ['kurucesme', 'cengelkoy'] },
-    { bos: 2 },
-  ],
-  volkan: semt('arnavutkoy-besiktas', 'sultanahmet', 'kadikoy-carsi', 'cengelkoy', 'beylerbeyi', 'etiler', 'fenerbahce', 'emirgan',
-    'taksim', 'eminonu', 'galatasaray', 'yenikoy', 'fener', 'tophane', 'samatya', 'selimiye')
-    .concat([{ otel: 'ortakoy' }, { otel: 'moda' }], semt('sisli', 'caddebostan'), [{ otel: 'galata' }], semt('levent', 'ferikoy')),
-};
+/** Örnek evler */
+export const EVLER: [string, string] = ['cihangir', 'moda'];
+/** Bir tarafın kasasıyla alabildiği en iyi yer; para biriktirmez. Dönen: alınan semt */
+export function otoAl(a: Alan, kim: Taraf, zaman: number, no: number): string | null {
+  const d = hesapla(a), l = alinabilir(d, kim).map((id) => { const s = SEMTLER.find((x) => x.id === id)!, bos = bosOtel(d, s), ger = cogunluk(s) - otelleri(d, s, kim), adet = ger > 0 && ger <= bos ? ger : ger > bos ? 0 : no % 3 ? 0 : 1; return { id, adet, tutar: adet ? alimTutari(d, kim, s, adet) : 0, puan: s.grup * 10 + ((no * 7 + id.length * 13) % 11) }; })
+    .filter((x) => x.adet > 0 && x.tutar <= d.bakiye[kim]).sort((p, q) => q.puan - p.puan || (p.id < q.id ? -1 : 1))[0];
+  return l && !hamleEkle(a, 'al', kim, zaman, { semt: l.id, hedef: String(l.adet) }) ? l.id : null;
+}
 /** Serilerin maç kazananları (F: Ferhat, V: Volkan): 5 bitmiş seri ve süren seri */
-const SERILER = ['FVFVFVFVF', 'VFVFVFVFV', 'FFVFVFVF', 'VFVFVFVFV', 'FVFFVVFF', 'FVFVFVF'];
-const SIMGE_SECIMI = ['galata-kulesi', 'kiz-kulesi', 'ortakoy-camii', 'ayasofya', '15-temmuz-koprusu'];
+const SERILER = ['FVFVFVFVF', 'VFVFVFVFV', 'FFVFVFVF', 'VFVFVFVFV', 'FVFFVVFF', 'FVFVFVF'], SKOR = [2, 0, 3, 1, 4, 2, 3, 0, 1];
+export const SIMGE_SECIMI = ['galata-kulesi', 'kiz-kulesi', 'topkapi', 'dolmabahce', '15-temmuz-koprusu', 'pera-palas', 'rumeli-hisari', 'fsm-koprusu'].filter((x) => SIMGELER.some((s) => s.id === x && s.tur !== 'ibadet'));
 
 /** Deneme verisi; maçlar oyun başlangıcı ile "şimdi" arasına yayılır */
 export function denemeVerisi(simdi = Date.now()): Alan {
-  const a: Alan = { maclar: [], seriler: [], hamleler: [] };
-  const toplam = SERILER.join('').length;
-  const oyunBasi = an(ORANLAR.baslangic) / 1000 + 60_000;
-  let bas = Math.max(oyunBasi, simdi - 60_000 - toplam * 5 * 3_600_000), son = simdi - 60_000;
-  if (son - bas < toplam * 4000) { bas = oyunBasi; son = bas + toplam * 4000; }
-  const adim = (son - bas) / toplam;
-  const sira = { ferhat: 0, volkan: 0 };
-  let no = 0;
-  const zorunlu = (neden: string | null, ne: string) => { if (neden) throw new Error(`Deneme verisi: ${ne} reddedildi (${neden})`); };
-
+  const a: Alan = { maclar: [], seriler: [], hamleler: [] }, toplam = SERILER.join('').length, oyunBasi = an(ORANLAR.baslangic) / 1000 + 60_000;
+  let bas = Math.max(oyunBasi, simdi - 60_000 - toplam * 7 * 3_600_000), son = simdi - 60_000; if (son - bas < toplam * 4000) { bas = oyunBasi; son = bas + toplam * 4000; }
+  const adim = (son - bas) / toplam, zorunlu = (neden: string | null, ne: string) => { if (neden) throw new Error(`Deneme verisi: ${ne} reddedildi (${neden})`); }; let no = 0;
+  zorunlu(hamleEkle(a, 'ev-sec', 'ferhat', bas - 30_000, { semt: EVLER[0], konan: EVLER[1] }), 'ev');
   SERILER.forEach((kazananlar, si) => {
-    const seriId = `seri-${si + 1}`;
-    a.seriler.push({ id: seriId, no: si + 1, oyuncu1: AD.ferhat, oyuncu2: AD.volkan, macDegeri: 2000, odendi: si < 4, odemeTarihi: si < 4 ? new Date(bas + no * adim).toISOString() : null, odeyen: si < 4 ? AD.ferhat : null, olusturan: AD.ferhat, olusturmaZamani: new Date(bas + no * adim).toISOString() });
-    for (const harf of kazananlar) {
-      const kim: Taraf = harf === 'F' ? 'ferhat' : 'volkan';
-      const odul = ODULLER[kim][sira[kim]++];
-      if (!odul) throw new Error('Deneme verisi: ödül listesi maç sayısından kısa');
-      const t = bas + no * adim;
-      no++;
-      let kaybeden = 1; // 5-1
-      if ('semt' in odul) kaybeden = 5 - semtBul(odul.semt).grup;
-      else if ('otel' in odul) kaybeden = 5 - semtBul(odul.otel).grup;
-      else if ('duello' in odul) zorunlu(hamleEkle(a, 'duello', kim, t + adim * 0.1, { semt: odul.duello[1], konan: odul.duello[0] }), 'düello');
-      else kaybeden = odul.bos;
-      const m = macKur(no, kim, kaybeden, seriId, t + adim * 0.2, t + adim * 0.7);
-      if (no > 12) zorunlu(hamleEkle(a, 'dokum', kim, t + adim * 0.7, { baslangic: m.baslangic, veri: turDokumu(m.oyunlar, no) }), 'döküm');
-      a.maclar.push(m);
-      const z = t + adim * 0.8, hedef = `deneme-${no}`;
-      if ('semt' in odul) zorunlu(hamleEkle(a, 'semt', kim, z, { hedef, semt: odul.semt }), odul.semt);
-      else if ('otel' in odul) zorunlu(hamleEkle(a, 'otel', kim, z, { hedef, semt: odul.otel }), `otel ${odul.otel}`);
-    }
-    if (si < SIMGE_SECIMI.length) {
-      const f = [...kazananlar].filter((h) => h === 'F').length;
-      zorunlu(hamleEkle(a, 'simge', f >= 5 ? 'ferhat' : 'volkan', bas + no * adim - adim * 0.15, { hedef: seriId, semt: SIMGE_SECIMI[si] }), 'simge');
-    }
+    const seriId = `seri-${si + 1}`, odeme = si < 4 ? new Date(bas + no * adim).toISOString() : null;
+    a.seriler.push({ id: seriId, no: si + 1, oyuncu1: AD.ferhat, oyuncu2: AD.volkan, macDegeri: 2000, odendi: si < 4, odemeTarihi: odeme, odeyen: si < 4 ? AD.ferhat : null, olusturan: AD.ferhat, olusturmaZamani: new Date(bas + no * adim).toISOString() });
+    [...kazananlar].forEach((harf, mi) => {
+      const kim: Taraf = harf === 'F' ? 'ferhat' : 'volkan', t = bas + no * adim, m = macKur(++no, kim, SKOR[no % SKOR.length], seriId, t + adim * 0.2, t + adim * 0.7);
+      if (no > 6) zorunlu(hamleEkle(a, 'dokum', kim, t + adim * 0.7, { baslangic: m.baslangic, veri: { ...turDokumu(m.oyunlar, no), m: basAnlasmasi(a, m.baslangic, no) } }), 'döküm'); a.maclar.push(m);
+      if (si < 5 && mi === kazananlar.length - 1) zorunlu(hamleEkle(a, 'simge', kim, t + adim * 0.8, { hedef: seriId, semt: [...SIMGE_SECIMI, ...SIMGELER.filter((s) => s.tur !== 'ibadet').map((s) => s.id)].find((x) => !hesapla(a).simgeler[x])! }), 'yapı');
+      if (no <= toplam - 3) (['ferhat', 'volkan'] as Taraf[]).forEach((k, i) => otoAl(a, k, t + adim * (0.85 + i * 0.05), no + i));
+    });
   });
-  if (sira.ferhat !== ODULLER.ferhat.length || sira.volkan !== ODULLER.volkan.length) throw new Error('Deneme verisi: ödül listesi maç sayısıyla uyuşmuyor');
-  // Açık düello: Volkan, Bebek'i istiyor; Etiler'i ortaya koyuyor
-  zorunlu(hamleEkle(a, 'duello', 'volkan', son + 20_000, { semt: 'bebek', konan: 'etiler' }), 'açık düello');
   return a;
 }

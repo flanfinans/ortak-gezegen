@@ -7,7 +7,7 @@ import { havaDenetle, type HavaDTO } from '../../ortak/istanbul/hava';
 import { hesapla, type Durum, type Girdi, type Taraf } from '../../ortak/istanbul/kurallar';
 
 export type Oyun = {
-  hazir: boolean; hata: string; ben: Taraf; durum: Durum; girdi: Girdi; maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hava: HavaDTO | null; /** sunucu saatiyle şimdi, dakikalık */ simdi: number;
+  hazir: boolean; hata: string; ben: Taraf; durum: Durum; girdi: Girdi; maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hava: HavaDTO | null; /** sunucu saatiyle şimdi, dakikalık */ simdi: number; /** veritabanı düzeni (2: ev seçme, satın alma ve eski sonuç yazılabiliyor) */ s: number;
   yenile: () => Promise<void>;
   hamle: (v: IslemVeri['istanbul-hamle']) => Promise<void>;
 };
@@ -16,7 +16,7 @@ const BOS: Girdi = { maclar: [], seriler: [], hamleler: [] };
 const DAKIKA = 60_000;
 export function useOyun(aralik = 6000): Oyun {
   const [mac, setMac] = useState<{ maclar: DartMacDTO[]; seriler: DartSeriDTO[] } | null>(null);
-  const [ist, setIst] = useState<{ hamleler: Girdi['hamleler']; ben: Taraf; olaylar: NonNullable<Girdi['olaylar']>; hava: HavaDTO | null } | null>(null), [simdi, setSimdi] = useState(() => Math.floor(Date.now() / DAKIKA) * DAKIKA);
+  const [ist, setIst] = useState<{ hamleler: Girdi['hamleler']; ben: Taraf; s: number; olaylar: NonNullable<Girdi['olaylar']>; hava: HavaDTO | null } | null>(null), [simdi, setSimdi] = useState(() => Math.floor(Date.now() / DAKIKA) * DAKIKA);
   const [hata, setHata] = useState('');
   const surum = useRef({ d: '', i: '' }), kay = useRef(0), suren = useRef<Promise<void> | null>(null), tekrar = useRef(false);
   const yenile = useCallback((): Promise<void> => {
@@ -31,7 +31,7 @@ export function useOyun(aralik = 6000): Oyun {
           s.d = d.surum; s.i = i.surum;
           if (!('degismedi' in d)) setMac({ maclar: d.maclar, seriler: d.seriler ?? [] });
           if (!('degismedi' in i) && i.simdi) { kay.current = i.simdi - Date.now(); setSimdi(Math.floor((Date.now() + kay.current) / DAKIKA) * DAKIKA); }
-          if (!('degismedi' in i)) setIst({ hamleler: i.hamleler, ben: i.ben, olaylar: i.olaylar ?? [], hava: havaDenetle(i.hava) });
+          if (!('degismedi' in i)) setIst({ hamleler: i.hamleler, ben: i.ben, s: i.s ?? 1, olaylar: i.olaylar ?? [], hava: havaDenetle(i.hava) });
           setHata('');
         } catch (e) { setHata((e as Error).message || 'Oyun kayıtları alınamadı.'); }
       } while (tekrar.current);
@@ -48,6 +48,6 @@ export function useOyun(aralik = 6000): Oyun {
   const girdi = useMemo<Girdi>(() => (mac && ist ? { maclar: mac.maclar, seriler: mac.seriler, hamleler: ist.hamleler, olaylar: ist.olaylar, simdi } : BOS), [mac, ist, simdi]);
   const durum = useMemo(() => hesapla(girdi), [girdi]);
   const hamle = useCallback(async (v: IslemVeri['istanbul-hamle']) => { await kopru.istek('istanbul-hamle', v); await yenile(); }, [yenile]);
-  return { hazir: !!mac && !!ist, hata, ben: ist?.ben ?? 'ferhat', durum, girdi, maclar: mac?.maclar ?? [], seriler: mac?.seriler ?? [], hava: ist?.hava ?? null, simdi, yenile, hamle };
+  return { hazir: !!mac && !!ist, hata, ben: ist?.ben ?? 'ferhat', s: ist?.s ?? 1, durum, girdi, maclar: mac?.maclar ?? [], seriler: mac?.seriler ?? [], hava: ist?.hava ?? null, simdi, yenile, hamle };
 }
 

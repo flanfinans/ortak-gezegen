@@ -1,7 +1,7 @@
 /** Ortak canlı maç: iki panel, tek kayıt. Sıra, kimlik, düzeltme, ortak onay, kopma, çift istek, aynı anda basma, tek kayıt. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CANLI, CanliOda, KISI, acikMi, canliDuzelt, canliHesap, kisiNo, yazabilir, type CanliCevap, type CanliIs, type CanliOlay } from '../src/ortak/istanbul/canli';
+import { CANLI, CanliOda, basAnlasma, KISI, acikMi, canliDuzelt, canliHesap, kisiNo, yazabilir, type CanliCevap, type CanliIs, type CanliOlay } from '../src/ortak/istanbul/canli';
 import { macAc, macHesapla, simTur, type No } from '../src/ortak/istanbul/mac';
 import { SEMTLER, hesapla, rakip, type Taraf } from '../src/ortak/istanbul/kurallar';
 
@@ -18,11 +18,11 @@ test('skor hesabı canlı maç ekranınınkiyle aynı (300 rastgele maç, yarıd
   const r = rastgele(9);
   for (let i = 0; i < 300; i++) {
     const ba = ((i % 2) + 1) as No, e: CanliOlay[] = [], dur = Math.floor(r() * 260); let d = canliHesap(ba, e)!;
-    while (!d.kazanan && e.length < dur) { if (d.bekleyen) e.push(-3); else { if (!d.tur && d.oyun && r() < 0.2) e.push({ o: d.oyun, t: 'kira' }); const s = simTur(d.kalan[d.sira], 0.7, r); e.push(s.puan); } d = canliHesap(ba, e)!; }
-    const m = macHesapla(macAc({ s: 1, b: 1, z: 1, ad: ['Ferhat', 'Volkan'], ba, p: 501, k: '', e, g: [], u: 1 })!);
+    while (!d.kazanan && e.length < dur) { if (d.bekleyen) e.push(-3); else { if (r() < 0.05) e.push({ t: 'sira' }); d = canliHesap(ba, e)!; const s = simTur(d.kalan[d.sira], 0.7, r); e.push(s.puan); } d = canliHesap(ba, e)!; }
+    const m = macHesapla(macAc({ s: 1, b: 1, z: 1, ad: ['Ferhat', 'Volkan'], ba, p: 501, k: '', e, u: 1 })!);
     assert.deepEqual([d.skor, d.kazanan ? 0 : d.kalan, d.kazanan ? 0 : d.sira, d.kazanan, d.bekleyen], [m.skor, m.kazanan ? 0 : m.kalan, m.kazanan ? 0 : m.sira, m.kazanan, m.bekleyen && { oyuncu: m.bekleyen.oyuncu, enAz: m.bekleyen.enAz }]);
   }
-  for (const e of [[179], [-1], [60, -3], [501], [1.5], [-0], [{ o: 1, t: 'kira' }], [null]]) assert.equal(canliHesap(1, e as CanliOlay[]), null, JSON.stringify(e));
+  for (const e of [[179], [-1], [60, -3], [501], [1.5], [-0], [{ t: 'kira', o: 1 }], [null]]) assert.equal(canliHesap(1, e as CanliOlay[]), null, JSON.stringify(e));
 });
 test('herkes yalnız kendi turunu yazar; sırası olmayanınki reddedilir', () => {
   const o = kur(); o.ac(1); red(o.v.yaz({ t: 'atis', p: 60 }), 'sira-degil'); tamam(o.f.yaz({ t: 'atis', p: 60 })); red(o.f.yaz({ t: 'atis', p: 60 }), 'sira-degil'); tamam(o.v.yaz({ t: 'atis', p: 45 }));
@@ -53,14 +53,16 @@ test('bitiriş: üç ok şartsa sorulmaz, değilse yalnız bitiren cevaplar; son
 });
 /** 3-3'e kadar hızlı oyunlar */
 const oyunAl = (o: ReturnType<typeof kur>, k: Taraf) => { for (;;) { const m = o.oda.bak('ferhat').mac!, d = canliHesap(m.ba, m.e)!, c = d.sira === 1 ? o.f : o.v, x = d.oyun; const y = tamam(c.yaz({ t: 'atis', p: KISI[d.sira - 1] === k ? (d.kalan[d.sira] === 141 ? 141 : 180) : 26 })); if (canliHesap(y.ba, y.e)!.oyun !== x || canliHesap(y.ba, y.e)!.kazanan) return y; } };
-test('maç içi düello: sorulmadan başlar, ilk ok atılana kadar iki taraf da itiraz edebilir, iki kez açılmaz', () => {
-  const o = kur(); o.ac(1); const a = SEMTLER[0].id, b = SEMTLER[1].id, f = (n: number) => ({ t: 'oner' as const, f: { o: n, t: 'duello' as const, a, b } }); red(o.f.yaz(f(0)), 'geride'); oyunAl(o, 'ferhat'); red(o.f.yaz(f(1)), 'gecersiz'); for (const k of ['volkan', 'ferhat', 'volkan', 'ferhat', 'volkan'] as Taraf[]) oyunAl(o, k);
-  red(o.f.yaz({ t: 'oner', f: { o: 6, t: 'duello', a: '<b>', b } }), 'gecersiz'); let m = tamam(o.f.yaz(f(6))); assert.deepEqual([m.bek, m.e.at(-1)], [null, { o: 6, t: 'duello', a, b }]); red(o.v.yaz(f(6)), 'geride'); m = tamam(o.v.yaz({ t: 'itiraz', kim: 'ferhat' })); assert.deepEqual(m.itiraz, { o: 6, kim: 'volkan' }, 'kimin itiraz ettiği oturumdan gelir'); assert.equal(typeof m.e.at(-1), 'number'); red(o.f.yaz(f(6)), 'geride'); red(o.f.yaz({ t: 'itiraz' }), 'geride');
-  oyunAl(o, 'ferhat'); oyunAl(o, 'volkan'); tamam(o.v.yaz(f(8))); const n = o.f.bak().mac!.e.length; tamam(o.f.yaz({ t: 'atis', p: 60 }, n)); red(o.v.yaz({ t: 'itiraz' }, n), 'geride'); assert.equal((o.f.bak().mac!.e.at(-2) as { t: string }).t, 'duello', 'ilk ok önce ulaştıysa düello geçerlidir');
+test('maç başı: oylar, teklif ve itiraz ilk atışa kadar; sonra kapanır', () => {
+  const o = kur(); o.ac(1); const a = SEMTLER[0].id, b = SEMTLER[1].id; tamam(o.f.yaz({ t: 'bas-oy', y: 'galata-kulesi' })); let m = tamam(o.v.yaz({ t: 'bas-oy', y: 'galata-kulesi' })); assert.deepEqual(m.m.oy, { ferhat: 'galata-kulesi', volkan: 'galata-kulesi' }); assert.equal(basAnlasma(m.m).y, 'galata-kulesi'); m = tamam(o.v.yaz({ t: 'bas-oy', y: 0 })); assert.equal(basAnlasma(m.m).y, undefined, 'biri hayır derse normal set');
+  tamam(o.f.yaz({ t: 'teklif', o: 1, a, b })); red(o.v.yaz({ t: 'teklif', o: 1, a: b, b: null }), 'gecersiz'); red(o.v.yaz({ t: 'teklif', o: 2, a: 'yok', b: null }), 'gecersiz'); red(o.v.yaz({ t: 'teklif-sil', i: 0 }), 'yetki'); red(o.f.yaz({ t: 'itiraz', i: 0, r: 1 }), 'yetki'); m = tamam(o.v.yaz({ t: 'itiraz', i: 0, r: 1 })); assert.equal(m.m.t[0].r, 1); m = tamam(o.v.yaz({ t: 'itiraz', i: 0, r: 0 })); assert.equal(m.m.t[0].r, undefined);
+  tamam(o.f.yaz({ t: 'teklif', o: 3, a, b: null })); red(o.f.yaz({ t: 'teklif', o: 4, a, b }), 'gecersiz'); tamam(o.v.yaz({ t: 'itiraz', i: -1, r: 1 })); o.s.t += 3 * 3_600_000; tamam(o.f.yaz({ t: 'atis', p: 60 })); for (const is of [{ t: 'bas-oy', y: 0 }, { t: 'teklif', o: 0, a, b }, { t: 'itiraz', i: 0, r: 1 }] as CanliIs[]) red(o.v.yaz(is), 'geride'); assert.deepEqual(basAnlasma(o.v.bak().mac!.m), { i: 1, t: [{ k: 'ferhat', o: 1, a, b }, { k: 'ferhat', o: 3, a, b: null }] });
 });
-test('süre yok: teklif saatlerce bekler; kira riski fark 2 iken', () => {
-  const o = kur(); o.ac(1); oyunAl(o, 'ferhat'); oyunAl(o, 'ferhat'); tamam(o.v.yaz({ t: 'oner', f: { o: 2, t: 'kira' } })); red(o.v.yaz({ t: 'itiraz' }), 'geride'); for (const k of ['volkan', 'volkan', 'ferhat', 'volkan'] as Taraf[]) oyunAl(o, k); tamam(o.f.yaz({ t: 'oner', f: { o: 6, t: 'duello', a: SEMTLER[0].id, b: SEMTLER[1].id } })); o.s.t += 3 * 3_600_000; assert.equal(typeof o.v.bak().mac!.e.at(-1), 'object'); tamam(o.v.yaz({ t: 'itiraz' }));
+test('sıra düzeltme: iki kişi aynı anda basarsa iki kez dönmez; öbür taraf geri alabilir', () => {
+  const o = kur(); o.ac(1); tamam(o.f.yaz({ t: 'atis', p: 60 })); let m = tamam(o.f.yaz({ t: 'sira', kim: 1 })); assert.equal(canliHesap(1, m.e)!.sira, 1); assert.deepEqual([m.duz?.ne, m.duz?.yeni], ['sira', 1]); m = tamam(o.v.yaz({ t: 'sira', kim: 1 })); assert.equal(canliHesap(1, m.e)!.sira, 1); m = tamam(o.v.yaz({ t: 'duzelt-geri' })); assert.deepEqual(m.e, [60]); tamam(o.f.yaz({ t: 'sira', kim: 1 })); m = tamam(o.f.yaz({ t: 'atis', p: 45 })); assert.deepEqual(canliHesap(1, m.e)!.kalan, [0, 396, 501]);
+  const q = kur(); q.ac(1); m = tamam(q.v.yaz({ t: 'sira', kim: 2 })); assert.equal(m.ba, 2, 'atış yokken başlayan değişir'); m = tamam(q.f.yaz({ t: 'duzelt-geri' })); assert.equal(m.ba, 1);
 });
+test('son puan öbür oyuncununsa ona geçer', () => { const o = kur(); o.ac(1); tamam(o.f.yaz({ t: 'atis', p: 60 })); const m = tamam(o.v.yaz({ t: 'son-diger' })), d = canliHesap(m.ba, m.e)!; assert.deepEqual(d.kalan, [0, 501, 441]); assert.equal(d.sira, 1); assert.equal(m.duz?.ne, 'son'); assert.deepEqual(tamam(o.f.yaz({ t: 'duzelt-geri' })).e, [60]); });
 test('maç sonu: kayıt izni tek cihazda; kayıt görününce iki panelde de kapanır, ikinci kayıt yapılamaz', () => {
   const o = kur(); o.ac(1); red(o.f.yaz({ t: 'kaydet' }), 'bitmedi'); let m = o.f.bak().mac!; for (let i = 0; i < 5; i++) m = oyunAl(o, 'ferhat'); assert.equal(m.durum, 'bitti');
   assert.equal(o.f.yaz({ t: 'kaydet' }, undefined, 'ffff.500').izin, true); assert.equal(o.v.yaz({ t: 'kaydet' }).izin, false); assert.equal(o.tv.yaz({ t: 'kaydet' }).izin, false, 'aynı kişinin öbür cihazı da alamaz'); assert.equal(o.f.yaz({ t: 'kaydet' }, undefined, 'ffff.500').izin, true, 'kaybolan cevap'); red(o.f.yaz({ t: 'geri' }), 'kapali');
@@ -99,8 +101,7 @@ test('baştan sona 60 maç: kopan, geciken, iki kez giden istekler ve düzeltmel
   }
 });
 test('görülme bilgisi sürümü değiştirmez; değişmediyse kısa cevap gelir', () => { const o = kur(); const m = o.ac(1).mac!; assert.equal(o.v.bak({ surum: m.surum, gor: true }).degismedi, true); assert.ok(o.f.bak({ surum: m.surum }).gorulme!.volkan > 0); assert.ok(yazabilir(m, 'ferhat', 1, o.s.t)); assert.ok(!yazabilir(m, 'ferhat', 2, o.s.t)); });
-test('aynı maç dart kaydına iki kez düşse bile oyunda bir kez sayılır, ödül bir kez doğar', () => {
+test('aynı maç dart kaydına iki kez düşse bile oyunda bir kez sayılır', () => {
   const m = { id: 'a', seriId: null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: 5, skor2: 2, kazanan: 'Ferhat', baslangic: '2027-01-02T10:00:00.123Z', bitis: '2027-01-02T10:30:00Z', silindi: false }, iki = { ...m, id: 'b', bitis: '2027-01-02T10:30:04Z' };
-  const tek = hesapla({ maclar: [m], seriler: [], hamleler: [] }); for (const l of [[m, iki], [iki, m], [m, { ...iki, silindi: true }]]) assert.deepEqual(hesapla({ maclar: l, seriler: [], hamleler: [] }), tek);
-  assert.equal(hesapla({ maclar: [{ ...m, silindi: true }, iki], seriler: [], hamleler: [] }).haklar.length, 1, 'biri silinirse öbürü kalır');
+  const tek = hesapla({ maclar: [m], seriler: [], hamleler: [] }); for (const l of [[m, iki], [iki, m], [m, { ...iki, silindi: true }]]) assert.deepEqual(hesapla({ maclar: l, seriler: [], hamleler: [] }), tek); assert.equal(hesapla({ maclar: [{ ...m, silindi: true }, iki], seriler: [], hamleler: [] }).sayilanMac, 1, 'biri silinirse öbürü kalır');
 });

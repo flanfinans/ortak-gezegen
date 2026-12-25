@@ -10,31 +10,37 @@
  *  - Kayıt izni tek cihaza verilir; maç dart kaydında görünürse maç "kaydedildi" olur.
  */
 import { ORANLAR, SEMTLER, type Taraf } from './kurallar';
-import { TUR_PUANLARI, enAzOk, type Firsat } from './dokum';
-import { BASLANGIC_PUANI, MAC_HEDEF, digerNo, turSonucu, type No } from './mac';
+import { TUR_PUANLARI, enAzOk, type MacBasi, type Teklif } from './dokum';
+import { BASLANGIC_PUANI, MAC_HEDEF, digerNo, ozelOlur, turSonucu, type No, type SiraOlayi } from './mac';
 
 export type CanliKip = 'telefon' | 'tek' | 'ekran';
-export type CanliOlay = number | Firsat;
+export type CanliOlay = SiraOlayi;
+/** Maç başı ekranının ortak hali: ilk atışa kadar değişir. oy: Büyük Maç cevabı (kabul edilen yapı ya da 0) · i: sınır düellosuna itiraz eden · t: otel düellosu teklifleri */
+export type CanliBas = { oy: Partial<Record<Taraf, string | 0>>; i?: Taraf; t: Teklif[] };
+/** Kurallara giden anlaşma */
+export const basAnlasma = (b: CanliBas | null | undefined): MacBasi => ({ ...(b?.oy.ferhat && b.oy.ferhat === b.oy.volkan ? { y: b.oy.ferhat } : {}), ...(b?.i ? { i: 1 as const } : {}), ...(b?.t.length ? { t: b.t } : {}) });
 export type Bekleyen =
-  /** eski sürümün soruları; artık açılmaz, açık kalmışsa ilk işte kapanır */ | { tur: 'firsat'; f: Firsat; oy: Taraf[]; son: number } | { tur: 'duzelt'; kim: Taraf; i: number; eski: number; yeni: number; son: number }
+  /** eski sürümün soruları; artık açılmaz, açık kalmışsa ilk işte kapanır */ | { tur: 'firsat'; son: number } | { tur: 'duzelt'; kim: Taraf; i: number; eski: number; yeni: number; son: number }
   /** atışı olan maçı iptal etmek: maç içindeki tek soru */
   | { tur: 'birak'; kim: Taraf; son: number };
 /** Rakip sonradan attığı halde düzeltilen tur: öbür ekrana bildirilir, tek dokunuşla geri alınır. once: düzeltmeden önceki sıra, n: düzeltmeden sonraki uzunluk */
-export type Duzeltme = { kim: Taraf; i: number; eski: number; yeni: number; once: CanliOlay[]; n: number };
+export type Duzeltme = { kim: Taraf; i: number; eski: number; yeni: number; once: CanliOlay[]; n: number; /** sira: sıra elle verildi (yeni: kimde) · son: son puan öbür oyuncuya geçti (yeni: artık kimin) */ ne?: 'sira' | 'son'; /** maça başlayan değiştiyse eskisi */ ba?: No };
 export type CanliMacDTO = {
   id: number; surum: number; /** başlangıç ve son oyunun bitişi (ms) */ b: number; z: number; ba: No; /** yeni seri açılırsa dart kaydının istediği maç değeri */ u: number;
   acan: Taraf; kip: CanliKip; /** iki tarafı da yazan (tek ekran, ekrandan oku) */ yazan: Taraf | null; /** ekrandan okuma çalışıyor mu */ okuma: boolean;
-  /** tur puanı ≥ 0 · bitiren ok −1…−3 · kabul edilen fırsat */ e: CanliOlay[]; g: { o: number; t: string }[]; bek: Bekleyen | null;
+  /** tur puanı ≥ 0 · bitiren ok −1…−3 · sıra çevirme, özel atış işareti */ e: CanliOlay[]; g: { o: number; t: string }[]; bek: Bekleyen | null;
   durum: 'suruyor' | 'bitti' | 'kaydediliyor' | 'kaydedildi' | 'birakildi'; /** panelin maçta son görüldüğü an (ms) */ gorulme: Record<Taraf, number>;
-  /** davet bu tarafın ekranında ilk ne zaman göründü (0: daha görünmedi); eski ortak alan göndermez */ gordu?: Record<Taraf, number>; /** neden kapandı */ kapanis?: Kapanis | null; duz?: Duzeltme | null; /** bu oyunun düellosuna itiraz eden */ itiraz?: { o: number; kim: Taraf } | null;
+  /** davet bu tarafın ekranında ilk ne zaman göründü (0: daha görünmedi); eski ortak alan göndermez */ gordu?: Record<Taraf, number>; /** neden kapandı */ kapanis?: Kapanis | null; duz?: Duzeltme | null; m?: CanliBas | null;
 };
 /** iptal: çağıran vazgeçti (atış yok) · olmaz: çağrılan "şimdi olmaz" dedi · birakildi: süren maç bırakıldı · bayat: 6 saat hareket yok · kaydedildi */
 export type Kapanis = { ne: 'iptal' | 'olmaz' | 'birakildi' | 'bayat' | 'kaydedildi'; kim: Taraf | null; an: number };
 /** Son bir günde kapanan davet (Davetler listesinde soluk görünür) */
 export type KapananDavet = { id: number; b: number; acan: Taraf; skor: [number, number]; kapanis: Kapanis };
 export type CanliIs =
-  | { t: 'atis'; p: number } | { t: 'bitti'; ok: number } | { t: 'geri' } | { t: 'duzelt'; i: number; p: number }
-  | { t: 'oner'; f: Firsat } | { t: 'oy'; kabul: boolean } | /** ilk ok atılana kadar düelloyu bozar */ { t: 'itiraz'; /** yalnız iki tarafı da yazan ekranda: kimin adına */ kim?: Taraf } | /** öbür tarafın düzeltmesini geri alır (duz.n ile aynı sıra) */ { t: 'duzelt-geri' }
+  | { t: 'atis'; p: number; /** okundu: üç double / üç triple */ x?: 'd' | 't' } | /** son tur üç double / üç triple idi */ { t: 'ozel'; x: 'd' | 't' } | { t: 'bitti'; ok: number } | { t: 'geri' } | { t: 'duzelt'; i: number; p: number }
+  | { t: 'oy'; kabul: boolean } | /** sıra bu oyuncuda olsun */ { t: 'sira'; kim: No } | /** son puan öbür oyuncunundu */ { t: 'son-diger' }
+  /** maç başı, ilk atışa kadar. kim: yalnız iki tarafı da yazan ekranda, kimin adına */
+  | { t: 'bas-oy'; y: string | 0; kim?: Taraf } | { t: 'teklif'; o: number; a: string; b: string | null; kim?: Taraf } | { t: 'teklif-sil'; i: number; kim?: Taraf } | /** i: teklifin sırası, -1 sınır düellosu · r: 0 vazgeç, 1 itiraz, 2 reddetme kartı */ { t: 'itiraz'; i: number; r: 0 | 1 | 2; kim?: Taraf } | /** öbür tarafın düzeltmesini geri alır (duz.n ile aynı sıra) */ { t: 'duzelt-geri' }
   | { t: 'kip'; kip: CanliKip } | { t: 'okuma'; acik: boolean } | { t: 'birak' } | /** çağrılan daveti geri çevirir (atış yokken) */ { t: 'olmaz' } | /** davet bu ekranda göründü */ { t: 'gordu' } | { t: 'kaydet' } | { t: 'kayit-olmadi' } | { t: 'kaydedildi' };
 export type CanliNeden = 'mac-yok' | 'geride' | 'sira-degil' | 'puan' | 'ok' | 'yetki' | 'beklemede' | 'rakip-burada' | 'bitmedi' | 'kapali' | 'gecersiz';
 export const CANLI_METNI: Record<CanliNeden, string> = {
@@ -51,16 +57,37 @@ const digerTaraf = (t: Taraf): Taraf => (t === 'ferhat' ? 'volkan' : 'ferhat');
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && !Object.is(v, -0) && v >= az && v <= cok;
 const SEMT_VAR = new Set(SEMTLER.map((s) => s.id));
 
-export type CanliHesap = { skor: [number, number, number]; kalan: [number, number, number]; sira: No; /** kaçıncı oyun (0'dan) */ oyun: number; /** bu oyunda atılan tur */ tur: number; bekleyen: { oyuncu: No; enAz: 1 | 2 | 3 } | null; kazanan: No | null; /** oyuncunun son turunun e içindeki yeri, yoksa -1 */ son: [number, number, number] };
+export type BasIs = Extract<CanliIs, { t: 'bas-oy' | 'teklif' | 'teklif-sil' | 'itiraz' }>;
+export const BOS_BAS: CanliBas = { oy: {}, t: [] };
+/** Maç başı ekranındaki bir iş; tek cihazlı maç da aynı işlevi kullanır. kim: işi yapan */
+export function basIsle(B: CanliBas, kim: Taraf, o: BasIs): CanliBas | CanliNeden {
+  if (o.t === 'bas-oy') return o.y !== 0 && (typeof o.y !== 'string' || !/^[a-z0-9-]{1,60}$/.test(o.y)) ? 'gecersiz' : { ...B, oy: { ...B.oy, [kim]: o.y } };
+  if (o.t === 'teklif') return !tam(o.o, 0, 4) || !SEMT_VAR.has(o.a) || (o.b !== null && !SEMT_VAR.has(o.b)) || B.t.filter((x) => x.k === kim).length >= ORANLAR.teklif.oyuncuBasina || B.t.some((x) => x.o === o.o && !x.r) ? 'gecersiz' : { ...B, t: [...B.t, { k: kim, o: o.o, a: o.a, b: o.b }] };
+  if (o.t === 'teklif-sil') { const x = tam(o.i, 0, 9) ? B.t[o.i] : undefined; return !x ? 'gecersiz' : x.k !== kim ? 'yetki' : x.r ? 'gecersiz' : { ...B, t: B.t.filter((q) => q !== x) }; }
+  if (o.r !== 0 && o.r !== 1 && o.r !== 2) return 'gecersiz'; if (o.i === -1) { const { i: _i, ...y } = B; return o.r ? { ...y, i: kim } : y; }
+  const x = tam(o.i, 0, 9) ? B.t[o.i] : undefined; if (!x) return 'gecersiz'; if (x.k === kim) return 'yetki'; if (!o.r && B.t.some((q) => q !== x && q.o === x.o && !q.r)) return 'gecersiz';
+  const { r: _r, ...y } = x; return { ...B, t: B.t.map((q) => (q === x ? (o.r ? { ...y, r: o.r } : y) : q)) };
+}
+
+const isaret = (x: CanliOlay | undefined, t: string) => typeof x === 'object' && !!x && x.t === t;
+/** Sırayı çevirir; hemen önce de çevrildiyse ikisi birbirini götürür */
+const cevir = (e: readonly CanliOlay[]): CanliOlay[] => (isaret(e.at(-1), 'sira') ? e.slice(0, -1) : [...e, { t: 'sira' }]);
+/** Son puan öbür oyuncunun olursa sıra ne olur; kurala uymuyorsa null */
+export function sonDiger(ba: No, e: readonly CanliOlay[]): CanliOlay[] | null {
+  const d = canliHesap(ba, e), i = d ? Math.max(d.son[1], d.son[2]) : -1; if (!d || i < 0 || !d.tur || d.bekleyen || d.kazanan) return null;
+  const y = [...cevir(e.slice(0, i)), ...e.slice(i).filter((x) => !isaret(x, 'sira'))], q = canliHesap(ba, y); return q && !q.bekleyen && q.oyun === d.oyun ? y : null;
+}
+export type CanliHesap = { skor: [number, number, number]; kalan: [number, number, number]; sira: No; /** kaçıncı oyun (0'dan) */ oyun: number; /** bu oyunda atılan tur */ tur: number; bekleyen: { oyuncu: No; enAz: 1 | 2 | 3 } | null; kazanan: No | null; /** oyuncunun son turunun e içindeki yeri, yoksa -1 */ son: [number, number, number]; /** son turun sayılan puanı */ sonP: number };
 /** Atış sırasından skor; sıra kurala uymuyorsa null. (mac.ts → macHesapla ile aynı sonucu verir, sınanır) */
 export function canliHesap(ba: No, e: readonly CanliOlay[]): CanliHesap | null {
-  const d: CanliHesap = { skor: [0, 0, 0], kalan: [0, BASLANGIC_PUANI, BASLANGIC_PUANI], sira: ba, oyun: 0, tur: 0, bekleyen: null, kazanan: null, son: [-1, -1, -1] };
+  const d: CanliHesap = { skor: [0, 0, 0], kalan: [0, BASLANGIC_PUANI, BASLANGIC_PUANI], sira: ba, oyun: 0, tur: 0, bekleyen: null, kazanan: null, son: [-1, -1, -1], sonP: 0 };
   for (let i = 0; i < e.length; i++) {
-    const x = e[i]; if (d.kazanan) return null;
-    if (typeof x === 'object') { if (!x || d.bekleyen || x.o !== d.oyun) return null; continue; }
+    const x = e[i]; if (isaret(x, 'x')) { const o = e[i - 1]; if (d.bekleyen || typeof o !== 'number' || (o < 0 && o !== -3) || !ozelOlur(d.sonP).includes((x as { x: 'd' }).x)) return null; continue; }
+    if (d.kazanan) return null;
+    if (typeof x === 'object') { if (!x || d.bekleyen) return null; if (x.t === 'sira') d.sira = digerNo(d.sira); else if ((x.t !== 'duello' && x.t !== 'kira') || x.o !== d.oyun) return null; continue; } // eski sürümün fırsatı atlanır
     if (tam(x, 0, 180)) {
       if (d.bekleyen) return null; const n = d.sira, s = turSonucu(d.kalan[n], x); if (s === 'gecersiz') return null;
-      d.son[n] = i; d.tur++; if (s !== 'patladi') d.kalan[n] -= x; if (s === 'bitti') d.bekleyen = { oyuncu: n, enAz: enAzOk(x) as 1 | 2 | 3 }; else d.sira = digerNo(n);
+      d.son[n] = i; d.sonP = s === 'patladi' ? 0 : x; d.tur++; if (s !== 'patladi') d.kalan[n] -= x; if (s === 'bitti') d.bekleyen = { oyuncu: n, enAz: enAzOk(x) as 1 | 2 | 3 }; else d.sira = digerNo(n);
     } else if (tam(x, -3, -1)) {
       const b = d.bekleyen; if (!b || -x < b.enAz) return null; d.bekleyen = null;
       if (++d.skor[b.oyuncu] >= MAC_HEDEF) d.kazanan = b.oyuncu; else { d.oyun++; d.tur = 0; d.kalan = [0, BASLANGIC_PUANI, BASLANGIC_PUANI]; d.sira = d.oyun % 2 ? digerNo(ba) : ba; }
@@ -77,7 +104,8 @@ export function canliDuzelt(ba: No, e: readonly CanliOlay[], i: number, p: numbe
   let y: CanliOlay[] = [...e.slice(0, i), p], d = canliHesap(ba, y); if (!d) return null; const o = canliHesap(ba, e.slice(0, i + 1))!;
   let atan = o.bekleyen ? null : o.sira; // özgün sıradaki sonraki oyuncu
   for (let j = i + 1; j < e.length; j++) {
-    const x = e[j]; if (typeof x === 'number' && x >= 0 && (atan === null || d.sira !== atan)) break; const z: CanliOlay[] = [...y, x], q = canliHesap(ba, z); if (!q) break; y = z; d = q;
+    const x = e[j]; if (isaret(x, 'x') && j <= i + 2) { const z = [...y, x]; if (canliHesap(ba, z)) y = z; continue; } // işaret yeni puana uymuyorsa düşer
+    if (typeof x === 'number' && x >= 0 && (atan === null || d.sira !== atan)) break; const z: CanliOlay[] = [...y, x], q = canliHesap(ba, z); if (!q) break; y = z; d = q;
     const s = canliHesap(ba, e.slice(0, j + 1))!; atan = s.bekleyen ? null : s.sira;
   }
   return y;
@@ -92,11 +120,6 @@ export const acikMi = (m: CanliMacDTO) => m.durum === 'suruyor' || m.durum === '
 
 type Kayit = CanliMacDTO & { /** son yazmaların anahtarları */ k: string[]; /** kayıt izninin sahibi ve anı */ izin: { c: string; an: number } | null; guncel: number };
 export type CanliAyar = { saat: () => number; /** bu başlangıçlı maç dart kaydında var mı */ kayitli: (b: number) => boolean };
-const firsatMi = (f: unknown): Firsat | null => {
-  const x = f as Firsat | null; if (!x || typeof x !== 'object' || !tam(x.o, 0, 8)) return null;
-  if (x.t === 'kira') return { o: x.o, t: 'kira' }; return x.t === 'duello' && typeof x.a === 'string' && typeof x.b === 'string' && SEMT_VAR.has(x.a) && SEMT_VAR.has(x.b) && x.a !== x.b ? { o: x.o, t: 'duello', a: x.a, b: x.b } : null;
-};
-
 export class CanliOda {
   private l: Kayit[] = []; private no = 0; private panel: Record<Taraf, number> = { ferhat: 0, volkan: 0 };
   constructor(private a: CanliAyar) {}
@@ -125,7 +148,7 @@ export class CanliOda {
   ac(ben: Taraf, v: { ba?: unknown; kip?: unknown; u?: unknown }): CanliCevap {
     const m = this.son(), an = this.a.saat(); this.gorundu(ben, an); if (m && acikMi(m)) { m.gorulme[ben] = an; if (!m.e.length && m.acan === ben && (v.ba === 1 || v.ba === 2) && v.ba !== m.ba) { m.ba = v.ba; m.surum++; } return this.cevap(ben, { ok: true, vardi: true }); } // daha atış yoksa açan, ilk oyuna kimin başladığını değiştirebilir
     if ((v.ba !== 1 && v.ba !== 2) || (v.kip !== 'telefon' && v.kip !== 'ekran') || !tam(v.u, 1, 9_999_999)) return this.cevap(ben, { ok: false, neden: 'gecersiz' });
-    this.l.push({ id: ++this.no, /* sürüm maçtan maça da artar: eski maçın sürümüyle çakışırsa öbür panel yeni daveti görmezdi */ surum: (this.l.at(-1)?.surum ?? 0) + 1, b: an, z: an, ba: v.ba, u: v.u, acan: ben, kip: v.kip, yazan: v.kip === 'ekran' ? ben : null, okuma: v.kip === 'ekran', e: [], g: [], bek: null, durum: 'suruyor', gorulme: { ferhat: 0, volkan: 0, [ben]: an }, gordu: { ferhat: 0, volkan: 0, [ben]: an }, kapanis: null, duz: null, itiraz: null, k: [], izin: null, guncel: an });
+    this.l.push({ id: ++this.no, /* sürüm maçtan maça da artar: eski maçın sürümüyle çakışırsa öbür panel yeni daveti görmezdi */ surum: (this.l.at(-1)?.surum ?? 0) + 1, b: an, z: an, ba: v.ba, u: v.u, acan: ben, kip: v.kip, yazan: v.kip === 'ekran' ? ben : null, okuma: v.kip === 'ekran', e: [], g: [], bek: null, durum: 'suruyor', gorulme: { ferhat: 0, volkan: 0, [ben]: an }, gordu: { ferhat: 0, volkan: 0, [ben]: an }, kapanis: null, duz: null, m: { oy: {}, t: [] }, k: [], izin: null, guncel: an });
     if (this.l.length > 20) this.l.shift(); return this.cevap(ben, { ok: true });
   }
   yaz(ben: Taraf, v: { mac?: unknown; n?: unknown; k?: unknown; o?: unknown }): CanliCevap {
@@ -140,37 +163,39 @@ export class CanliOda {
   /** Neden döner ya da (tamamsa) cevaba eklenecekler */
   private uygula(m: Kayit, ben: Taraf, o: CanliIs, n: unknown, c: string, an: number): CanliNeden | Partial<CanliCevap> {
     if (!acikMi(m)) return 'kapali'; const d = canliHesap(m.ba, m.e)!, rakip = digerTaraf(ben), hepsi = ikisiniYazar(m, ben, an), sonTur = Math.max(d.son[1], d.son[2]);
-    const koy = (e: CanliOlay[]) => { const y = canliHesap(m.ba, e)!; m.e = e; m.durum = y.kazanan ? 'bitti' : 'suruyor'; if (m.itiraz && m.itiraz.o !== y.oyun) m.itiraz = null; };
+    const koy = (e: CanliOlay[]) => { const y = canliHesap(m.ba, e)!; m.e = e; m.durum = y.kazanan ? 'bitti' : 'suruyor'; };
     if (m.bek && m.bek.tur !== 'birak') m.bek = null;
-    const sirali = o.t === 'atis' || o.t === 'bitti' || o.t === 'geri' || o.t === 'duzelt' || o.t === 'oner' || o.t === 'itiraz' || o.t === 'duzelt-geri'; if (sirali && m.durum === 'kaydediliyor') return 'kapali'; if (sirali && n !== m.e.length) return 'geride';
+    const sirali = o.t === 'atis' || o.t === 'bitti' || o.t === 'geri' || o.t === 'duzelt' || o.t === 'ozel' || o.t === 'sira' || o.t === 'son-diger' || o.t === 'duzelt-geri', bas = o.t === 'bas-oy' || o.t === 'teklif' || o.t === 'teklif-sil' || o.t === 'itiraz'; if (sirali && m.durum === 'kaydediliyor') return 'kapali'; if (sirali && n !== m.e.length) return 'geride'; if (bas && m.e.length) return 'geride';
+    const kim = bas && hepsi && (o.kim === 'ferhat' || o.kim === 'volkan') ? o.kim : ben, B = m.m!;
     switch (o.t) {
       case 'atis': {
         if (d.kazanan || d.bekleyen) return 'geride'; if (!yazabilir(m, ben, d.sira, an)) return 'sira-degil'; if (!tam(o.p, 0, 180) || !TUR_PUANLARI.has(o.p)) return 'puan'; if (m.e.length >= CANLI.olayAzami) return 'gecersiz';
-        const e: CanliOlay[] = [...m.e, o.p]; if (m.duz && KISI[d.sira - 1] !== m.duz.kim) m.duz = null; if (canliHesap(m.ba, e)!.bekleyen?.enAz === 3) { e.push(-3); m.z = an; } koy(e); return {}; // üç ok şartsa "kaçıncı okla" sorulmaz
+        let e: CanliOlay[] = [...m.e, o.p]; if (m.duz && (m.duz.ne || KISI[d.sira - 1] !== m.duz.kim)) m.duz = null; const b = canliHesap(m.ba, e)!.bekleyen, x = o.x === 'd' || o.x === 't' ? o.x : null; if (b && (b.enAz === 3 || (x && ozelOlur(o.p).includes(x)))) { e.push(-3); m.z = an; } if (x) { const z: CanliOlay[] = [...e, { t: 'x', x }]; if (canliHesap(m.ba, z)) e = z; } koy(e); return {}; // üç ok şartsa "kaçıncı okla" sorulmaz
       }
       case 'bitti': if (!d.bekleyen) return 'geride'; if (!yazabilir(m, ben, d.bekleyen.oyuncu, an)) return 'sira-degil'; if (!tam(o.ok, d.bekleyen.enAz, 3)) return 'ok'; m.z = an; koy([...m.e, -o.ok]); return {};
-      case 'geri': if (sonTur < 0) return 'gecersiz'; if (!hepsi && sonTur !== d.son[kisiNo(ben)]) return 'yetki'; m.duz = null; koy(m.e.slice(0, sonTur)); return {};
+      case 'geri': if (isaret(m.e.at(-1), 'sira')) { m.duz = null; koy(m.e.slice(0, -1)); return {}; } if (sonTur < 0) return 'gecersiz'; if (!hepsi && sonTur !== d.son[kisiNo(ben)]) return 'yetki'; m.duz = null; koy(m.e.slice(0, sonTur)); return {};
       case 'duzelt': {
         if (!tam(o.i, 0, m.e.length - 1) || !(hepsi ? o.i === d.son[1] || o.i === d.son[2] : o.i === d.son[kisiNo(ben)])) return 'yetki'; if (!tam(o.p, 0, 180) || !TUR_PUANLARI.has(o.p)) return 'puan';
         const once = m.e, eski = once[o.i] as number; if (!this.duzelt(m, o.i, o.p, koy, an)) return 'gecersiz';
         m.duz = o.i !== sonTur && eski !== o.p ? { kim: KISI[o.i === d.son[1] ? 0 : 1], i: o.i, eski, yeni: o.p, once, n: m.e.length } : null; return {}; // rakip sonradan attıysa hemen işler, ona bildirilir
       }
-      case 'oner': {
-        const f = firsatMi(o.f), F = ORANLAR.firsatlar; if (!f) return 'gecersiz'; if (m.bek) return 'beklemede'; const fark = Math.abs(d.skor[1] - d.skor[2]);
-        if (d.kazanan || d.bekleyen || d.tur || d.oyun < 1 || f.o !== d.oyun || m.g.length >= F.macBasinaEnFazla || m.g.some((x) => x.o === d.oyun)) return 'geride';
-        if (f.t === 'duello' ? fark !== 0 || !F.duelloSkorlari.includes(d.skor[1]) : fark < F.kiraFarki || m.g.some((x) => x.o === d.oyun - 1) || m.g.filter((x) => x.t === 'kira').length >= 2) return 'gecersiz';
-        m.g = [...m.g, { o: f.o, t: f.t }]; m.itiraz = null; m.e = [...m.e, f]; return {}; // sorulmaz: itiraz edilmezse geçerlidir
+      case 'ozel': {
+        if (sonTur < 0) return 'gecersiz'; if (!hepsi && sonTur !== d.son[kisiNo(ben)]) return 'yetki'; if (o.x !== 'd' && o.x !== 't') return 'gecersiz'; const e: CanliOlay[] = [...m.e, { t: 'x', x: o.x }]; if (!canliHesap(m.ba, e)) return 'gecersiz'; koy(e); return {};
+      }
+      case 'sira': { // istenen kişi yazılır: iki kişi aynı anda basarsa iki kez dönmez
+        if (o.kim !== 1 && o.kim !== 2) return 'gecersiz'; if (d.kazanan || d.bekleyen) return 'geride'; if (d.sira === o.kim) return {}; const once = m.e, ilk = !m.e.length, ba = m.ba; if (m.e.length >= CANLI.olayAzami) return 'gecersiz';
+        if (ilk) m.ba = o.kim; else koy(cevir(m.e)); m.duz = { kim: ben, i: -1, eski: digerNo(o.kim), yeni: o.kim, once, n: m.e.length, ne: 'sira', ...(ilk ? { ba } : {}) }; return {};
+      }
+      case 'son-diger': {
+        const once = m.e, y = sonDiger(m.ba, m.e); if (!y || y.length > CANLI.olayAzami) return 'gecersiz'; koy(y); m.duz = { kim: ben, i: -1, eski: d.son[1] > d.son[2] ? 1 : 2, yeni: d.son[1] > d.son[2] ? 2 : 1, once, n: y.length, ne: 'son' }; return {};
       }
       case 'oy': {
         const b = m.bek; if (b?.tur !== 'birak' || typeof o.kabul !== 'boolean') return 'gecersiz'; if (!o.kabul) { m.bek = null; return {}; }
         if (b.kim === ben) return 'yetki'; this.kapat(m, 'birakildi', b.kim, an); return {};
       }
-      case 'itiraz': {
-        const f = m.e.at(-1); if (typeof f !== 'object' || f.t !== 'duello' || f.o !== d.oyun || d.tur || d.kazanan) return 'geride'; // ilk ok atıldıysa onaylanmıştır
-        m.e = m.e.slice(0, -1); m.itiraz = { o: f.o, kim: hepsi && (o.kim === 'ferhat' || o.kim === 'volkan') ? o.kim : ben }; return {};
-      }
+      case 'bas-oy': case 'teklif': case 'teklif-sil': case 'itiraz': { const y = basIsle(B, kim, o); if (typeof y === 'string') return y; m.m = y; return {}; }
       case 'duzelt-geri': {
-        const z = m.duz; if (!z) return 'geride'; if (z.kim === ben && !hepsi) return 'yetki';
+        const z = m.duz; if (!z) return 'geride'; if (z.kim === ben && !hepsi) return 'yetki'; if (z.ne) { if (m.e.length !== z.n) return 'geride'; if (z.ba) m.ba = z.ba; m.duz = null; koy(z.once); return {}; }
         const e = m.e.length === z.n ? z.once : canliDuzelt(m.ba, m.e, z.i, z.eski); if (!e) return 'gecersiz'; m.duz = null; if (canliHesap(m.ba, e)!.bekleyen?.enAz === 3) { e.push(-3); m.z = an; } koy(e); return {};
       }
       case 'kip': if (o.kip === 'telefon') { m.kip = 'telefon'; m.yazan = null; m.okuma = false; } else if (o.kip === 'ekran') { m.kip = 'ekran'; m.yazan = ben; m.okuma = true; } else if (o.kip === 'tek') { if (burada(m, rakip, an)) return 'rakip-burada'; m.kip = 'tek'; m.yazan = ben; m.okuma = false; } else return 'gecersiz'; return {};

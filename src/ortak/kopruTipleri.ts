@@ -8,7 +8,7 @@
 import type { HavaDTO } from './istanbul/hava';
 import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
-import type { Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
+import type { EskiSonuc, Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
 import type { Dokum } from './istanbul/dokum';
 import type { Adlar, Sayi, Yayin } from './istanbul/izleyici';
 import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
@@ -71,7 +71,7 @@ export type IslemVeri = {
   varlik: { ad: string };
   'istanbul-durum': { surum?: string };
   /** Sahiplik istemciden gelmez: sunucu kimin yazdığını (kim) ve zamanı kendisi atar, hamleyi kurallarla doğrular */
-  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum };
+  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum | EskiSonuc };
   /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
   ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
   /** Skoru ekrandan okuma; bütünüyle ev sahibinde biter (ev-sahibi/ekran-oku.ts), sunucuya gitmez. ac: pencere seçtirir · ref: oyunun bildiği skor (ara: elle giriş vardı) · kapat */
@@ -99,7 +99,7 @@ export type IslemCevap = {
   'sahne-degistir': SahneBilgi; 'sahne-gecmis': SahneGecmis[]; 'sahne-geri-al': SahneBilgi;
   'yerel-yaz': unknown;
   varlik: ArrayBuffer;
-  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number; /** gerçek hava (saatlik); yalnız görüntü, kurallara girmez */ hava?: HavaDTO | null } | { surum: string; degismedi: true };
+  'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; /** veritabanı düzeni: 2 = istanbul-2.sql çalıştırılmış; yoksa 1 ve yeni hamle düğmeleri görünmez */ s?: number; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number; /** gerçek hava (saatlik); yalnız görüntü, kurallara girmez */ hava?: HavaDTO | null } | { surum: string; degismedi: true };
   'istanbul-hamle': { id: number };
   ekran: { tam: boolean; uyanik: boolean };
   'ekran-oku': { durum: 'kapali' | 'seciliyor' | 'calisiyor' };

@@ -1,8 +1,8 @@
 /** Test yardımcısı: verilen oyun sırasına uyan geçerli maç dökümü üretir. r(n): 0…n-1 tam sayı. */
-import { TUR_PUANLARI, enAzOk, type Dokum, type Firsat } from '../src/ortak/istanbul/dokum';
+import { TUR_PUANLARI, UC_DOUBLE, UC_TRIPLE, enAzOk, type Dokum, type Firsat, type MacBasi, type OzelAtis } from '../src/ortak/istanbul/dokum';
 export * from '../src/ortak/istanbul/kurallar';
 const NORMAL = [26, 41, 45, 60, 60, 81, 85, 95, 100, 100, 121, 140, 180, 0];
-export function dokumUret(oyunlar: number[], r: (n: number) => number, ek: { f?: Firsat[]; i?: Dokum['i']; ucuz?: boolean } = {}): Dokum {
+export function dokumUret(oyunlar: number[], r: (n: number) => number, ek: { f?: Firsat[]; i?: Dokum['i']; m?: MacBasi; ozel?: boolean; ucuz?: boolean } = {}): Dokum {
   const l = oyunlar.map((k, i) => {
     const bas = (i % 2) + 1, bitis = [2, 20, 32, 36, 40, 40, 50, 60, 81, 100, 121, 170][ek.ucuz ? 7 : r(12)], az = enAzOk(bitis), ok = ek.ucuz ? 3 : az + r(4 - az);
     const kaz: number[] = []; let kalan = 501 - bitis;
@@ -13,5 +13,6 @@ export function dokumUret(oyunlar: number[], r: (n: number) => number, ek: { f?:
     const t: number[] = []; for (let a = 0; a < kaz.length; a++) { if (bas === k) { t.push(kaz[a]); if (a < n) t.push(yen[a]); } else { t.push(yen[a]); t.push(kaz[a]); } }
     return [bas, ok, ...t];
   });
-  return { s: 1, p: 501, l, ...(ek.f ? { f: ek.f } : {}), ...(ek.i ? { i: ek.i } : {}) };
+  const x: OzelAtis[] = []; if (ek.ozel) l.forEach((o, i) => o.slice(2).forEach((p, j, t) => { if (r(6) || (j === t.length - 1 && o[1] < 3)) return; if (UC_TRIPLE.has(p)) x.push([i, j, 't']); else if (UC_DOUBLE.has(p)) x.push([i, j, 'd']); }));
+  return { s: 1, p: 501, l, ...(ek.m ? { m: ek.m } : {}), ...(x.length ? { x } : {}), ...(ek.f ? { f: ek.f } : {}), ...(ek.i ? { i: ek.i } : {}) };
 }

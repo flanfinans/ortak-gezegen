@@ -1,788 +1,129 @@
-/**
- * İstanbul oyununun kural testleri (src/ortak/istanbul/kurallar.ts). Çalıştırma: npm test
- * Testler küçük bir örnek semt listesiyle yapılır: her grupta az semt var, sınır durumları kolay kurulur.
- */
+/** Kurallar (3. sürüm): evler, satın alma, sahiplik, gece kirası, maç başı (Büyük Maç, özel leg, otel düellosu), özel atışlar, eski sonuçlar, simge yapılar. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  ORANLAR, an, bosGrup, duelloSecenekleri, hamleDene, hesapla, kapmaSiniri, kiraToplami, kilitli, odulSecenekleri, rakip,
-  type Durum, type Girdi, type Hamle, type HamleTur, type Oranlar, type SemtTanim, type SimgeTanim, type Taraf,
-} from '../src/ortak/istanbul/kurallar';
+import { readFileSync } from 'node:fs';
+import { dokumUret } from './dokum-uret';
+import type { Dokum, MacBasi, Teklif } from '../src/ortak/istanbul/dokum';
+import { KOMSU, ORANLAR, SEMTLER, SIMGELER, alinabilir, bigFishSemtleri, bosOtel, cogunluk, hamleDene, hesapla, kiraToplami, macBasligi, otelFiyati, otelSayisi, rakip, semtKirasi, yapiToplami, type Durum, type Girdi, type Hamle, type HamleTur, type KuralMac, type Oranlar, type Taraf } from '../src/ortak/istanbul/kurallar';
 
-const semt = (id: string, grup: 1 | 2 | 3 | 4 | 5): SemtTanim => ({ id, ad: id, ilce: 'Deneme', grup });
-const SEMT = [
-  semt('a1', 1), semt('a2', 1), semt('a3', 1), semt('b1', 2), semt('b2', 2), semt('c1', 3), semt('c2', 3),
-  semt('d1', 4), semt('d2', 4), semt('e1', 5), semt('e2', 5),
-];
-const SIMGE: SimgeTanim[] = [{ id: 'galata', ad: 'Galata' }, { id: 'kiz', ad: 'Kız Kulesi' }];
-const ORAN: Oranlar = { ...ORANLAR, baslangic: '2027-01-01T00:00:00+03:00' };
-const TEMEL = Date.parse('2027-01-02T10:00:00Z');
-const iso = (dk: number) => new Date(TEMEL + dk * 60_000).toISOString();
-
-/** Olayları zaman sırasıyla kurar; her çağrı saati ilerletir */
+const EF = 'cihangir', EV = 'moda', T: Taraf[] = ['ferhat', 'volkan'], S = (id: string) => SEMTLER.find((s) => s.id === id)!;
+const kartsiz: Oranlar = { ...ORANLAR, sansKartlari: { ...ORANLAR.sansKartlari, acik: false } }, zengin = { ...kartsiz, baslangicBakiyesi: 1_000_000 };
+const TEMEL = Date.parse('2027-01-02T09:00:00Z'), iso = (dk: number) => new Date(TEMEL + dk * 60_000).toISOString();
+let toh = 5; const r = (n: number) => { toh = (toh * 48271) % 2147483647; return toh % n; };
+const sirala = (k: 1 | 2, kay: number) => { const l: number[] = []; let a = 4, b = kay; while (a + b) { if (b && (l.length % 2 || !a)) { l.push(3 - k); b--; } else { l.push(k); a--; } } return [...l, k]; };
 class Oyun {
-  g: Girdi = { maclar: [], seriler: [], hamleler: [] };
-  dk = 0;
-  no = 0;
-  semtler = SEMT;
-  oran = ORAN;
-  /** 20 dakikalık maç; kaybedenSkor 0–4 */
-  mac(kazanan: Taraf, kaybedenSkor = 4, ek: { seriId?: string | null; oyuncu1?: string; oyuncu2?: string; silindi?: boolean } = {}) {
-    const bas = this.dk, bit = bas + 20; this.dk = bit + 10;
-    const id = `m${this.g.maclar.length + 1}`;
-    const o1 = ek.oyuncu1 ?? 'Ferhat', o2 = ek.oyuncu2 ?? 'Volkan', k1 = kazanan === 'ferhat';
-    this.g.maclar.push({
-      id, seriId: ek.seriId ?? null, oyuncu1: o1, oyuncu2: o2, skor1: k1 ? 5 : kaybedenSkor, skor2: k1 ? kaybedenSkor : 5,
-      kazanan: k1 ? o1 : o2, baslangic: iso(bas), bitis: iso(bit), silindi: ek.silindi ?? false,
-    });
-    return id;
+  g: Girdi = { maclar: [], seriler: [], hamleler: [], olaylar: [] }; dk = 0; no = 0;
+  constructor(public oran: Oranlar = kartsiz, evler = true) { if (evler) this.h('ev-sec', 'ferhat', { semt: EF, konan: EV }); }
+  h(tur: HamleTur, kim: Taraf, ek: Partial<Hamle> = {}) { const h: Hamle = { id: ++this.no, tur, kim, zaman: iso(this.dk), ...ek }; this.dk++; this.g.hamleler.push(h); return h.id; }
+  al(kim: Taraf, semt: string, n = 1) { return this.h('al', kim, { semt, hedef: String(n) }); }
+  mac(kim: Taraf, kay = 4, ek: { oyunlar?: number[]; m?: MacBasi; dokum?: (d: Dokum) => void; seri?: string; dk?: number } = {}) {
+    if (ek.dk !== undefined) this.dk = ek.dk; const b = this.dk, k = kim === 'ferhat' ? 1 : 2, oyunlar = ek.oyunlar ?? sirala(k, kay), id = `m${this.g.maclar.length + 1}`; this.dk += 20;
+    if (ek.m || ek.dokum) { const veri = dokumUret(oyunlar, r, { ucuz: true, ...(ek.m ? { m: ek.m } : {}) }); ek.dokum?.(veri); this.h('dokum', kim, { baslangic: iso(b), veri }); }
+    this.g.maclar.push({ id, seriId: ek.seri ?? null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: k === 1 ? 5 : kay, skor2: k === 1 ? kay : 5, kazanan: k === 1 ? 'Ferhat' : 'Volkan', baslangic: iso(b), bitis: iso(b + 20), silindi: false, oyunlar }); this.dk += 10; return id;
   }
-  h(tur: HamleTur, kim: Taraf, ek: Partial<Hamle> = {}) {
-    const h: Hamle = { id: ++this.no, tur, kim, zaman: iso(this.dk), ...ek };
-    this.dk += 1;
-    this.g.hamleler.push(h);
-    return h.id;
-  }
-  semt(kim: Taraf, hedef: string, s: string) { return this.h('semt', kim, { hedef, semt: s }); }
-  otel(kim: Taraf, hedef: string, s: string) { return this.h('otel', kim, { hedef, semt: s }); }
-  duello(kim: Taraf, istenen: string, konan: string) { return this.h('duello', kim, { semt: istenen, konan }); }
-  /** Maç kazanır ve semti alır */
-  al(kim: Taraf, s: string) {
-    const g = this.semtler.find((x) => x.id === s)!.grup;
-    const m = this.mac(kim, 5 - g);
-    this.semt(kim, m, s);
-    return m;
-  }
-  d(): Durum { return hesapla(this.g, this.semtler, SIMGE, this.oran); }
-  neden(id: number) { return this.d().reddedilen.find((r) => r.id === id)?.neden ?? null; }
-  dene(h: Omit<Hamle, 'id' | 'zaman'> & { zaman?: string }) { return hamleDene(this.g, { zaman: iso(this.dk), ...h }, this.semtler, SIMGE, this.oran); }
-  sil(macId: string, silindi = true) { this.g.maclar.find((m) => m.id === macId)!.silindi = silindi; }
+  d(simdi?: number, canli?: string): Durum { return hesapla({ ...this.g, simdi, canli }, SEMTLER, SIMGELER, this.oran); }
+  neden(id: number) { return this.d().reddedilen.find((x) => x.id === id)?.neden ?? null; }
+  dene(h: Partial<Hamle> & { tur: HamleTur; kim: Taraf }) { return hamleDene(this.g, { zaman: iso(this.dk), ...h }, SEMTLER, SIMGELER, this.oran); }
+  /** Başlangıcı aranan özellikte olan ilk dakika */
+  ara(f: (b: ReturnType<typeof macBasligi>) => boolean) { const d = this.d(); for (let i = 0; i < 600; i++) if (f(macBasligi(d, iso(this.dk + i), SEMTLER, SIMGELER, this.oran))) { this.dk += i; return macBasligi(d, iso(this.dk), SEMTLER, SIMGELER, this.oran); } throw new Error('bulunamadı'); }
 }
-const durum = (d: Durum, s: string) => d.semtler[s];
-
-// ------------------------------------------------------------------ skor → ödül
-for (const [kaybeden, grup, otel] of [[4, 1, 1], [3, 2, 1], [2, 3, 2], [1, 4, 2], [0, 5, 3]] as const) {
-  test(`5-${kaybeden} galibiyet ${grup}. grup semt ya da ${otel} otel hakkı verir`, () => {
-    const o = new Oyun();
-    const m = o.mac('ferhat', kaybeden);
-    const hak = o.d().haklar[0];
-    assert.ok(hak.tur === 'odul');
-    assert.deepEqual([hak.macId, hak.kim, hak.fark, hak.grup, hak.otel], [m, 'ferhat', 5 - kaybeden, grup, otel]);
-    const s = odulSecenekleri(o.d(), hak, SEMT, ORAN);
-    assert.equal(s.grup, grup);
-    assert.deepEqual(s.semtler, SEMT.filter((x) => x.grup === grup).map((x) => x.id));
-  });
-}
-
-test('seçilen semt bütün otelleriyle kazananın olur ve hak kapanır', () => {
-  const o = new Oyun();
-  o.al('volkan', 'c1');
-  assert.deepEqual(durum(o.d(), 'c1'), { sahip: 'volkan', kapilan: 0 });
-  assert.equal(o.d().haklar.length, 0);
-});
-
-test('ödül grubundan başka bir gruptan semt alınamaz', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 2);
-  assert.equal(o.neden(o.semt('ferhat', m, 'b1')), 'grup-uymuyor');
-  assert.equal(o.neden(o.semt('ferhat', m, 'd1')), 'grup-uymuyor');
-});
-
-test('grupta boş semt kalmayınca ödül bir alt gruba iner', () => {
-  const o = new Oyun();
-  o.al('ferhat', 'e1'); o.al('volkan', 'e2');
-  const m = o.mac('ferhat', 0);
-  assert.equal(bosGrup(o.d(), 5, SEMT), 4);
-  assert.equal(o.neden(o.semt('ferhat', m, 'e2')), 'semt-dolu');
-  assert.equal(o.neden(o.semt('ferhat', m, 'c1')), 'grup-uymuyor');
-  o.semt('ferhat', m, 'd1');
-  assert.equal(durum(o.d(), 'd1').sahip, 'ferhat');
-});
-
-test('grup tükenme zinciri: 5, 4, 3, 2 dolunca 5-0 birinci gruba kadar iner', () => {
-  const o = new Oyun();
-  for (const s of ['e1', 'e2', 'd1', 'd2', 'c1', 'c2', 'b1', 'b2']) o.al('volkan', s);
-  const m = o.mac('ferhat', 0);
-  const hak = o.d().haklar.find((x) => x.tur === 'odul' && x.macId === m)!;
-  assert.ok(hak.tur === 'odul');
-  const sec = odulSecenekleri(o.d(), hak, SEMT, ORAN);
-  assert.equal(sec.grup, 1);
-  assert.deepEqual(sec.semtler, ['a1', 'a2', 'a3']);
-  o.semt('ferhat', m, 'a2');
-  assert.equal(durum(o.d(), 'a2').sahip, 'ferhat');
-});
-
-test('hiç boş semt kalmayınca yeni semt seçeneği olmaz, otel hakkı sürer', () => {
-  const o = new Oyun();
-  for (const s of SEMT) o.al('volkan', s.id);
-  const m = o.mac('ferhat', 4);
-  const hak = o.d().haklar.find((x) => x.tur === 'odul' && x.macId === m)!;
-  assert.ok(hak.tur === 'odul');
-  const sec = odulSecenekleri(o.d(), hak, SEMT, ORAN);
-  assert.equal(sec.grup, 0);
-  assert.deepEqual(sec.semtler, []);
-  assert.deepEqual(sec.oteller.map((x) => x.id), ['a1', 'a2', 'a3']);
-});
-
-test('hiç seçenek yoksa (rakibin semti yok, boş semt yok) hak beklemede kalır', () => {
-  const o = new Oyun();
-  o.semtler = [semt('a1', 1), semt('a2', 1)];
-  o.al('ferhat', 'a1'); o.al('ferhat', 'a2');
-  const m = o.mac('ferhat', 4);
-  const hak = o.d().haklar[0];
-  assert.ok(hak.tur === 'odul');
-  const sec = odulSecenekleri(o.d(), hak, o.semtler, ORAN);
-  assert.deepEqual([sec.grup, sec.semtler, sec.oteller], [0, [], []]);
-  assert.equal(o.neden(o.otel('ferhat', m, 'a1')), 'otel-kalmadi');
-  assert.equal(o.d().haklar.length, 1);
-});
-
-test('ödülü yalnızca maçı kazanan seçebilir', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 4);
-  assert.equal(o.neden(o.semt('volkan', m, 'a1')), 'kazanan-degil');
-});
-
-test('olmayan maç ve olmayan semt reddedilir', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 4);
-  assert.equal(o.neden(o.semt('ferhat', 'yok', 'a1')), 'mac-yok');
-  assert.equal(o.neden(o.semt('ferhat', m, 'yok')), 'semt-yok');
-});
-
-test('aynı maçın ödülü için ikinci kayıt sayılmaz', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 4);
-  o.semt('ferhat', m, 'a1');
-  const ikinci = o.semt('ferhat', m, 'a2');
-  assert.equal(o.neden(ikinci), 'odul-alinmis');
-  assert.equal(durum(o.d(), 'a2').sahip, null);
-});
-
-// ------------------------------------------------------------------ otel kapma
-test('rakibin semtinden kapılan otel semti el değiştirtmez, kirası kapana gider', () => {
-  const o = new Oyun();
-  o.al('volkan', 'c1');
-  const m = o.mac('ferhat', 3); // 2. grup: c1 (3. grup) alınamaz
-  assert.equal(o.neden(o.otel('ferhat', m, 'c1')), 'grup-uymuyor');
-  const m2 = o.mac('ferhat', 2); // 3. grup, 2 otel
-  o.otel('ferhat', m2, 'c1');
-  assert.deepEqual(durum(o.d(), 'c1'), { sahip: 'volkan', kapilan: 2 });
-  assert.equal(kiraToplami(o.d(), 'ferhat', SEMT, ORAN), 2 * 40);
-  assert.equal(kiraToplami(o.d(), 'volkan', SEMT, ORAN), 6 * 40);
-});
-
-test('otel aynı gruptan ve alt gruptan kapılabilir', () => {
-  const o = new Oyun();
-  o.al('volkan', 'a1'); o.al('volkan', 'e1');
-  const m = o.mac('ferhat', 0); // 5. grup, 3 otel
-  const hak = o.d().haklar.find((x) => x.tur === 'odul' && x.macId === m)!;
-  assert.ok(hak.tur === 'odul');
-  assert.deepEqual(odulSecenekleri(o.d(), hak, SEMT, ORAN).oteller, [{ id: 'a1', adet: 2, geri: false }, { id: 'e1', adet: 3, geri: false }]);
-});
-
-test('bir semtteki otellerin en fazla yarısı kapılabilir', () => {
-  const o = new Oyun();
-  o.al('volkan', 'e1');
-  for (let i = 0; i < 2; i++) o.otel('ferhat', o.mac('ferhat', 0), 'e1'); // 3 + 3
-  assert.equal(durum(o.d(), 'e1').kapilan, kapmaSiniri(SEMT.find((s) => s.id === 'e1')!, ORAN));
-  assert.equal(durum(o.d(), 'e1').kapilan, 6);
-  assert.equal(o.neden(o.otel('ferhat', o.mac('ferhat', 0), 'e1')), 'otel-kalmadi');
-});
-
-test('3 otel hakkı varken 2 kalmışsa 2 otel alınır ve hak biter', () => {
-  const o = new Oyun();
-  o.al('volkan', 'd1'); // 10 otel, sınır 5
-  o.otel('ferhat', o.mac('ferhat', 0), 'd1'); // 3
-  const m = o.mac('ferhat', 0);
-  o.otel('ferhat', m, 'd1');
-  assert.equal(durum(o.d(), 'd1').kapilan, 5);
-  assert.equal(o.d().haklar.length, 0);
-  const olay = o.d().olaylar.filter((x) => x.tur === 'otel').at(-1)!;
-  assert.equal(olay.tur === 'otel' && olay.adet, 2);
-});
-
-test('semt sahibi kapılan otellerini geri alabilir', () => {
-  const o = new Oyun();
-  o.al('volkan', 'c1');
-  o.otel('ferhat', o.mac('ferhat', 2), 'c1');
-  const m = o.mac('volkan', 2);
-  o.otel('volkan', m, 'c1');
-  assert.deepEqual(durum(o.d(), 'c1'), { sahip: 'volkan', kapilan: 0 });
-  const olay = o.d().olaylar.at(-1)!;
-  assert.ok(olay.tur === 'otel' && olay.geri && olay.adet === 2);
-});
-
-test('geri almada da skorun otel sayısı ve grup sınırı geçerlidir', () => {
-  const o = new Oyun();
-  o.al('volkan', 'c1');
-  o.otel('ferhat', o.mac('ferhat', 2), 'c1'); // 2 kapıldı
-  assert.equal(o.neden(o.otel('volkan', o.mac('volkan', 3), 'c1')), 'grup-uymuyor');
-  const m = o.mac('volkan', 4); // 1. grup: c1 için yetmez
-  assert.equal(o.neden(o.otel('volkan', m, 'c1')), 'grup-uymuyor');
-});
-
-test('kapılmış oteli olmayan kendi semtinden otel alınamaz', () => {
-  const o = new Oyun();
-  o.al('ferhat', 'a1');
-  assert.equal(o.neden(o.otel('ferhat', o.mac('ferhat', 4), 'a1')), 'otel-kalmadi');
-});
-
-test('sahipsiz semtten otel kapılamaz', () => {
-  const o = new Oyun();
-  assert.equal(o.neden(o.otel('ferhat', o.mac('ferhat', 4), 'a1')), 'rakibin-degil');
-});
-
-// ------------------------------------------------------------------ kira
-test('kira maçtan sonra kaybedenden kazanana geçer, o maçın ödülü hesaba girmez', () => {
-  const o = new Oyun();
-  const m1 = o.al('ferhat', 'e1'); // ilk maçta kimsenin semti yok
-  let d = o.d();
-  assert.deepEqual(d.bakiye, { ferhat: 100000, volkan: 100000 });
-  o.mac('ferhat', 4);
-  d = o.d();
-  assert.deepEqual(d.bakiye, { ferhat: 100000 + 12 * 120, volkan: 100000 - 12 * 120 });
-  const ilk = d.olaylar.find((x) => x.tur === 'mac' && x.macId === m1)!;
-  assert.equal(ilk.tur === 'mac' && ilk.kira, 0);
-});
-
-test('kapılmış otellerin kirası kapana, kalanı sahibine ödenir', () => {
-  const o = new Oyun();
-  o.al('volkan', 'e1');
-  o.otel('ferhat', o.mac('ferhat', 0), 'e1');
-  const once = o.d().bakiye;
-  o.mac('ferhat', 4);
-  assert.equal(o.d().bakiye.ferhat - once.ferhat, 3 * 120);
-  const ara = o.d().bakiye;
-  o.mac('volkan', 4);
-  assert.equal(o.d().bakiye.volkan - ara.volkan, 9 * 120);
-});
-
-test('bakiye eksiye düşmez: kaybeden elindekini öder', () => {
-  const o = new Oyun();
-  o.oran = { ...ORAN, baslangicBakiyesi: 1000 };
-  o.al('ferhat', 'e1');
-  o.mac('ferhat', 4);
-  const d = o.d();
-  assert.deepEqual(d.bakiye, { ferhat: 2000, volkan: 0 });
-  const olay = d.olaylar.filter((x) => x.tur === 'mac').at(-1)!;
-  assert.ok(olay.tur === 'mac' && olay.kira === 1000 && olay.hakKira === 1440);
-  o.mac('ferhat', 4);
-  assert.deepEqual(o.d().bakiye, { ferhat: 2000, volkan: 0 });
-});
-
-// ------------------------------------------------------------------ düello
-/** Ferhat: a1, c1 · Volkan: a2, c2 */
-function duelloOyunu() {
-  const o = new Oyun();
-  o.al('ferhat', 'a1'); o.al('volkan', 'a2'); o.al('ferhat', 'c1'); o.al('volkan', 'c2');
-  return o;
-}
-
-test('düelloyu meydan okuyan kazanırsa iki semt de onun olur ve ödül doğmaz', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  const m = o.mac('ferhat', 0);
-  const d = o.d();
-  assert.deepEqual([durum(d, 'c1').sahip, durum(d, 'c2').sahip], ['ferhat', 'ferhat']);
-  assert.equal(d.duello, null);
-  assert.equal(d.haklar.filter((x) => x.tur === 'odul' && x.macId === m).length, 0);
-});
-
-test('düelloyu meydan okunan kazanırsa iki semt de onun olur', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  o.mac('volkan', 4);
-  const d = o.d();
-  assert.deepEqual([durum(d, 'c1').sahip, durum(d, 'c2').sahip], ['volkan', 'volkan']);
-  const olay = d.olaylar.at(-1)!;
-  assert.ok(olay.tur === 'duello' && olay.degisen === 'c1');
-});
-
-test('düello maçında da kira ödenir ve kira düellodan önceki duruma göredir', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  const once = o.d().bakiye;
-  o.mac('ferhat', 4);
-  assert.equal(o.d().bakiye.ferhat - once.ferhat, 4 * 10 + 8 * 40);
-});
-
-test('el değişen semtte yeni sahibin kaptığı oteller semte katılır', () => {
-  const o = duelloOyunu();
-  o.otel('ferhat', o.mac('ferhat', 2), 'c2');
-  assert.equal(durum(o.d(), 'c2').kapilan, 2);
-  o.duello('ferhat', 'c2', 'c1');
-  o.mac('ferhat', 4);
-  assert.deepEqual(durum(o.d(), 'c2'), { sahip: 'ferhat', kapilan: 0 });
-});
-
-test('el değişmeyen semtte diğerinin kaptığı oteller onda kalır', () => {
-  const o = duelloOyunu();
-  o.otel('ferhat', o.mac('ferhat', 2), 'c2'); // ferhat, volkan'ın c2'sinden 2 kaptı
-  o.duello('ferhat', 'c2', 'c1');
-  o.mac('volkan', 4); // c2 volkan'da kalır
-  assert.deepEqual(durum(o.d(), 'c2'), { sahip: 'volkan', kapilan: 2 });
-  assert.deepEqual(durum(o.d(), 'c1'), { sahip: 'volkan', kapilan: 0 });
-});
-
-test('düello için iki semt aynı grupta olmalı', () => {
-  const o = duelloOyunu();
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'a1')), 'grup-uymuyor');
-});
-
-test('istenen semt rakibin, konan semt kendinin olmalı', () => {
-  const o = duelloOyunu();
-  assert.equal(o.neden(o.duello('ferhat', 'c1', 'a1')), 'rakibin-degil');
-  assert.equal(o.neden(o.duello('ferhat', 'e1', 'a1')), 'rakibin-degil');
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'a2')), 'senin-degil');
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'yok')), 'semt-yok');
-});
-
-test('uygun semti olmayan meydan okuyamaz', () => {
-  const o = new Oyun();
-  o.al('volkan', 'c2'); o.al('ferhat', 'a1');
-  assert.deepEqual(duelloSecenekleri(o.d(), 'ferhat', SEMT), []);
-  assert.deepEqual(duelloSecenekleri(o.d(), 'volkan', SEMT), []);
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'a1')), 'grup-uymuyor');
-});
-
-test('düello seçenekleri yalnız aynı gruptan eşleşmeleri verir', () => {
-  const o = duelloOyunu();
-  assert.deepEqual(duelloSecenekleri(o.d(), 'ferhat', SEMT), [{ istenen: 'a2', konabilir: ['a1'] }, { istenen: 'c2', konabilir: ['c1'] }]);
-});
-
-test('maç bittikten sonra ilan edilen düello o maça işlemez, sıradakini bekler', () => {
-  const o = duelloOyunu();
-  const m = o.mac('volkan', 4);
-  o.duello('ferhat', 'c2', 'c1');
-  let d = o.d();
-  assert.equal(durum(d, 'c1').sahip, 'ferhat');
-  assert.equal(d.duello?.istenen, 'c2');
-  assert.equal(d.haklar.filter((x) => x.tur === 'odul' && x.macId === m).length, 1);
-  o.mac('volkan', 4);
-  d = o.d();
-  assert.equal(durum(d, 'c1').sahip, 'volkan');
-});
-
-test('maç sürerken (ilk oyun kaydı yokken) ilan edilen düello o maça işlemez', () => {
-  const o = duelloOyunu();
-  const bas = o.dk;
-  o.mac('volkan', 4);
-  o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: iso(bas + 5) });
-  const d = o.d();
-  assert.equal(durum(d, 'c1').sahip, 'ferhat');
-  assert.ok(d.duello);
-});
-
-test('Başla ile ilk oyun arasında ilan edilen düello o maça işler', () => {
-  const o = duelloOyunu();
-  const bas = o.dk;
-  o.mac('volkan', 4);
-  o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: iso(bas + 2) });
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(bas), zaman: iso(bas + 4) });
-  assert.equal(durum(o.d(), 'c1').sahip, 'volkan');
-});
-
-test('ilk oyun kaydedildikten sonra ilan edilemez', () => {
-  const o = duelloOyunu();
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(o.dk) });
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'c1')), 'mac-basladi');
-  assert.equal(o.d().duello, null);
-});
-
-test('ilk oyun kaydedildikten sonra düello geri alınamaz ve değiştirilemez', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(o.dk) });
-  assert.equal(o.neden(o.h('duello-geri', 'ferhat')), 'mac-basladi');
-  assert.equal(o.neden(o.duello('ferhat', 'a2', 'a1')), 'mac-basladi');
-  assert.equal(o.d().duello?.istenen, 'c2');
-});
-
-test('maç kilidi 6 saat sonra kendiliğinden düşer', () => {
-  const o = duelloOyunu();
-  const t = o.dk;
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(t) });
-  const erken = o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: iso(t + 6 * 60 - 1) });
-  assert.equal(o.neden(erken), 'mac-basladi');
-  assert.equal(kilitli(o.d(), Date.parse(iso(t + 60)), ORAN), true);
-  assert.equal(kilitli(o.d(), Date.parse(iso(t + 6 * 60)), ORAN), false);
-  const sonra = o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: iso(t + 6 * 60) });
-  assert.equal(o.neden(sonra), null);
-});
-
-test('bırakılan maç kilidi kaldırır', () => {
-  const o = duelloOyunu();
-  const t = o.dk;
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(t) });
-  o.h('mac-birakildi', 'ferhat', { baslangic: iso(t) });
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'c1')), null);
-});
-
-test('başka bir maçın bırakılması süren maçın kilidini kaldırmaz', () => {
-  const o = duelloOyunu();
-  const t = o.dk;
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(t) });
-  o.h('mac-birakildi', 'ferhat', { baslangic: iso(t - 100) });
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'c1')), 'mac-basladi');
-});
-
-test('yarım kalmış eski kilit yeni maçın kilidini gölgelemez: 6 saat yeni maçtan sayılır', () => {
-  const o = duelloOyunu();
-  const t = o.dk;
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(t) }); // bırakıldı bilgisi hiç gelmedi
-  o.h('ilk-oyun', 'ferhat', { baslangic: iso(t + 300), zaman: iso(t + 300) });
-  assert.equal(o.neden(o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: iso(t + 6 * 60 + 5) })), 'mac-basladi');
-});
-
-test('maç kaydedilince kilit kalkar', () => {
-  const o = duelloOyunu();
-  const t = o.dk;
-  o.h('ilk-oyun', 'volkan', { baslangic: iso(t) });
-  o.dk = t;
-  o.mac('volkan', 4);
-  assert.equal(o.d().kilit, null);
-  assert.equal(o.neden(o.duello('ferhat', 'c2', 'c1')), null);
-});
-
-test('maç bittikten sonra yazılan ilk-oyun kaydı sayılmaz ve eski maça düello bağlatamaz', () => {
-  const o = duelloOyunu();
-  const bas = o.dk;
-  o.mac('ferhat', 4); // sonuç belli
-  const d1 = o.duello('ferhat', 'c2', 'c1');
-  const sahte = o.h('ilk-oyun', 'ferhat', { baslangic: iso(bas), zaman: iso(o.dk + 5) });
-  assert.equal(o.neden(sahte), 'gecersiz');
-  assert.equal(o.neden(d1), null);
-  assert.equal(durum(o.d(), 'c2').sahip, 'volkan');
-});
-
-test('düello geri çekilebilir', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  o.h('duello-geri', 'ferhat');
-  assert.equal(o.d().duello, null);
-  o.mac('ferhat', 4);
-  assert.equal(durum(o.d(), 'c2').sahip, 'volkan');
-});
-
-test('başkasının düellosu geri çekilemez', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  assert.equal(o.neden(o.h('duello-geri', 'volkan')), 'duello-yok');
-  assert.ok(o.d().duello);
-});
-
-test('ilan eden düellosunu ilk oyundan önce değiştirebilir', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  o.duello('ferhat', 'a2', 'a1');
-  o.mac('ferhat', 4);
-  const d = o.d();
-  assert.deepEqual([durum(d, 'a2').sahip, durum(d, 'c2').sahip], ['ferhat', 'volkan']);
-});
-
-test('iki kişi aynı anda ilan ederse önce yazılan geçerlidir', () => {
-  const o = duelloOyunu();
-  const z = iso(o.dk);
-  o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: z });
-  const ikinci = o.h('duello', 'volkan', { semt: 'a1', konan: 'a2', zaman: z });
-  assert.equal(o.neden(ikinci), 'duello-var');
-  assert.equal(o.d().duello?.meydanOkuyan, 'ferhat');
-});
-
-test('düello maçı silinince semtler geri döner ve düello düşer', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  const m = o.mac('ferhat', 4);
-  o.sil(m);
-  const d = o.d();
-  assert.deepEqual([durum(d, 'c1').sahip, durum(d, 'c2').sahip], ['ferhat', 'volkan']);
-  assert.equal(d.duello, null);
-  assert.equal(d.olaylar.at(-1)!.tur, 'duello-dustu');
-  o.sil(m, false);
-  assert.equal(durum(o.d(), 'c2').sahip, 'ferhat');
-});
-
-test('düello maçı için ödül seçilemez', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  const m = o.mac('ferhat', 4);
-  assert.equal(o.neden(o.semt('ferhat', m, 'b1')), 'duello-maci');
-  assert.equal(o.neden(o.otel('ferhat', m, 'a2')), 'duello-maci');
-});
-
-test('aradaki bir silme semtin sahipliğini değiştirirse düello düşer', () => {
-  const o = new Oyun();
-  o.al('ferhat', 'c1');
-  const m = o.al('volkan', 'c2');
-  const dk = o.duello('ferhat', 'c2', 'c1');
-  o.sil(m);
-  o.mac('ferhat', 4);
-  const d = o.d();
-  assert.equal(o.neden(dk), 'rakibin-degil');
-  assert.equal(d.duello, null);
-  assert.equal(durum(d, 'c2').sahip, null);
-});
-
-test('el değiştiren semt için eski düello yeni ilanı engellemez', () => {
-  const o = duelloOyunu();
-  o.duello('ferhat', 'c2', 'c1');
-  o.mac('ferhat', 4);
-  o.al('volkan', 'b1'); o.al('ferhat', 'b2');
-  assert.equal(o.neden(o.duello('volkan', 'b2', 'b1')), null);
-});
-
-// ------------------------------------------------------------------ sıra, silme, geri alma
-test('kayıtların geliş sırası sonucu değiştirmez', () => {
-  const o = duelloOyunu();
-  o.otel('ferhat', o.mac('ferhat', 2), 'c2');
-  o.duello('volkan', 'c1', 'c2');
-  o.mac('volkan', 1);
-  const beklenen = o.d();
-  o.g.maclar.reverse(); o.g.hamleler.reverse();
-  assert.deepEqual(o.d(), beklenen);
-});
-
-test('silinen maçın ödülü geri alınır, geri getirilince yeniden işler', () => {
-  const o = new Oyun();
-  const m = o.al('ferhat', 'e1');
-  o.sil(m);
-  let d = o.d();
-  assert.equal(durum(d, 'e1').sahip, null);
-  assert.equal(d.haklar.length, 0);
-  assert.equal(d.reddedilen[0].neden, 'mac-silinmis');
-  o.sil(m, false);
-  d = o.d();
-  assert.equal(durum(d, 'e1').sahip, 'ferhat');
-  assert.equal(d.reddedilen.length, 0);
-});
-
-test('silinen maç kirayı da geri alır', () => {
-  const o = new Oyun();
-  o.al('ferhat', 'e1');
-  const m = o.mac('ferhat', 4);
-  o.sil(m);
-  assert.deepEqual(o.d().bakiye, { ferhat: 100000, volkan: 100000 });
-});
-
-test('silme, sonraki bir ödülü geçersizleştirir ve hak yeniden açılır', () => {
-  const o = new Oyun();
-  const m1 = o.al('volkan', 'c1');
-  const m2 = o.mac('ferhat', 2);
-  const h = o.otel('ferhat', m2, 'c1');
-  o.sil(m1);
-  const d = o.d();
-  assert.equal(o.neden(h), 'rakibin-degil');
-  assert.ok(d.haklar.some((x) => x.tur === 'odul' && x.macId === m2));
-  o.semt('ferhat', m2, 'c1'); // açık kalan hak yeniden kullanılır
-  assert.equal(durum(o.d(), 'c1').sahip, 'ferhat');
-  o.sil(m1, false); // eski kayıt yeniden geçerli: c1 volkan'ın; sonraki semt kaydı artık sayılmaz
-  assert.equal(durum(o.d(), 'c1').sahip, 'volkan');
-  assert.equal(durum(o.d(), 'c1').kapilan, 2);
-});
-
-// ------------------------------------------------------------------ seri ve simge
-function seriOyunu(kazanan: Taraf = 'ferhat') {
-  const o = new Oyun();
-  o.g.seriler.push({ id: 's1', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' });
-  for (let i = 0; i < 4; i++) o.mac(rakip(kazanan), 4, { seriId: 's1' });
-  const maclar: string[] = [];
-  for (let i = 0; i < 5; i++) maclar.push(o.mac(kazanan, 4, { seriId: 's1' }));
-  return { o, maclar };
-}
-
-test('seriyi kazanan bir simge yapı seçer', () => {
-  const { o } = seriOyunu();
-  const hak = o.d().haklar.find((x) => x.tur === 'simge')!;
-  assert.ok(hak.tur === 'simge' && hak.kim === 'ferhat' && hak.seriNo === 1);
-  assert.equal(o.neden(o.h('simge', 'volkan', { hedef: 's1', semt: 'galata' })), 'kazanan-degil');
-  assert.equal(o.neden(o.h('simge', 'ferhat', { hedef: 's1', semt: 'yok' })), 'simge-yok');
-  o.h('simge', 'ferhat', { hedef: 's1', semt: 'galata' });
-  assert.equal(o.d().simgeler.galata, 'ferhat');
-  assert.equal(o.neden(o.h('simge', 'ferhat', { hedef: 's1', semt: 'kiz' })), 'simge-alinmis');
-});
-
-test('bitmemiş seri için simge seçilemez', () => {
-  const o = new Oyun();
-  o.g.seriler.push({ id: 's1', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' });
-  o.mac('ferhat', 4, { seriId: 's1' });
-  assert.equal(o.neden(o.h('simge', 'ferhat', { hedef: 's1', semt: 'galata' })), 'seri-bitmedi');
-  assert.equal(o.neden(o.h('simge', 'ferhat', { hedef: 'yok', semt: 'galata' })), 'gecersiz');
-});
-
-test('sahibi olan simge yapı ikinci kez seçilemez', () => {
-  const { o } = seriOyunu();
-  o.h('simge', 'ferhat', { hedef: 's1', semt: 'galata' });
-  o.g.seriler.push({ id: 's2', no: 2, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' });
-  for (let i = 0; i < 5; i++) o.mac('volkan', 4, { seriId: 's2' });
-  assert.equal(o.neden(o.h('simge', 'volkan', { hedef: 's2', semt: 'galata' })), 'simge-alinmis');
-});
-
-test('biten seriden maç silinince seri yeniden açılır ve simge geri alınır', () => {
-  const { o, maclar } = seriOyunu();
-  const h = o.h('simge', 'ferhat', { hedef: 's1', semt: 'galata' });
-  o.sil(maclar[1]);
-  let d = o.d();
-  assert.equal(d.simgeler.galata, undefined);
-  assert.equal(d.haklar.filter((x) => x.tur === 'simge').length, 0);
-  assert.equal(o.neden(h), 'seri-bitmedi');
-  o.mac('ferhat', 4, { seriId: 's1' }); // seri yeniden biter: eski seçim yine işler
-  d = o.d();
-  assert.equal(d.simgeler.galata, 'ferhat');
-});
-
-test('bitiren maçı oyun başlangıcından önce olan serinin oyunda simge hakkı yoktur', () => {
-  const o = new Oyun();
-  o.g.seriler.push({ id: 's1', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' });
-  o.dk = -10_000;
-  for (let i = 0; i < 5; i++) o.mac('ferhat', 4, { seriId: 's1' });
-  o.dk = 0;
-  assert.equal(o.d().haklar.length, 0);
-  assert.equal(o.neden(o.h('simge', 'ferhat', { hedef: 's1', semt: 'galata' })), 'mac-yok');
-});
-
-// ------------------------------------------------------------------ hangi maçlar sayılır, zaman
-test('konuk oyuncunun maçları sayılmaz', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 0, { oyuncu2: 'Ali' });
-  assert.equal(o.d().sayilanMac, 0);
-  assert.equal(o.d().haklar.length, 0);
-  assert.equal(o.neden(o.semt('ferhat', m, 'e1')), 'mac-yok');
-});
-
-test('başlangıç anından önce biten maç sayılmaz, tam anında biten sayılır', () => {
-  const o = new Oyun();
-  o.g.maclar.push(
-    { id: 'once', seriId: null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: 5, skor2: 0, kazanan: 'Ferhat', baslangic: '2026-12-31T20:30:00Z', bitis: '2026-12-31T20:59:59.999999Z', silindi: false },
-    { id: 'tam', seriId: null, oyuncu1: 'Volkan', oyuncu2: 'Ferhat', skor1: 5, skor2: 0, kazanan: 'Volkan', baslangic: '2026-12-31T20:30:00Z', bitis: '2027-01-01T00:00:00+03:00', silindi: false },
-  );
-  const d = o.d();
-  assert.equal(d.sayilanMac, 1);
-  assert.equal(d.haklar[0].kim, 'volkan');
-});
-
-test('saat dilimi farkı aynı anı verir', () => {
-  assert.equal(an('2027-01-02T13:00:00+03:00'), an('2027-01-02T10:00:00Z'));
-  assert.equal(an('2027-01-02T07:00:00-03:00'), an('2027-01-02T10:00:00+00:00'));
-  assert.equal(an('2027-01-02T15:30:00+0530'), an('2027-01-02T10:00:00Z'));
-});
-
-test('mikrosaniyeli Postgres zamanı sırayı korur', () => {
-  assert.equal(an('2027-01-02T10:00:00.000002+00:00') - an('2027-01-02T10:00:00.000001+00:00'), 1);
-  const o = duelloOyunu();
-  const t = iso(o.dk).replace('Z', '');
-  o.h('duello', 'volkan', { semt: 'a1', konan: 'a2', zaman: `${t}002+00:00` });
-  o.h('duello', 'ferhat', { semt: 'c2', konan: 'c1', zaman: `${t}001+00:00` });
-  assert.equal(o.d().duello?.meydanOkuyan, 'ferhat');
-});
-
-test('bozuk zamanlı ya da bilinmeyen türlü hamle reddedilir', () => {
-  const o = new Oyun();
-  assert.equal(o.neden(o.h('semt', 'ferhat', { zaman: 'dün' })), 'gecersiz');
-  assert.equal(o.neden(o.h('toString' as HamleTur, 'ferhat')), 'gecersiz');
-});
-
-test('şans kartı hamlesi henüz kapalıdır', () => {
-  const o = new Oyun();
-  assert.equal(o.neden(o.h('kart', 'ferhat')), 'kapali');
-});
-
-test('cihaz saati sunucudan ilerideyken maçın ödülü yine seçilebilir', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 4);
-  const h = o.h('semt', 'ferhat', { hedef: m, semt: 'a1', zaman: iso(1) });
-  assert.equal(o.neden(h), null);
-});
-
-// ------------------------------------------------------------------ hamleDene
-test('hamleDene geçerli hamleye null, geçersize nedenini döner ve girdiyi değiştirmez', () => {
-  const o = new Oyun();
-  const m = o.mac('ferhat', 4);
-  const once = JSON.stringify(o.g);
-  assert.equal(o.dene({ tur: 'semt', kim: 'ferhat', hedef: m, semt: 'a1' }), null);
-  assert.equal(o.dene({ tur: 'semt', kim: 'volkan', hedef: m, semt: 'a1' }), 'kazanan-degil');
-  assert.equal(JSON.stringify(o.g), once);
-});
-
-test('hamleDene önce yazılmış geçerli bir hamleyi bozacak kaydı reddeder', () => {
-  const o = new Oyun();
-  const m1 = o.mac('ferhat', 4), m2 = o.mac('volkan', 4);
-  o.h('semt', 'ferhat', { hedef: m1, semt: 'a1', zaman: iso(500) });
-  assert.equal(o.dene({ tur: 'semt', kim: 'volkan', hedef: m2, semt: 'a1', zaman: iso(100) }), 'semt-dolu');
-});
-
-// ------------------------------------------------------------------ rastgele değişmezler
-test('rastgele 300 oyunda değişmezler korunur', () => {
-  let tohum = 12345;
-  const r = (n: number) => { tohum = (tohum * 48271) % 2147483647; return tohum % n; };
-  const sec = <T,>(l: T[]) => l[r(l.length)];
-  const karistir = <T,>(l: T[]) => { const k = [...l]; for (let i = k.length - 1; i > 0; i--) { const j = r(i + 1); [k[i], k[j]] = [k[j], k[i]]; } return k; };
-  const say = { semt: 0, otel: 0, duello: 0, simge: 0 };
-
-  for (let oyun = 0; oyun < 300; oyun++) {
-    const o = new Oyun();
-    o.oran = { ...ORAN, baslangicBakiyesi: r(3) === 0 ? 500 : 100000 };
-    o.g.seriler.push({ id: 's1', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' });
-    let seri = 1;
-    const skor = { ferhat: 0, volkan: 0 };
-    const dene = (tur: HamleTur, kim: Taraf, ek: Partial<Hamle>) => {
-      const h = { tur, kim, zaman: iso(o.dk), ...ek };
-      if (hamleDene(o.g, h, o.semtler, SIMGE, o.oran)) return false;
-      const id = o.h(tur, kim, ek);
-      assert.equal(o.neden(id), null, `oyun ${oyun}: hamleDene kabul etti, hesapla reddetti`);
-      return true;
-    };
-    const adim = 8 + r(22);
-    for (let i = 0; i < adim; i++) {
-      // düello dene
-      if (r(3) === 0) {
-        const kim = sec<Taraf>(['ferhat', 'volkan']);
-        const s = duelloSecenekleri(o.d(), kim, o.semtler);
-        if (s.length) { const x = sec(s); if (dene('duello', kim, { semt: x.istenen, konan: sec(x.konabilir) })) say.duello++; }
-      }
-      const kazanan = sec<Taraf>(['ferhat', 'volkan']);
-      o.mac(kazanan, r(5), { seriId: `s${seri}` });
-      if (++skor[kazanan] >= 5) { seri++; skor.ferhat = skor.volkan = 0; o.g.seriler.push({ id: `s${seri}`, no: seri, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' }); }
-      // bekleyen bir hakkı kullanmayı dene
-      const d = o.d();
-      if (d.haklar.length && r(5) !== 0) {
-        const hak = sec(d.haklar);
-        if (hak.tur === 'simge') { if (dene('simge', hak.kim, { hedef: hak.seriId, semt: sec(SIMGE).id })) say.simge++; }
-        else {
-          const s = odulSecenekleri(d, hak, o.semtler, o.oran);
-          if (s.oteller.length && (r(2) === 0 || !s.semtler.length)) { if (dene('otel', hak.kim, { hedef: hak.macId, semt: sec(s.oteller).id })) say.otel++; }
-          else if (s.semtler.length) { if (dene('semt', hak.kim, { hedef: hak.macId, semt: sec(s.semtler) })) say.semt++; }
-        }
-      }
-    }
-    const denetle = (d: Durum) => {
-      for (const s of o.semtler) {
-        const x = d.semtler[s.id];
-        assert.ok(x.sahip === null || x.sahip === 'ferhat' || x.sahip === 'volkan');
-        assert.ok(x.kapilan >= 0 && x.kapilan <= kapmaSiniri(s, o.oran), `oyun ${oyun}: ${s.id} kapılan ${x.kapilan}`);
-        if (!x.sahip) assert.equal(x.kapilan, 0);
-      }
-      assert.ok(d.bakiye.ferhat >= 0 && d.bakiye.volkan >= 0);
-      assert.equal(d.bakiye.ferhat + d.bakiye.volkan, 2 * o.oran.baslangicBakiyesi);
-      // her ödül en fazla bir kez
-      const oduller = d.olaylar.flatMap((x) => (x.tur === 'semt' || x.tur === 'otel' ? [x.macId] : []));
-      assert.equal(new Set(oduller).size, oduller.length);
-      // olayları yeniden oynatmak aynı sahipliği verir
-      const sahip: Record<string, string> = {};
-      for (const x of d.olaylar) {
-        if (x.tur === 'semt') { assert.equal(sahip[x.semt], undefined); sahip[x.semt] = x.kim; }
-        if (x.tur === 'duello') sahip[x.istenen] = sahip[x.konan] = x.kazanan;
-      }
-      for (const s of o.semtler) assert.equal(d.semtler[s.id].sahip, sahip[s.id] ?? null);
-    };
-    denetle(o.d());
-    assert.deepEqual(o.d().reddedilen, []);
-    // rastgele silmelerden sonra da değişmezler ve sıradan bağımsızlık
-    for (const m of o.g.maclar) if (r(8) === 0) m.silindi = true;
-    const d = o.d();
-    denetle(d);
-    const k: Girdi = { maclar: karistir(o.g.maclar), seriler: karistir(o.g.seriler), hamleler: karistir(o.g.hamleler) };
-    assert.deepEqual(hesapla(k, o.semtler, SIMGE, o.oran), d, `oyun ${oyun}: sıra sonucu değiştirdi`);
-  }
-  assert.ok(say.semt > 500 && say.otel > 200 && say.duello > 100 && say.simge > 20, JSON.stringify(say));
+const bul = <K extends Durum['olaylar'][number]['tur']>(d: Durum, tur: K) => d.olaylar.filter((o): o is Extract<Durum['olaylar'][number], { tur: K }> => o.tur === tur);
+const komsu = (id: string, f: (s: (typeof SEMTLER)[number]) => boolean = () => true) => KOMSU[id].map(S).find((s) => f(s) && s.id !== EF && s.id !== EV)!;
+
+// —— evler
+test('iki ev: her biri çoğunluğu alır, semt onların olur; ilk setten sonra değişmez', () => {
+  const o = new Oyun(); let d = o.d(); assert.deepEqual(d.reddedilen, []); assert.deepEqual(d.evler, { ferhat: EF, volkan: EV }); for (const [t, e] of [['ferhat', EF], ['volkan', EV]] as [Taraf, string][]) { assert.equal(d.semtler[e][t], cogunluk(S(e))); assert.equal(d.semtler[e].sahip, t); }
+  assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata', konan: 'galata' }), 'ev-ayni'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'yok' }), 'semt-yok'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'volkan', semt: 'galata' }), 'senin-degil');
+  assert.equal(o.dene({ tur: 'ev-sec', kim: 'volkan', konan: 'bebek' }), null, 'Volkan kendi evini düzeltebilir'); o.h('ev-sec', 'volkan', { konan: 'bebek' }); d = o.d(); assert.equal(d.semtler[EV].volkan, 0); assert.equal(d.semtler.bebek.sahip, 'volkan'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', konan: EV }), 'senin-degil');
+  o.mac('ferhat'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata' }), 'ev-kilitli');
+});
+test('evler seçilmeden satın alma yok; alımdan sonra ev değişmez', () => { const o = new Oyun(zengin, false); assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: EF, hedef: '1' }), 'ev-yok'); o.h('ev-sec', 'ferhat', { semt: EF, konan: EV }); o.al('ferhat', EF); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata' }), 'ev-alim-var'); });
+
+// —— satın alma
+test('set kazanınca akçe gelir; tutar farka göre', () => { for (let k = 0; k < 5; k++) { const o = new Oyun(); o.mac('volkan', k); assert.deepEqual(o.d().bakiye, { ferhat: 0, volkan: ORANLAR.setAkce[(5 - k) as 1] }); } });
+test('yalnız kendi semtlerinden ve komşularından alınır; para, boş otel ve rakibin evi sınırı', () => {
+  const o = new Oyun(zengin), k = komsu(EF), uzak = SEMTLER.find((s) => s.ilce === 'Şile')!; assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: uzak.id, hedef: '1' }), 'uzak'); assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: EV, hedef: '1' }), 'ev-semti'); assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: k.id, hedef: '13' }), 'otel-kalmadi'); for (const h of ['0', '-1', 'x', '1.5', null]) assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: k.id, hedef: h }), 'gecersiz');
+  o.al('ferhat', k.id, 2); const d = o.d(); assert.equal(d.semtler[k.id].ferhat, 2); assert.equal(d.bakiye.ferhat, 1_000_000 - 2 * otelFiyati(k)); const iki = KOMSU[k.id].find((x) => !KOMSU[EF].includes(x) && x !== EF && x !== EV)!; assert.equal(o.dene({ tur: 'al', kim: 'ferhat', semt: iki, hedef: '1' }), null, 'alınca çevresi açılır');
+  const f = new Oyun(); assert.equal(f.dene({ tur: 'al', kim: 'ferhat', semt: k.id, hedef: '1' }), 'para-yetmiyor');
+});
+test('semt, otellerin yarısından fazlası kimdeyse onundur; yarı yarıya sahipsizdir', () => {
+  const o = new Oyun(zengin); const s = S('karakoy'), n = otelSayisi(s);
+  o.h('ev-sec', 'volkan', { konan: 'galata' }); o.al('ferhat', 'tophane'); o.al('ferhat', 'karakoy', n / 2); o.al('volkan', 'karakoy', n / 2); const d = o.d(); assert.deepEqual(d.reddedilen, []);
+  assert.deepEqual([d.semtler.karakoy.ferhat, d.semtler.karakoy.volkan, d.semtler.karakoy.sahip, bosOtel(d, s)], [n / 2, n / 2, null, 0]);
+});
+test('sahibine kira bir buçuk kattır', () => { const o = new Oyun(zengin), k = komsu(EF), c = cogunluk(k); o.al('ferhat', k.id, c - 1); assert.equal(semtKirasi(o.d(), k, 'ferhat'), (c - 1) * ORANLAR.grupKira[k.grup]); o.al('ferhat', k.id); const d = o.d(); assert.equal(d.semtler[k.id].sahip, 'ferhat'); assert.equal(semtKirasi(d, k, 'ferhat'), Math.floor(c * ORANLAR.grupKira[k.grup] * 1.5)); assert.deepEqual(bul(d, 'al').at(-1)!.s, [[k.id, 'ferhat', null]]); });
+test('geri alma: 10 dakika içinde, araya set girmeden, yalnız alan', () => {
+  const o = new Oyun(zengin), k = komsu(EF), a = o.al('ferhat', k.id, 3); assert.equal(o.dene({ tur: 'al-geri', kim: 'volkan', hedef: String(a) }), 'alim-yok'); assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), null); const b = structuredClone(o.g); o.h('al-geri', 'ferhat', { hedef: String(a) }); const d = o.d(); assert.equal(d.bakiye.ferhat, 1_000_000); assert.equal(d.semtler[k.id].ferhat, 0); assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'alim-yok');
+  o.g = b; o.dk = 13; assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'gec'); o.dk = 2; o.g.maclar.push({ id: 'x', seriId: null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: 5, skor2: 0, kazanan: 'Ferhat', baslangic: iso(2), bitis: iso(3), silindi: false }); o.dk = 5; assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'gec');
+});
+test('canlı set sürerken satın alma kapalıdır; bırakılınca ya da 6 saat sonra açılır', () => { const o = new Oyun(zengin), al = { tur: 'al' as const, kim: 'ferhat' as Taraf, semt: EF, hedef: '1' }; const b = iso(o.dk); o.h('ilk-oyun', 'volkan', { baslangic: b }); assert.equal(o.dene(al), 'mac-basladi'); o.h('mac-birakildi', 'volkan', { baslangic: b }); assert.equal(o.dene(al), null); o.h('ilk-oyun', 'volkan', { baslangic: iso(o.dk) }); o.dk += 361; assert.equal(o.dene(al), null); });
+test('çevresi kapanan taraf en yakın boş semtten alabilir', () => { const d = new Oyun(zengin).d(); for (const id of [EF, ...KOMSU[EF]]) { const s = S(id); d.semtler[id] = { sahip: id === EF ? 'ferhat' : 'volkan', ferhat: id === EF ? otelSayisi(s) : 0, volkan: id === EF ? 0 : otelSayisi(s) }; } const l = alinabilir(d, 'ferhat'); assert.ok(l.length); assert.ok(l.every((x) => !KOMSU[EF].includes(x))); });
+test('eski sürümün hamleleri haritaya işlemez ve yenisi yazılamaz', () => { const o = new Oyun(); const m = o.mac('ferhat', 0); const bos = JSON.stringify(o.d().semtler); o.h('semt', 'ferhat', { hedef: m, semt: 'galata' }); o.h('duello', 'volkan', { semt: EF, konan: EV }); const d = o.d(); assert.equal(JSON.stringify(d.semtler), bos); assert.deepEqual(d.reddedilen, []); assert.equal(o.dene({ tur: 'semt', kim: 'ferhat', hedef: m, semt: 'galata' }), 'eski-tur'); });
+
+// —— gece
+const GECE = Date.parse('2027-01-02T21:00:00Z');
+test('kira İstanbul gece yarısında kasaya girer; yapı geliri ayrı ve sınırlıdır', () => {
+  const o = new Oyun(); assert.equal(bul(o.d(GECE - 1), 'kira').length, 0); let d = o.d(GECE); const k = bul(d, 'kira')[0]; assert.equal(k.gun, '2027-01-03'); assert.equal(d.bakiye.ferhat, k.otel.ferhat); assert.equal(k.otel.ferhat, kiraToplami(d, 'ferhat')); assert.equal(bul(o.d(GECE + 3 * 86_400_000), 'kira').length, 4);
+  const yapi = SIMGELER.filter((s) => s.tur !== 'ibadet'); assert.equal(yapiToplami({ simgeler: Object.fromEntries(yapi.map((s) => [s.id, 'ferhat'])) }, 'ferhat'), ORANLAR.yapiGunluk); assert.equal(yapiToplami({ simgeler: Object.fromEntries(SIMGELER.filter((s) => s.tur === 'ibadet').map((s) => [s.id, 'ferhat'])) }, 'ferhat'), 0);
+  assert.ok(yapi.length >= 20 && yapi.length <= 25, String(yapi.length)); d = o.d(); assert.equal(d.bakiye.ferhat, 0);
+});
+test('ay sonu en değerli şehir başkan olur ve rakibin gecelik gelirinden onda bir alır', () => {
+  const o = new Oyun(zengin); o.al('ferhat', EF, 2); o.mac('ferhat', 4); const AY = Date.parse('2027-01-31T21:00:00Z'), d = o.d(AY); assert.equal(d.baskan, 'ferhat'); assert.equal(bul(d, 'baskan')[0].ay, '2027-02'); const v = bul(o.d(AY + 86_400_000), 'kira').at(-1)!; assert.deepEqual(v.vergi, { kim: 'ferhat', tutar: Math.floor((v.otel.volkan + v.yapi.volkan) / 10) }); assert.equal(o.d(AY - 1).baskan, null);
+});
+
+// —— maç başı
+test('duyurular başlangıç anından bulunur: aynı an aynı sonuç, yaklaşık dörtte bir Büyük Maç, art arda olmaz', () => {
+  const o = new Oyun(), d = o.d(); let n = 0, art = 0, onceki = false; const legler = new Set<number>(); for (let i = 0; i < 3000; i++) { const b = macBasligi({ ...d, sonBuyuk: onceki }, iso(i * 7)); assert.deepEqual(b, macBasligi({ ...d, sonBuyuk: onceki }, iso(i * 7))); if (b.buyuk) { n++; if (onceki) art++; assert.notEqual(SIMGELER.find((s) => s.id === b.buyuk)!.tur, 'ibadet'); } onceki = !!b.buyuk; if (b.ozel) legler.add(b.ozel.leg); }
+  assert.equal(art, 0); assert.ok(n / 3000 > 0.21 && n / 3000 < 0.29, String(n / 3000)); assert.deepEqual([...legler].sort(), [1, 2, 3, 4], 'ilk leg hiç özel olmaz');
+});
+test('Büyük Maç: kabul edilirse yapı kazananın, akçe de gelir; cevap yoksa normal set', () => {
+  for (const kabul of [true, false]) { const o = new Oyun(), b = o.ara((x) => !!x.buyuk); assert.equal(o.d(undefined, iso(o.dk)).bas!.buyuk, b.buyuk, 'canlı ekran aynı duyuruyu görür'); o.mac('volkan', 2, { m: kabul ? { y: b.buyuk! } : {} }); const d = o.d(); assert.equal(d.simgeler[b.buyuk!], kabul ? 'volkan' : undefined); assert.equal(bul(d, 'mac')[0].akce, ORANLAR.setAkce[3]); assert.equal(d.sonBuyuk, true); }
+  const o = new Oyun(), b = o.ara((x) => !!x.buyuk), baska = SIMGELER.find((s) => s.tur !== 'ibadet' && s.id !== b.buyuk)!.id; o.mac('volkan', 2, { m: { y: baska } }); assert.deepEqual(o.d().simgeler, {}, 'çıkmayan yapı yazılamaz');
+});
+test('el değiştiren yapı 5 set dinlenir; sahibi savunabilir', () => {
+  const o = new Oyun(), b = o.ara((x) => !!x.buyuk); o.mac('volkan', 2, { m: { y: b.buyuk! } }); for (let i = 0; i < 4; i++) o.mac('volkan', 4, { m: {} }); const d = o.d(); d.sonBuyuk = false; for (let i = 0; i < 4000; i++) assert.notEqual(macBasligi(d, iso(i * 3)).buyuk, b.buyuk); d.sayilanMac++; let c = 0; for (let i = 0; i < 4000; i++) if (macBasligi(d, iso(i * 3)).buyuk === b.buyuk) c++; assert.ok(c > 0);
+  while (true) { const x = o.ara((q) => !!q.buyuk); if (x.buyuk === b.buyuk) { o.mac('volkan', 4, { m: { y: b.buyuk! } }); break; } o.mac('ferhat', 4, { m: {} }); o.mac('ferhat', 4, { m: {} }); o.dk += 13; } const e = o.d(), k = bul(e, 'buyuk-mac').at(-1)!; assert.equal(k.onceki, 'volkan'); assert.equal(e.simgeler[b.buyuk!], 'volkan');
+});
+/** İki tarafın da oteli olan bir harita */
+const sinirli = () => { const o = new Oyun(zengin); o.h('ev-sec', 'volkan', { konan: 'galata' }); o.al('ferhat', 'tophane', 2); o.al('ferhat', 'cukurcuma', 2); o.al('volkan', 'karakoy', 3); o.al('volkan', 'tophane', 2); const d = o.d(); assert.deepEqual(d.reddedilen, []); return o; };
+const legSira = (leg: number, k: 1 | 2) => { const l = [1, 2, 1, 2, 1, 2, 1, 2]; if (l[leg] !== k) l.forEach((x, i) => { l[i] = 3 - x; }); return [...l, k]; };
+test('özel leg: bedava iki otel leg’i alana; sınırda birer otel ortada, itiraz edilirse bedava ödüle döner', () => {
+  let o = new Oyun(); let b = o.ara((x) => x.ozel?.tur === 'bos'), oz = b.ozel!; o.mac('ferhat', 4, { oyunlar: legSira(oz.leg, 1), m: {} }); let d = o.d(), x = bul(d, 'ozel-leg')[0]; assert.deepEqual([x.kazanan, x.ne, x.semt, x.adet, x.oyun], ['ferhat', 'bos', oz.semt, 2, oz.leg + 1]); assert.equal(d.semtler[oz.semt!].volkan, 0);
+  for (const itiraz of [false, true]) { o = sinirli(); b = o.ara((q) => q.ozel?.tur === 'sinir' && !!q.ozel.semt); oz = b.ozel!; const once = o.d(); o.mac('volkan', 4, { oyunlar: legSira(oz.leg, 2), m: itiraz ? { i: 1 } : {} }); d = o.d(); x = bul(d, 'ozel-leg')[0]; assert.deepEqual([x.kazanan, x.ne, x.semt, x.adet], itiraz ? ['volkan', 'bos', oz.semt, 2] : ['volkan', 'sinir', oz.a, 1]); if (!itiraz) assert.equal(d.semtler[oz.a!].ferhat, once.semtler[oz.a!].ferhat - 1); }
+});
+const teklifle = (t: Teklif[], kazanan: 1 | 2, hazir: (o: Oyun) => void = () => {}) => { const o = sinirli(); hazir(o); const once = o.d(); o.ara((q) => q.ozel?.leg === 4 && q.ozel.tur === 'bos' && !q.buyuk); o.mac(kazanan === 1 ? 'ferhat' : 'volkan', 4, { oyunlar: legSira(1, kazanan), m: { t } }); return { o, once, d: o.d() }; };
+test('otel düellosu: kazanırsa istediği otel, kaybederse karşılık verir; akçeyle de olur', () => {
+  let { once, d } = teklifle([{ k: 'ferhat', o: 1, a: 'karakoy', b: 'cukurcuma' }], 1); assert.equal(d.semtler.karakoy.volkan, once.semtler.karakoy.volkan - 1); assert.equal(d.semtler.karakoy.ferhat, 1); assert.equal(d.semtler.cukurcuma.ferhat, once.semtler.cukurcuma.ferhat);
+  ({ once, d } = teklifle([{ k: 'ferhat', o: 1, a: 'karakoy', b: 'cukurcuma' }], 2)); assert.equal(d.semtler.cukurcuma.volkan, 1); assert.equal(d.semtler.karakoy.volkan, once.semtler.karakoy.volkan);
+  ({ once, d } = teklifle([{ k: 'ferhat', o: 1, a: 'karakoy', b: null }], 2)); assert.deepEqual([bul(d, 'otel-duello')[0].semt, bul(d, 'otel-duello')[0].akce], [null, otelFiyati(S('karakoy'))]); assert.equal(d.bakiye.volkan, once.bakiye.volkan + otelFiyati(S('karakoy')) + ORANLAR.setAkce[1]);
+  for (const t of [{ k: 'ferhat', o: 1, a: EF, b: null }, { k: 'ferhat', o: 1, a: 'bebek', b: null }, { k: 'ferhat', o: 4, a: 'karakoy', b: null }, { k: 'volkan', o: 1, a: 'cukurcuma', b: 'bebek' }] as Teklif[]) assert.equal(bul(teklifle([t], 1).d, 'otel-duello').length, 0, JSON.stringify(t));
+});
+test('itiraz: üst üste ikinci teklife edilemez; kart hakkı düelloyu düşürür', () => {
+  const t = (r2?: 1 | 2): Teklif => ({ k: 'ferhat', o: 1, a: 'karakoy', b: 'cukurcuma', ...(r2 ? { r: r2 } : {}) }); let { o, d } = teklifle([t(1)], 1); assert.equal(bul(d, 'otel-duello').length, 0); assert.equal(d.itirazli.ferhat, true); o.ara((q) => q.ozel?.leg === 4 && q.ozel.tur === 'bos' && !q.buyuk); o.mac('ferhat', 4, { oyunlar: legSira(1, 1), m: { t: [t(1)] } }); d = o.d(); assert.equal(bul(d, 'otel-duello').length, 1, 'ikinci itiraz sayılmaz'); assert.equal(d.itirazli.ferhat, false);
+  assert.equal(bul(teklifle([t(2)], 1).d, 'duello-red').length, 0, 'hak yoksa reddedilemez');
+});
+
+// —— özel atışlar
+test('üç double 750, üç triple 1.500 + otel; aynı ödül sette en çok iki kez', () => {
+  const o = new Oyun(); const x: [number, number, 'd' | 't'][] = []; o.mac('ferhat', 0, { m: {}, dokum: (d) => { for (let i = 0; i < 4; i++) { d.l[i] = i % 2 ? [2, 3, 26, 180, 26, 141, 26, 60, 26, 60, 26, 60] : [1, 3, 60, 26, 60, 26, 60, 26, 180, 26, 141]; x.push([i, i % 2 ? 5 : 0, 'd']); } d.x = x; } }); const l = bul(o.d(), 'atis'); assert.deepEqual(l.map((q) => [q.ne, q.akce, !!q.semt]).sort(), [['double', 750, false], ['double', 750, false], ['triple', 1500, true], ['triple', 1500, true]]);
+  const e = new Oyun(); e.mac('ferhat', 0, { dokum: (d) => { d.l[0] = [1, 3, 180, 26, 180, 26, 141]; } }); assert.equal(bul(e.d(), 'atis').length, 0, 'eski sürümün maçında ödül yok');
+});
+test('Big Fish: bitirirse 5.000 ve sahipsiz bir semt; bitirmezse 1.500', () => {
+  const o = new Oyun(), m = o.mac('ferhat', 0, { m: {}, dokum: (d) => { d.l[0] = [1, 3, 180, 26, 151, 26, 170]; d.l[2] = [1, 3, 170, 26, 180, 26, 151 - 0]; d.l[2] = [1, 3, 170, 26, 180, 26, 111, 26, 40]; } }); let d = o.d(); assert.deepEqual(bul(d, 'atis').filter((q) => q.ne === 'big-fish').map((q) => [q.akce, q.bitirdi]), [[5000, true], [1500, false]]); assert.equal(d.haklar.length, 1);
+  const s = bigFishSemtleri(d, 'ferhat')[0]; assert.equal(o.dene({ tur: 'big-fish', kim: 'volkan', hedef: m, semt: s }), 'kazanan-degil'); assert.equal(o.dene({ tur: 'big-fish', kim: 'ferhat', hedef: m, semt: EV }), 'semt-dolu'); o.h('big-fish', 'ferhat', { hedef: m, semt: s }); d = o.d(); assert.equal(d.semtler[s].sahip, 'ferhat'); assert.equal(d.haklar.length, 0); assert.equal(o.dene({ tur: 'big-fish', kim: 'ferhat', hedef: m, semt: s }), 'odul-alinmis'); assert.ok(bigFishSemtleri(d, 'ferhat').every((id) => S(id).grup <= 4));
+});
+
+// —— eski maçlar, seri, silme
+test('oyundan önceki setler tek satırda akçeye döner; elle girilen eski sonuç set başına 4.000', () => {
+  const o = new Oyun(), eski = (i: number, k: string, f: number, v: number): KuralMac => ({ id: `e${i}`, seriId: null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: f, skor2: v, kazanan: k, baslangic: `2026-11-0${i}T10:00:00Z`, bitis: `2026-11-0${i}T10:30:00Z`, silindi: false }); o.g.maclar.push(eski(1, 'Ferhat', 5, 0), eski(2, 'Ferhat', 5, 4), eski(3, 'Volkan', 2, 5)); let d = o.d(); assert.deepEqual(bul(d, 'eski-mac').map((x) => [x.kim, x.mac, x.akce]), [['ferhat', 2, 14000], ['volkan', 1, 4000]]); assert.equal(d.sayilanMac, 0);
+  const a = o.h('eski-sonuc', 'ferhat', { veri: { n: 1, f: 3, v: 1, d: 0, o: 1 } }); assert.equal(o.d().bakiye.ferhat, 26000); assert.equal(o.dene({ tur: 'eski-sonuc', kim: 'volkan', veri: { n: 1, f: 1, v: 1, d: 0, o: 0 } }), 'eski-var'); assert.equal(o.dene({ tur: 'eski-sonuc', kim: 'volkan', veri: { n: 2, f: 0, v: 0, d: 0, o: 0 } }), 'gecersiz'); o.h('eski-sonuc-sil', 'volkan', { hedef: String(a) }); d = o.d(); assert.equal(d.bakiye.ferhat, 14000); assert.deepEqual(d.eskiler, []); assert.equal(o.dene({ tur: 'eski-sonuc-sil', kim: 'ferhat', hedef: String(a) }), 'eski-yok');
+});
+test('süren seri eski skordan başlar; seriyi kazanan boş bir yapı seçer', () => {
+  const o = new Oyun(); o.g.seriler.push({ id: 's', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' }); o.h('eski-sonuc', 'ferhat', { veri: { n: 9, f: 4, v: 1, d: 0, o: 0, s: 's' } }); assert.equal(o.dene({ tur: 'simge', kim: 'ferhat', hedef: 's', semt: 'galata-kulesi' }), 'seri-bitmedi'); o.mac('ferhat', 3, { seri: 's' }); let d = o.d(); assert.deepEqual(d.haklar.map((h) => [h.tur, h.kim]), [['simge', 'ferhat']]); assert.equal(o.dene({ tur: 'simge', kim: 'volkan', hedef: 's', semt: 'galata-kulesi' }), 'kazanan-degil'); assert.equal(o.dene({ tur: 'simge', kim: 'ferhat', hedef: 's', semt: SIMGELER.find((s) => s.tur === 'ibadet')!.id }), 'simge-yok'); o.h('simge', 'ferhat', { hedef: 's', semt: 'galata-kulesi' }); d = o.d(); assert.equal(d.simgeler['galata-kulesi'], 'ferhat'); assert.equal(d.haklar.length, 0);
+});
+test('silinen set akçesini, yapısını ve otellerini geri götürür', () => { const o = new Oyun(), b = o.ara((x) => !!x.buyuk && !!x.ozel), once = o.d(); o.mac('ferhat', 4, { oyunlar: legSira(b.ozel!.leg, 1), m: { y: b.buyuk! } }); assert.notDeepEqual(o.d().simgeler, {}); o.g.maclar[0].silindi = true; const d = o.d(); assert.deepEqual([d.semtler, d.simgeler, d.bakiye], [once.semtler, once.simgeler, once.bakiye]); });
+test('kayıt sırası sonucu değiştirmez; kasa eksiye, otel sayısı sınırın dışına çıkmaz', () => {
+  const v = JSON.parse(readFileSync('testler/istanbul-vektorler.json', 'utf8')) as { semtler: typeof SEMTLER; simgeler: typeof SIMGELER; oranlar: Oranlar; vakalar: { ad: string; girdi: Girdi; beklenen: Durum; oranlar?: Oranlar }[] }, k = <X,>(l: X[]) => l.map((x) => ({ x, s: r(1e6) })).sort((a, b) => a.s - b.s).map((x) => x.x), sade = (d: Durum) => ({ ...d, reddedilen: [...d.reddedilen].sort((a, b) => a.id - b.id) });
+  for (const x of v.vakalar) { const o = x.oranlar ?? v.oranlar, d = hesapla({ ...x.girdi, maclar: k(x.girdi.maclar), hamleler: k(x.girdi.hamleler), olaylar: k(x.girdi.olaylar ?? []) }, v.semtler, v.simgeler, o); assert.deepEqual(sade(d), sade(x.beklenen), x.ad); for (const t of T) assert.ok(d.bakiye[t] >= 0); for (const s of v.semtler) { const q = d.semtler[s.id]; assert.ok(q.ferhat >= 0 && q.volkan >= 0 && q.ferhat + q.volkan <= otelSayisi(s)); } for (const t of T) if (d.evler[t]) assert.equal(d.semtler[d.evler[t]!].sahip, t, 'ev her zaman sahibinindir'); }
+  assert.equal(rakip('ferhat'), 'volkan');
 });

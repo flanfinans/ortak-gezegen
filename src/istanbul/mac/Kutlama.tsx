@@ -16,7 +16,7 @@ export function KutlamaKatmani({ g, az, onGec }: { g: Gosteri | null; az: boolea
     if (g.tur === 'yuzseksen') { k.at(3, 0.5, r, { guc: 1.5, alt: 0.4 }); k.at(22, 3.6, r, { yay: 1, guc: 1.15, alt: 0.6, ust: 0.08 }); } else if (g.tur === 'mac') k.at(18, 4.2, r, { yay: 1, guc: 1, alt: 0.42 }); else if (g.tur === 'bitis') k.at(7, 1.4, r, { yay: 0.8, guc: 0.9, alt: 0.34 }); else if (g.tur === 'yuzkirk') k.at(3, 0.45, r, { yay: 0.5, guc: 0.7, alt: 0.3 });
     return () => { if (g.tur === 'yuzseksen' || g.tur === 'mac') k.dur(); };
   }, [g, az]);
-  const alt = g && { yuz: adi(g.kim), yuzkirk: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} oyunu aldı`, mac: 'Maçı kazandı' }[g.tur];
+  const alt = g && { yuz: adi(g.kim), yuzkirk: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} leg’i aldı`, mac: 'Seti kazandı' }[g.tur];
   return (
     <div className={`mc-kutla${g ? ` is-acik t-${g.tur} ${g.kim}` : ''}`} onClick={g ? onGec : undefined} role="status">
       {g && (g.tur === 'yuzseksen' || g.tur === 'mac' || g.tur === 'bitis') && <i className="mc-karart" key={`p${g.no}`} />}
@@ -29,7 +29,7 @@ export function KutlamaKatmani({ g, az, onGec }: { g: Gosteri | null; az: boolea
     </div>
   );
 }
-export const SonucSeridi = ({ kim, baslik, metin }: { kim: Taraf; baslik: string; metin: string }) => <div className={`mc-sonuc ${kim}`} role="status"><i /><b>{baslik}</b><span>{metin}</span></div>;
+export const SonucSeridi = ({ kim, baslik, metin }: { kim: Taraf | null; baslik: string; metin: string }) => <div className={`mc-sonuc ${kim ?? 'is-duyuru'}`} role="status"><i /><b>{baslik}</b><span>{metin}</span></div>;
 
 /** Şans kartı resimleri: hepsi aynı çizgiden (kendi çizimimiz) */
 const CIZIM: Record<string, ReactNode> = {

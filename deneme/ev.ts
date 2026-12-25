@@ -7,15 +7,18 @@ import { ortakGezegenAc, type OrtakGezegenEv } from '../ev-sahibi/kopru-ev';
 import type { DurumDTO } from '../ev-sahibi/kopruTipleri';
 import { dartLider, dartSerileriHesapla, type DartMacDTO } from '../src/ortak/dart';
 import {
-  RED_METNI, SEMTLER, an, duelloSecenekleri, hesapla, odulSecenekleri, rakip, type Hamle, type HamleTur, type Taraf,
+  RED_METNI, SEMTLER, an, hesapla, type Hamle, type HamleTur, type Taraf,
 } from '../src/ortak/istanbul/kurallar';
-import { AD, denemeVerisi, hamleEkle, macKur, type Alan } from './veri';
+import { AD, SIMGE_SECIMI, denemeVerisi, hamleEkle, macKur, otoAl, type Alan } from './veri';
+import type { Dokum } from '../src/ortak/istanbul/dokum';
 import { ORNEK_OLAYLAR, ornekHava } from './olaylar';
 import type { HavaDTO } from '../src/ortak/istanbul/hava';
 
 const sorgu = new URLSearchParams(location.search);
 const kalite = (['dusuk', 'orta', 'yuksek'] as const).find((k) => k === sorgu.get('kalite')) ?? 'yuksek';
 let eskiPanel = sorgu.get('eski') === '1';
+/** ?sqlsiz=1: istanbul-2.sql çalışmamış ortak alan gibi davranır */
+const SQLSIZ = sorgu.get('sqlsiz') === '1';
 /** ?ben=volkan: ikinci pencere Volkan'ın paneli gibi açılır. ?oda=…: iki pencere aynı örnek veriyi ve aynı canlı maçı görür */
 const BEN: Taraf = sorgu.get('ben') === 'volkan' ? 'volkan' : 'ferhat';
 const odaVerildi = /^[a-z0-9]{2,16}$/.test(sorgu.get('oda') ?? ''), oda = odaVerildi ? sorgu.get('oda')! : Math.random().toString(36).slice(2, 12);
@@ -24,7 +27,7 @@ let paylasim = odaVerildi, kopuk = false;
 let alan: Alan;
 /** Yalnız sınama betikleri için: örnek maç sayısı */
 (window as unknown as { __maclar: () => number }).__maclar = () => alan.maclar.length;
-Object.assign(window, { __davet: () => sonDavet, __yapiSay: () => yapilar.length, __haklar: (t: Taraf) => hesapla(alan).haklar.filter((h) => h.kim === t).map((h) => h.tur), __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri; return { i: v?.i, a: v?.a }; } });
+Object.assign(window, { __davet: () => sonDavet, __yapiSay: () => yapilar.length, __haklar: (t: Taraf) => hesapla(alan).haklar.filter((h) => h.kim === t).map((h) => h.tur), __sonDokum: () => { const v = alan.hamleler.filter((h) => h.tur === 'dokum').at(-1)?.veri as Dokum | undefined; return { i: v?.i, a: v?.a }; } });
 let surum = 0;
 let yapilar: DurumDTO['yapilar'] = [], mesajlar: DurumDTO['mesajlar'] = [];
 let sahne: Record<string, unknown> = {}, sahneBilgi: { anahtar: string; surum: number; degistiren: string; zaman: string }[] = [];
@@ -91,22 +94,14 @@ function macEkle(kazanan: Taraf, kaybedenSkor: number) {
   alan.maclar.push(macKur(no, kazanan, kaybedenSkor, seriSec(), bas, simdi));
   return `deneme-${no}`;
 }
-/** Volkan'ın yeni kazandığı maçın ödülünü seçer (yoksa hak beklemede kalır) */
-function volkanSecer(macId: string) {
-  const d = hesapla(alan), hak = d.haklar.find((h) => h.tur === 'odul' && h.macId === macId);
-  if (!hak || hak.tur !== 'odul') return '';
-  const s = odulSecenekleri(d, hak);
-  const tur: HamleTur = s.semtler.length ? 'semt' : 'otel';
-  const hedefSemt = s.semtler[0] ?? s.oteller[0]?.id;
-  if (!hedefSemt || hamleEkle(alan, tur, 'volkan', saat() + 5, { hedef: macId, semt: hedefSemt })) return '';
-  return ` Volkan ${semtAdi(hedefSemt)} ${tur === 'semt' ? 'semtini aldı' : 'semtinden otel kaptı'}.`;
-}
+/** Volkan kasasındaki akçeyle bir yer alır (yetmiyorsa biriktirir) */
+function volkanAlir() { const id = otoAl(alan, 'volkan', saat() + 5, alan.maclar.length); return id ? ` ${semtAdi(id)} semtinden otel aldı.` : ''; }
 const semtAdi = (id: string) => SEMTLER.find((s) => s.id === id)?.ad ?? id;
 /** Süren serinin bitişiyle Volkan'a simge hakkı doğduysa o da seçsin */
 function volkanSimge() {
   const hak = hesapla(alan).haklar.find((h) => h.tur === 'simge' && h.kim === 'volkan');
   if (!hak || hak.tur !== 'simge') return;
-  for (const s of ['suleymaniye', 'haydarpasa', 'rumeli-hisari', 'dolmabahce', 'topkapi', 'camlica-kulesi']) if (!hamleEkle(alan, 'simge', 'volkan', saat() + 8, { hedef: hak.seriId, semt: s })) return;
+  for (const s of SIMGE_SECIMI) if (!hamleEkle(alan, 'simge', 'volkan', saat() + 8, { hedef: hak.seriId, semt: s })) return;
 }
 
 const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'tazele']);
@@ -151,12 +146,12 @@ async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown
     case 'sahne-gecmis': return [];
     case 'istanbul-durum': {
       const s = `i${alan.hamleler.length}.${alan.olaylar?.length ?? 0}.${kay}.${hava ? 1 : 0}`;
-      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN, olaylar: alan.olaylar ?? [], simdi: saat(), hava: hava ?? ornekHava(saat()) });
+      return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN, ...(SQLSIZ ? {} : { s: 2 }), olaylar: alan.olaylar ?? [], simdi: saat(), hava: hava ?? ornekHava(saat()) });
     }
     case 'istanbul-hamle': {
-      const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
+      const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' || v.tur === 'eski-sonuc' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
       // İzleyici seçimleri modülden okunmaz: davetin kaydından eklenir (gerçek panelde de sunucu yazar)
-      if (ek.veri) { const { i: _i, a: _a, ...d } = ek.veri as NonNullable<Hamle['veri']>, s = denemeAnahtari ? await izleyiciIste<Pick<NonNullable<Hamle['veri']>, 'i' | 'a'> | null>({ ne: 'secim', baslangic: Date.parse(ek.baslangic ?? '') }) : null; ek.veri = { ...d, ...(s ?? {}) }; }
+      if (ek.veri && v.tur === 'dokum') { const { i: _i, a: _a, ...d } = ek.veri as Dokum, s = denemeAnahtari ? await izleyiciIste<Pick<Dokum, 'i' | 'a'> | null>({ ne: 'secim', baslangic: Date.parse(ek.baslangic ?? '') }) : null; ek.veri = { ...d, ...(s ?? {}) }; }
       const neden = hamleEkle(alan, v.tur as HamleTur, BEN, saat(), ek);
       if (neden) throw new Error(RED_METNI[neden]);
       degisti(); return { id: alan.hamleler[alan.hamleler.length - 1].id };
@@ -175,24 +170,24 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 // ---------------------------------------------------------------- çubuk: tek grup açık, tek satırda ne olacağı yazar
 type Ekran = 'gezegen' | 'sehir' | 'mac';
 const GRUP_SOZU: Record<string, string> = {
-  sonuc: 'Bitmiş bir maç kaydeder. Fark büyüdükçe alınabilecek semt değerlenir.',
+  sonuc: 'Bitmiş bir maç kaydeder. Fark büyüdükçe kasaya giren akçe artar.',
   mac: 'Canlı maç ekranını dener. Simülatör atar, sen izlersin.',
   sehir: 'Şehirde olup biteni dener.',
   diger: 'Bütün veriler uydurmadır, gerçek kayda dokunmaz.',
 };
 /** Basınca ne olur */
 const NE: Record<string, () => string> = {
-  kazan: () => `Sen 5-${kaybedenSkor()} kazanmış olursun, ödülünü haritada seçersin.`,
-  kaybet: () => `Volkan 5-${kaybedenSkor()} kazanmış olur ve ödülünü kendisi seçer.`,
-  'kap-otel': () => 'Skor seçimine bakmaz: 5-1 kazanır, Volkan’ın bir semtinden 2 otel kaparsın.',
-  duello: () => 'Skor seçimine bakmaz: iki semt ortaya konur, sen 5-3 kazanıp Volkan’ın semtini alırsın.',
+  kazan: () => `Sen 5-${kaybedenSkor()} kazanmış olursun, akçesi kasana girer.`,
+  kaybet: () => `Volkan 5-${kaybedenSkor()} kazanmış olur ve parası yeterse otel alır.`,
+  gun: () => 'Saati ertesi güne alır: gece yarısı kirası iki kasaya da girer.',
   canli: () => 'Maçı simülatör oynatır. Hızını maç ekranının sağ üstünden seç.',
   ikinci: () => 'Volkan’ın panelini yan pencerede açar. Maçı “Herkes kendi telefonundan” başlat, orada “Maça katıl” çıkar.',
   kopar: () => (kopuk ? 'Bu pencerenin bağlantısını geri verir.' : 'Bu pencerenin internetini kesilmiş gibi yapar; maç öbür pencerede sürer.'),
   'skor-ekrani': () => 'Autodarts yerine geçen uydurma bir skor penceresi açar. Maçı “Ekrandan oku” ile başlat, bu pencereyi seç.',
   yuzseksen: () => 'Sıradaki oyuncu 180 atar.',
   kart: () => 'Rastgele bir şans kartı gösterir, oyunu değiştirmez.',
-  anlik: () => 'Maçı 3-3’e (geçildiyse 4-4’e) getirir: iki otel ortaya konur, sıradaki oyunu alan ikisini de alır.',
+  anlik: () => 'Maçı özel legin başına getirir: o legi alan ortaya konanı alır.',
+  buyuk: () => 'Başında Büyük Maç sorusu çıkan bir maç açar; puanı sen girersin.',
   izleyici: () => 'Maçı izleyen birinin telefonunda ne gördüğünü ayrı pencerede açar.',
   olay: () => 'Uydurma bir haber gelir, birkaç semtin kirası bir hafta değişir.',
   kar: () => 'Karı açar ya da kapatır. Yalnız görüntü, oyunu değiştirmez.',
@@ -203,14 +198,14 @@ const NE: Record<string, () => string> = {
 const ekranOku = (): Ekran => (yerel.get('ist-ekran') as Ekran | undefined) ?? 'gezegen';
 /** Düğme şu an işe yaramıyorsa nedeni; '' ise basılabilir, null ise hiç görünmez */
 function engel(id: string): string | null {
-  const e = ekranOku(), sehirli = ['canli', 'yuzseksen', 'kart', 'anlik', 'izleyici', 'olay', 'kar', 'ay'].includes(id);
+  const e = ekranOku(), sehirli = ['canli', 'buyuk', 'yuzseksen', 'kart', 'anlik', 'izleyici', 'olay', 'kar', 'ay'].includes(id);
   if (sehirli && eskiPanel) return 'Eski panelde İstanbul yok.';
   if (id === 'ikinci') return denemeAnahtari && BEN === 'ferhat' ? '' : null;
   if (id === 'kopar') return denemeAnahtari && paylasim ? '' : null;
   if (sehirli && e === 'gezegen') return 'Önce İstanbul’a gir.';
-  if (id === 'canli' && e === 'mac') return null;
+  if ((id === 'canli' || id === 'buyuk') && e === 'mac') return null;
   if (['yuzseksen', 'kart', 'anlik'].includes(id) && e !== 'mac') return 'Önce canlı maçı başlat.';
-  if (['kazan', 'kaybet', 'kap-otel', 'duello', 'ay'].includes(id) && e === 'mac') return 'Canlı maç sürerken olmaz, önce maçtan çık.';
+  if (['kazan', 'kaybet', 'gun', 'ay'].includes(id) && e === 'mac') return 'Canlı maç sürerken olmaz, önce maçtan çık.';
   return '';
 }
 let grup = 'sonuc', sonucSozu = '';
@@ -256,40 +251,13 @@ function ac() {
   ev.durumGonder(durum());
 }
 
-$('kazan').onclick = () => { macEkle('ferhat', kaybedenSkor()); degisti(); bildir(`Sen 5-${kaybedenSkor()} kazandın: ödülünü İstanbul'da seç.`); };
+$('kazan').onclick = () => { macEkle('ferhat', kaybedenSkor()); degisti(); bildir(`Sen 5-${kaybedenSkor()} kazandın, akçesi kasanda.`); };
 $('kaybet').onclick = () => {
-  const id = macEkle('volkan', kaybedenSkor()), ek = volkanSecer(id);
+  macEkle('volkan', kaybedenSkor()); const ek = volkanAlir();
   volkanSimge(); degisti(); bildir(`Volkan 5-${kaybedenSkor()} kazandı.${ek}`);
 };
-$('kap-otel').onclick = () => {
-  // Açık düello varsa ilan eden vazgeçer; yoksa bu maç düello maçı sayılır ve otel kapılamaz
-  const acik = hesapla(alan).duello;
-  if (acik) hamleEkle(alan, 'duello-geri', acik.meydanOkuyan, saat());
-  const id = macEkle('ferhat', 1); // 5-1: 4. grup, 2 otel
-  const d = hesapla(alan), hak = d.haklar.find((h) => h.tur === 'odul' && h.macId === id);
-  if (!hak || hak.tur !== 'odul') { degisti(); bildir('Maç kaydedildi; bu bir düello maçıydı, ayrıca otel kapılmaz.'); return; }
-  const secenek = odulSecenekleri(d, hak).oteller.filter((x) => !x.geri);
-  const s = secenek[Math.floor(Math.random() * secenek.length)];
-  if (s && !hamleEkle(alan, 'otel', BEN, saat() + 5, { hedef: id, semt: s.id })) bildir(`5-1 kazandın ve ${semtAdi(s.id)} semtinden ${s.adet} otel kaptın.`);
-  else bildir('5-1 kazandın ama kapılabilecek otel yok; ödül bekliyor.');
-  degisti();
-};
-$('duello').onclick = () => {
-  let d = hesapla(alan);
-  let ilk = '';
-  if (!d.duello) {
-    const s = duelloSecenekleri(d, BEN);
-    if (!s.length) { bildir('Düello için aynı gruptan semtin yok.'); return; }
-    const x = s[Math.floor(Math.random() * s.length)];
-    const neden = hamleEkle(alan, 'duello', BEN, saat(), { semt: x.istenen, konan: x.konabilir[0] });
-    if (neden) { bildir(RED_METNI[neden]); return; }
-    d = hesapla(alan); ilk = 'Düello ilan edildi. ';
-  }
-  const du = d.duello!;
-  // açık düelloyu oynat: sen kazanırsın
-  macEkle('ferhat', 3); volkanSimge(); degisti();
-  bildir(`${ilk}Düello: ${semtAdi(du.istenen)} ↔ ${semtAdi(du.konan)} (ilan eden ${AD[du.meydanOkuyan]}). Sen 5-3 kazandın, ${semtAdi(du.meydanOkuyan === BEN ? du.istenen : du.konan)} ${AD[rakip(BEN)]}'dan sana geçti.`);
-};
+$('gun').onclick = () => { const once = saat(), y = Math.floor((once + 3 * 3_600_000) / 86_400_000) + 1; kay += y * 86_400_000 - 3 * 3_600_000 + 60_000 - once; degisti(); bildir('Gece yarısı geçti: günün kirası iki kasaya da girdi.'); };
+$('buyuk').onclick = () => { komutVer('buyuk'); bildir('Maç başı ekranı açılıyor. Son set Büyük Maç’sa üst üste çıkmaz; bir set daha kaydet.'); };
 $('canli').onclick = () => { komutVer('mac'); bildir('Simülatör maçı oynatıyor. Hızı sağ üstten seç (fareyi oynat).'); };
 $('skor-ekrani').onclick = () => { const p = window.open('/skor', 'sahte-skor', 'popup,width=460,height=940'); bildir(p ? 'Sahte skor penceresi açıldı. Maçı “Ekrandan oku” ile başlat, “Sahte skor ekranı” penceresini seç, sonra orada “Maçı başlat”a bas.' : 'Tarayıcı pencereyi engelledi. Bu adrese izin ver.'); };
 $('ikinci').onclick = () => {
@@ -305,7 +273,7 @@ $('izleyici').onclick = () => {
   bildir(w ? 'İzleyici sayfası ayrı pencerede. Takma ad yaz, taraf seç; maçı bu pencere oynatıyor.' : 'Tarayıcı yeni pencereye izin vermedi; maç ekranındaki "İzleyiciler" düğmesinden QR kodu kullan.');
 };
 $('kart').onclick = () => { komutVer('kart'); bildir('Rastgele bir şans kartı gösterildi; oyunu değiştirmez.'); };
-$('anlik').onclick = () => { komutVer('firsat'); bildir('Skor eşitlendi, düello teklifi açılıyor. İki taraf da kabul ederse bu oyuna işler.'); };
+$('anlik').onclick = () => { komutVer('firsat'); bildir('Maç özel legin başında. Bu legi alan ortaya konanı alır.'); };
 /** İstanbul saatiyle gelecek ayın ilk dakikası */
 const aySonu = () => { const [y, a] = new Date(saat()).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }).split('-').map(Number); return Date.UTC(a === 12 ? y + 1 : y, a === 12 ? 0 : a, 1) - 3 * 3_600_000 + 60_000; };
 $('ay').onclick = () => { kay += aySonu() - saat(); degisti(); bildir('Deneme saati ay sonuna alındı: devir töreni birkaç saniye içinde oynar.'); };

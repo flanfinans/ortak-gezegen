@@ -7,9 +7,8 @@
  *  - İzleyici yalnız Yayin'daki alanları görür: skor, tur puanları, semtlerin kimde olduğu. Para, ödül, e-posta, başka maç yoktur.
  *  - Seçim ilk oyun bitene kadar yapılır ve değiştirilir; sonra kilitlenir. Kilit geri açılmaz.
  */
-import { ORANLAR, SEMTLER, taraf, type Taraf } from './kurallar';
-import type { Firsat } from './dokum';
-import { macAc, macHesapla, type MacDurumu, type No } from './mac';
+import { ORANLAR, SEMTLER, SIMGELER, taraf, type Taraf } from './kurallar';
+import { macAc, macHesapla, type MacDurumu, type No, type SiraOlayi } from './mac';
 
 export const KOD = /^[A-Za-z0-9_-]{22}$/;
 export const IZLEYICI = { azamiSaat: 12, yayinAzami: 14_000, olayAzami: 900 };
@@ -17,16 +16,17 @@ export const IZLEYICI = { azamiSaat: 12, yayinAzami: 14_000, olayAzami: 900 };
 /** İzleyicinin gördüğü her şey */
 export type Yayin = {
   s: 1; /** maçın başlangıcı ve son oyunun bitişi (ms) */ b: number; z: number; ad: [string, string]; ba: No; p: number;
-  /** tur puanı ≥ 0 · bitiren ok −1…−3 · kabul edilen fırsat */ e: (number | Firsat)[];
-  /** SEMTLER sırasıyla her semt için bir harf: f, v ya da nokta */ sahip: string;
-  /** düelloda ortadaki semtler */ d?: [string, string]; /** maç sonunda ev eklenen semt */ ev?: string;
+  /** tur puanı ≥ 0 · bitiren ok −1…−3 · sıra çevirme, özel atış (mac.ts) */ e: SiraOlayi[];
+  /** SEMTLER sırasıyla her semt için bir harf: f, v, c (ikisinin de oteli var, sahipsiz) ya da nokta */ sahip: string;
+  /** setin ne için oynandığı (yapı) */ y?: string; /** leglerin ne için oynandığı: [leg 0–4, semt, karşısındaki semt] */ l?: [number, string, string | null][];
+  /** eski sürüm: düellodaki semtler */ d?: [string, string]; /** maç sonunda ev eklenen semt */ ev?: string;
 };
 export type Sayi = Record<Taraf, number>;
 export type Adlar = Record<Taraf, string[]>;
 export type Bakis = { surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null };
 
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
-const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v);
+const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v), YAPI_VAR = new Set(SIMGELER.filter((s) => s.tur !== 'ibadet').map((s) => s.id));
 
 /** Oyuncudan gelen yayını denetler; yalnız bilinen alanlardan yeni bir nesne kurar */
 export function yayinDenetle(v: unknown): { yayin: Yayin; mac: MacDurumu } | null {
@@ -34,22 +34,25 @@ export function yayinDenetle(v: unknown): { yayin: Yayin; mac: MacDurumu } | nul
   if (!y || typeof y !== 'object' || y.s !== 1 || !tam(y.b, 1e12, 1e13) || !tam(y.z, y.b, y.b + 48 * 3_600_000)) return null;
   if (!Array.isArray(y.ad) || y.ad.length !== 2 || y.ad.some((a) => typeof a !== 'string' || a.length > 20) || !taraf(y.ad[0]) || !taraf(y.ad[1]) || taraf(y.ad[0]) === taraf(y.ad[1])) return null;
   if ((y.ba !== 1 && y.ba !== 2) || y.p !== 501 || !Array.isArray(y.e) || y.e.length > IZLEYICI.olayAzami) return null;
-  if (typeof y.sahip !== 'string' || y.sahip.length !== SEMTLER.length || !/^[fv.]*$/.test(y.sahip)) return null;
-  const e: (number | Firsat)[] = [];
+  if (typeof y.sahip !== 'string' || y.sahip.length !== SEMTLER.length || !/^[fvc.]*$/.test(y.sahip)) return null;
+  const e: SiraOlayi[] = [];
   for (const x of y.e) {
     if (tam(x, -3, 180) && !Object.is(x, -0)) { e.push(x); continue; }
-    const f = x as Firsat | null; if (!f || typeof f !== 'object' || !tam(f.o, 0, 8)) return null;
+    const f = x as Exclude<SiraOlayi, number> | null; if (!f || typeof f !== 'object') return null; if (f.t === 'sira') { e.push({ t: 'sira' }); continue; } if (f.t === 'x') { if (f.x !== 'd' && f.x !== 't') return null; e.push({ t: 'x', x: f.x }); continue; }
+    if (!tam(f.o, 0, 8)) return null; // eski sürümün fırsatları
     if (f.t === 'kira') e.push({ o: f.o, t: 'kira' }); else if (f.t === 'duello' && semtMi(f.a) && semtMi(f.b)) e.push({ o: f.o, t: 'duello', a: f.a, b: f.b }); else return null;
   }
   const yayin: Yayin = { s: 1, b: y.b, z: y.z, ad: [ORANLAR.oyuncular[taraf(y.ad[0])!], ORANLAR.oyuncular[taraf(y.ad[1])!]], ba: y.ba, p: 501, e, sahip: y.sahip };
   if (y.d !== undefined) { if (!Array.isArray(y.d) || y.d.length !== 2 || !semtMi(y.d[0]) || !semtMi(y.d[1])) return null; yayin.d = [y.d[0], y.d[1]]; }
+  if (y.y !== undefined) { if (typeof y.y !== 'string' || !YAPI_VAR.has(y.y)) return null; yayin.y = y.y; }
+  if (y.l !== undefined) { if (!Array.isArray(y.l) || y.l.length > 5) return null; yayin.l = []; for (const q of y.l) { if (!Array.isArray(q) || q.length !== 3 || !tam(q[0], 0, 4) || !semtMi(q[1]) || (q[2] !== null && !semtMi(q[2]))) return null; yayin.l.push([q[0], q[1], q[2]]); } }
   if (y.ev !== undefined) { if (!semtMi(y.ev)) return null; yayin.ev = y.ev; }
   if (JSON.stringify(yayin).length > IZLEYICI.yayinAzami) return null;
   const mac = yayinMaci(yayin); return mac ? { yayin, mac } : null;
 }
 /** Yayından skor (izleyici sayfası ve sunucu aynı işlevi kullanır) */
 export function yayinMaci(y: Yayin): MacDurumu | null {
-  const l = macAc({ s: 1, b: y.b, z: y.z, ad: y.ad, ba: y.ba, p: y.p, k: '', e: y.e, g: [], u: 0 }); if (!l) return null;
+  const l = macAc({ s: 1, b: y.b, z: y.z, ad: y.ad, ba: y.ba, p: y.p, k: '', e: y.e, u: 0 }); if (!l) return null;
   const d = macHesapla(l); return d.basladi ? d : null;
 }
 
@@ -76,7 +79,7 @@ export function adDenetle(v: unknown, enUzun = ORANLAR.izleyici.adUzunlugu): { a
 export type SecNeden = AdNeden | 'ad-alinmis' | 'davet-yok' | 'kilitli' | 'dolu' | 'gecersiz';
 export const SEC_METNI: Record<SecNeden, string> = {
   'ad-kisa': 'En az 2 harf yaz.', 'ad-uzun': `En çok ${ORANLAR.izleyici.adUzunlugu} harf olabilir.`, 'ad-harf': 'Yalnız harf ve birkaç rakam kullan.', 'ad-uygunsuz': 'Bu ad uygun değil, başka bir ad yaz.',
-  'ad-ayrilmis': 'Oyuncuların adı kullanılamaz.', 'ad-alinmis': 'Bu ad alınmış, başka bir ad yaz.', 'davet-yok': 'Bu davet kapandı.', kilitli: 'İlk oyun bitti, seçim kapandı.', dolu: 'Tribün doldu; maçı izlemeye devam edebilirsin.', gecersiz: 'İstek geçersiz.',
+  'ad-ayrilmis': 'Oyuncuların adı kullanılamaz.', 'ad-alinmis': 'Bu ad alınmış, başka bir ad yaz.', 'davet-yok': 'Bu davet kapandı.', kilitli: 'İlk leg bitti, seçim kapandı.', dolu: 'Tribün doldu; maçı izlemeye devam edebilirsin.', gecersiz: 'İstek geçersiz.',
 };
 
 // ---------------------------------------------------------------- oda

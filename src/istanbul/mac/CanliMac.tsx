@@ -5,19 +5,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kopru, yerelBellek } from '../../kopru';
 import { dartSerileriHesapla, dartSurenSeri } from '../../ortak/dart';
-import { ORANLAR, an, hesapla, kiraToplami, macIciIsle, rakip, taraf, type Durum, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
-import { MAC_HEDEF, acikDuello, bitisYolu, digerNo, dokumYap, firsatOner, kutlamaBul, macHesapla, macKaydi, macPaketle, ortalama, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
-import { enAzOk, type Firsat } from '../../ortak/istanbul/dokum';
+import { Defter, ORANLAR, an, hesapla, macBasligi, macIciIsle, rakip, taraf, type Baslik, type Durum, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
+import { MAC_HEDEF, bitisYolu, digerNo, dokumYap, kutlamaBul, macHesapla, macKaydi, macPaketle, oklardanOzel, ortalama, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
+import { enAzOk, type Dokum } from '../../ortak/istanbul/dokum';
 import type { Sayi } from '../../ortak/istanbul/izleyici';
 import type { Sehir } from '../motor/sehir';
-import { adi, semtBul } from '../arayuz/mantik';
+import { adi, adida, simgeBul } from '../arayuz/mantik';
 import { kartBul } from '../arayuz/metin';
 import type { Oyun } from '../arayuz/oyun';
 import { Isaret } from '../arayuz/parca';
 import { Makam, RozetSirasi } from '../arayuz/rozet';
 import { ROZETLER, rozetleriHesapla, type Rozet, type RozetId } from '../../ortak/istanbul/rozetler';
 import { Gezgin, duraklar, type Durak } from './gezgin';
-import { esitligeGetir } from './esitlik';
+import { legeGetir } from './esitlik';
+import { icSoz, legIsleri, legNeIcin, yayinLegleri } from './bas';
+import { LegSeridi, MacBasi } from './MacBasi';
 import { kaynakBul, type KaynakId } from './kaynak';
 import { OtoOturum, yereleUygula, type OtoIs } from './otomatik';
 import { otoSerit } from './OtoSerit';
@@ -25,7 +27,7 @@ import { KartYuzu, KutlamaKatmani, SonucSeridi, type Gosteri } from './Kutlama';
 import { SonEkran } from './SonEkran';
 import { Ses } from './ses';
 import { IzleyiciDavet, TaraftarAdlari, Tribun, yayinYap, type Izleyiciler } from './Izleyici';
-import { burada, canliHesap, kisiNo, okuyor, yazabilir, type CanliOlay } from '../../ortak/istanbul/canli';
+import { BOS_BAS, basAnlasma, basIsle, burada, canliHesap, kisiNo, okuyor, yazabilir, type BasIs, type CanliBas, type CanliOlay } from '../../ortak/istanbul/canli';
 import { ortakOlaylar, type OrtakIstemci } from './ortak';
 import { kapanisHaberi } from './davet';
 import { DuzeltKarti, OrtakSerit } from './OrtakSerit';
@@ -41,11 +43,13 @@ const SURE: Record<Gosteri['tur'], number> = { yuz: 1500, yuzkirk: 2500, yuzseks
 const iso = (ms: number) => new Date(ms).toISOString();
 export const ondalik = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** Süren maçın kart ve fırsat sonuçları: kurallarla aynı işlev, durumun kopyası üstünde */
-export function icOlaylar(durum: Durum, d: MacDurumu): Olay[] {
-  const k: Durum = { ...durum, semtler: structuredClone(durum.semtler), bakiye: { ...durum.bakiye }, ekler: structuredClone(durum.ekler), etkiler: [...durum.etkiler], olaylar: [] };
-  macIciIsle(k, { id: 'canli', oyuncu1: d.oyuncular[0], oyuncu2: d.oyuncular[1], baslangic: iso(d.baslangic), bitis: iso(d.baslangic) }, null, an(iso(d.baslangic)), d.oyunlar, d.firsatlar); return k.olaylar;
+/** Süren maçın kart, atış ve leg sonuçları: kurallarla aynı işlev, durumun kopyası üstünde. bl null: eski düzen, yalnız kartlar */
+export function icOlaylar(durum: Durum, d: MacDurumu, bl: Baslik | null): Olay[] {
+  const k: Durum = { ...durum, semtler: structuredClone(durum.semtler), bakiye: { ...durum.bakiye }, ekler: structuredClone(durum.ekler), itirazli: { ...durum.itirazli }, haklar: [...durum.haklar], etkiler: [...durum.etkiler], olaylar: [] };
+  macIciIsle(new Defter(k), { id: 'canli', oyuncu1: d.oyuncular[0], oyuncu2: d.oyuncular[1], baslangic: iso(d.baslangic), bitis: iso(d.baslangic) }, an(iso(d.baslangic)), d.oyunlar, bl ? d.bas : null, d.ozel, bl); return k.olaylar;
 }
+/** Kayda giden döküm; istanbul-2.sql çalışmadıysa yeni alanlar gönderilmez */
+const dokumu = (d: MacDurumu, yeni: boolean): Dokum => { const y = dokumYap(d); return yeni ? y : { s: y.s, p: y.p, l: y.l }; };
 
 /** Sayarak değişen büyük rakam */
 function Rakam({ n, az, sinif }: { n: number; az: boolean; sinif?: string }) {
@@ -54,21 +58,25 @@ function Rakam({ n, az, sinif }: { n: number; az: boolean; sinif?: string }) {
   return <span ref={el} className={sinif}>{n}</span>;
 }
 
-export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozetler, iz, ortak, izle = false, onKatil, onCik, onKaydedildi }: {
+export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozetler, iz, ortak, izle = false, onKatil, onCik, onKaydedildi, onIc }: {
   oyun: Oyun; S: Sehir | null; ilk: MacOlayi[]; ayar: MacAyari; az: boolean; telefon: boolean; deneme: boolean; rozetler: Record<Taraf, Rozet[]>;
   /** deneme çubuğundan gelen istek */ komut: { no: number; ad: string } | null; iz: Izleyiciler; onCik: (birakildi: boolean) => void; onKaydedildi: () => void;
-  /** iki panelin ortak maçı (yoksa maç yalnız bu cihazda) */ ortak?: OrtakIstemci | null; /** bu ekran yalnız izler */ izle?: boolean; onKatil?: () => void;
+  /** iki panelin ortak maçı (yoksa maç yalnız bu cihazda) */ ortak?: OrtakIstemci | null; /** bu ekran yalnız izler */ izle?: boolean; onKatil?: () => void; /** maç içinde kazanılanlar: şehir hemen gösterir */ onIc: (l: Olay[]) => void;
 }) {
   const [l, setL] = useState(ilk), lRef = useRef(ilk), d = useMemo(() => macHesapla(l), [l]), dRef = useRef(d), oyunRef = useRef(oyun); oyunRef.current = oyun;
-  const [giris, setGiris] = useState(''), girisRef = useRef(''), [uyari, setUyari] = useState(''), [sahne, setSahne] = useState<Gosteri[]>([]), sahneRef = useRef<Gosteri[]>([]), [kartlar, setKartlar] = useState<{ kim: Taraf; kart: string; no: number }[]>([]), [sonuc, setSonuc] = useState<{ no: number; kim: Taraf; baslik: string; metin: string } | null>(null);
+  const [giris, setGiris] = useState(''), girisRef = useRef(''), [uyari, setUyari] = useState(''), [sahne, setSahne] = useState<Gosteri[]>([]), sahneRef = useRef<Gosteri[]>([]), [kartlar, setKartlar] = useState<{ kim: Taraf; kart: string; no: number }[]>([]), [sonuclar, setSonuclar] = useState<{ no: number; kim: Taraf | null; baslik: string; metin: string; semt?: string }[]>([]), sonuc = sonuclar[0] ?? null;
   const [tv, setTv] = useState(false), tvRef = useRef(false), [sakin, setSakin] = useState(false), [sesAcik, setSesAcik] = useState(yerelBellek.oku('ist-ses') !== '0'), ses = useRef<Ses | null>(null), [cikSor, setCikSor] = useState(false), [bitirSor, setBitirSor] = useState(false), [davetAcik, setDavetAcik] = useState(false), [durak, setDurak] = useState<Durak | null>(null), [perde, setPerde] = useState(false), [hiz, setHiz] = useState(1), hizRef = useRef(1), zor = useRef(false), no = useRef(0), durSon = useRef(0);
-  const saklanan = useMemo(() => { try { return JSON.parse(yerelBellek.oku(MAC_YEREL) ?? 'null') as { g?: { o: number; t: string }[] } | null; } catch { return null; } }, []), gosterilen = useRef<{ o: number; t: string }[]>(ilk.length > 1 ? saklanan?.g ?? [] : []);
   const [kayit, setKayit] = useState<{ d: 'yok' | 'suruyor' | 'oldu' | 'hata' | 'oteki'; m?: string }>({ d: 'yok' }), kayitRef = useRef(kayit); kayitRef.current = kayit;
   // —— ortak maç: kim yazabilir, tahminli sıra
   const om = ortak?.mac ?? null, oe = ortak ? ortak.e() : [], ben = oyun.ben, ortakRef = useRef(ortak); ortakRef.current = ortak; const [duzelt, setDuzelt] = useState<{ i: number; eski: number } | null>(null), birakIstedim = useRef(false);
   const yazarMi = (n: No) => { const o = ortakRef.current; return !o || (!izle && !!o.mac && yazabilir(o.mac, ben, n, o.simdi())); }, yazarRef = useRef(yazarMi); yazarRef.current = yazarMi;
   const oto = useRef<OtoOturum | null>(null), [, otoCiz] = useState(0), okunuyor = ortak ? !!om && okuyor(om, ortak.simdi()) : !!oto.current?.yazar, okunuyorRef = useRef(false); okunuyorRef.current = okunuyor && !d.bekleyen;
   const hepsiBende = !ortak || (!!om && yazarMi(1) && yazarMi(2)), oh = ortak && om ? canliHesap(om.ba, oe) : null, sonBen = oh ? oh.son[kisiNo(ben)] : -1, geriOlur = !ortak || (!!oh && !izle && Math.max(oh.son[1], oh.son[2]) >= 0 && (hepsiBende || sonBen === Math.max(oh.son[1], oh.son[2])));
+  // —— maç başı: duyurular başlangıç anından bulunur, anlaşmalar ilk ata kadar değişir
+  const yeni = ortak ? ortak.s >= 2 && !!om?.m : oyun.s >= 2, [yerelBas, setYerelBas] = useState<CanliBas>(() => { const b = macHesapla(ilk).bas; return { oy: b.y ? { ferhat: b.y, volkan: b.y } : {}, ...(b.i ? { i: 'ferhat' as const } : {}), t: b.t ?? [] }; }), bas = ortak ? om?.m ?? BOS_BAS : yerelBas;
+  const baslikSon = useRef<Baslik | null>(null), baslik = useMemo(() => (kayitRef.current.d === 'oldu' ? baslikSon.current : (baslikSon.current = yeni ? macBasligi(oyun.durum, iso(d.baslangic)) : null)), [yeni, oyun.durum, d.baslangic]), baslikRef = useRef(baslik); baslikRef.current = baslik;
+  const atisYok = !d.kazanan && d.oyunlar.length === 1 && !d.oyunlar[0].turlar.length && !oe.length, [basKapali, setBasKapali] = useState(false), basAcik = !!baslik && atisYok && !basKapali, basRef = useRef(basAcik); basRef.current = basAcik;
+  const legler = useMemo(() => legIsleri(oyun.durum, baslik, d.bas), [oyun.durum, baslik, d.bas]), legNo = d.oyunlar.length - 1, legIsi = d.kazanan ? null : legler[legNo] ?? null, buyukYapi = baslik?.buyuk && d.bas.y === baslik.buyuk ? baslik.buyuk : null;
   const elle = ayar.kaynak !== 'sim', kisi = d.oyuncular.map((a) => taraf(a)!) as [Taraf, Taraf], kimdir = (n: No) => kisi[n - 1];
   if (!ses.current) { ses.current = new Ses(); ses.current.acik = sesAcik; }
 
@@ -82,7 +90,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     if (!ortakRef.current && (kayitRef.current.d === 'suruyor' || kayitRef.current.d === 'oldu')) return false;
     const once = dRef.current, yl = [...lRef.current, o], sonra = macHesapla(yl); if ((o.tur === 'atis' && sonra.sonAtis?.no === once.sonAtis?.no) || (o.tur === 'oyun-bitti' && sonra.bekleyen)) return false;
     lRef.current = yl; dRef.current = sonra; setL(yl); const s = ses.current!, oy = oyunRef.current, kim = (n: No) => taraf(sonra.oyuncular[n - 1])!;
-    if (o.tur === 'duzeltme') { sahneKoy(() => []); setKartlar([]); setSonuc(null); return true; }
+    if (o.tur === 'duzeltme') { sahneKoy(() => []); setKartlar([]); setSonuclar([]); return true; }
     if (o.tur === 'atis') { s.tur(); }
     const k = kutlamaBul(once, sonra), n = ++no.current, ekle = (g: Omit<Gosteri, 'no'>) => sahneKoy((x) => [...x.filter((q) => q.tur === 'mac'), { ...g, no: n }]);
     if (k === 'mac') ekle({ tur: 'mac', kim: kim(sonra.kazanan!), yazi: `${sonra.skor[sonra.kazanan!]}–${sonra.skor[digerNo(sonra.kazanan!)]}` });
@@ -90,34 +98,33 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     else if (k && o.tur === 'atis') ekle({ tur: k as Gosteri['tur'], kim: kim(o.oyuncu), yazi: String(o.puan) });
     if (o.tur === 'oyun-bitti') durSon.current = performance.now() + 3200; if (k) ({ yuz: () => s.yuz(), yuzkirk: () => s.yuzKirk(), yuzseksen: () => s.yuzSeksen(), bitis: () => s.bitis(), mac: () => s.mac() })[k](); else if (o.tur === 'oyun-bitti') s.oyun();
     // kart ve fırsat sonuçları (kurallarla aynı hesap)
-    const a = icOlaylar(oy.durum, once), b = icOlaylar(oy.durum, sonra);
-    for (const x of b.slice(a.length)) {
-      if (x.tur === 'kart') setKartlar((q) => [...q, { kim: x.kim, kart: x.kart, no: ++no.current }]);
-      else if (x.tur === 'anlik-duello') setSonuc({ no: ++no.current, kim: x.kazanan, baslik: `${adi(x.kazanan)} iki oteli de aldı`, metin: `${semtBul(x.alinan).ad} semtinden 1 otel artık onun` });
-      else if (x.tur === 'kira-riski') setSonuc({ no: ++no.current, kim: x.kim, baslik: x.tuttu ? `${adi(x.kim)} riski tutturdu` : `${adi(x.kim)} riski kaybetti`, metin: x.tuttu ? 'Bu maçın kirası yarıya iner' : 'Bu maçın kirası bir buçuk katına çıkar' });
+    const a = new Set(icOlaylar(oy.durum, once, baslikRef.current).map((x) => JSON.stringify(x))), haber: { no: number; kim: Taraf; baslik: string; metin: string; semt?: string }[] = [];
+    for (const x of icOlaylar(oy.durum, sonra, baslikRef.current)) {
+      if (a.has(JSON.stringify(x))) continue; if (x.tur === 'kart') setKartlar((q) => [...q, { kim: x.kim, kart: x.kart, no: ++no.current }]); const y = icSoz(x); if (y) haber.push({ no: ++no.current, ...y });
     }
+    if (haber.length) setSonuclar((q) => [...q, ...haber]);
     // ilk oyun bitince düello kilidi (eski elle girişteki gibi)
     if (ayar.kaynak !== 'sim' || deneme) if (o.tur === 'oyun-bitti' && once.skor[1] + once.skor[2] === 0 && kopru.yetenek('istanbul') && yazarRef.current(o.oyuncu)) void kopru.istek('istanbul-hamle', { tur: 'ilk-oyun', baslangic: iso(sonra.baslangic) }).catch(() => null);
     return true;
   }, [ayar.kaynak, deneme]);
 
   // —— ortak maç: sıra uzadıysa yeni olaylar kutlamasıyla oynar, değiştiyse (düzeltme, geri alma, uzun kopma) sessizce yerine konur
-  const eRef = useRef<CanliOlay[]>(ortak ? ortak.e() : []), oImza = om ? `${om.z}|${om.ba}|${JSON.stringify(oe)}` : '';
+  const eRef = useRef<CanliOlay[]>(ortak ? ortak.e() : []), oImza = om ? `${om.z}|${om.ba}|${JSON.stringify(oe)}|${JSON.stringify(om.m ?? null)}` : '';
   useEffect(() => {
-    const m = ortakRef.current?.mac; if (!m) return; const yeni = ortakRef.current!.e(), eski = eRef.current, yl = ortakOlaylar(m, yeni, dRef.current.oyuncular); if (!yl) return; eRef.current = yeni;
-    const uzadi = yeni.length >= eski.length && yeni.length - eski.length <= 3 && eski.every((x, i) => (typeof x === 'object' ? JSON.stringify(x) === JSON.stringify(yeni[i]) : x === yeni[i]));
-    if (uzadi) for (let i = eski.length; i < yeni.length; i++) { yay(yl[i + 1]); const x = yl[i + 1]; if (x.tur === 'firsat') firsatHaberi.current(x.firsat); }
-    else { sahneKoy(() => []); setKartlar([]); setSonuc(null); } lRef.current = yl; dRef.current = macHesapla(yl); setL(yl);
+    const m = ortakRef.current?.mac; if (!m) return; const yeniE = ortakRef.current!.e(), eski = eRef.current, yl = ortakOlaylar(m, yeniE, dRef.current.oyuncular); if (!yl) return; eRef.current = yeniE; const kay = yl.length - yeniE.length;
+    const uzadi = yeniE.length >= eski.length && yeniE.length - eski.length <= 3 && eski.every((x, i) => (typeof x === 'object' ? JSON.stringify(x) === JSON.stringify(yeniE[i]) : x === yeniE[i]));
+    if (uzadi) for (let i = eski.length; i < yeniE.length; i++) yay(yl[i + kay]);
+    else { sahneKoy(() => []); setKartlar([]); setSonuclar([]); } lRef.current = yl; dRef.current = macHesapla(yl); setL(yl);
   }, [oImza, yay]);
   // —— skor kaynağı
-  useEffect(() => ortak ? undefined : kaynakBul(ayar.kaynak).basla({ oku: () => dRef.current, yay: (o) => void yay(o), hiz: () => hizRef.current, zorla: () => { const v = zor.current; zor.current = false; return v; }, bekle: () => sahneRef.current.some((g) => g.tur !== 'yuz' && g.tur !== 'yuzkirk') || performance.now() < durSon.current }), [ayar.kaynak, yay]);
+  useEffect(() => ortak ? undefined : kaynakBul(ayar.kaynak).basla({ oku: () => dRef.current, yay: (o) => void yay(o), hiz: () => hizRef.current, zorla: () => { const v = zor.current; zor.current = false; return v; }, bekle: () => basRef.current || sahneRef.current.some((g) => g.tur !== 'yuz' && g.tur !== 'yuzkirk') || performance.now() < durSon.current }), [ayar.kaynak, yay]);
   // —— otomatik kaynak (ekrandan okuma): olayları otomatik.ts maç olaylarına çevirir, burası yerine yazar
   const otoOku = () => { const o = ortakRef.current, y = o?.mac ? ortakOlaylar(o.mac, o.e(), dRef.current.oyuncular) : null; return y ? macHesapla(y) : dRef.current; };
   const otoUygula = (isler: OtoIs[]) => {
     for (const i of isler) {
       const o = ortakRef.current, m = o?.mac, m0 = otoOku(); if (i.t === 'bitti' && !m0.bekleyen) continue; if (i.t === 'atis') { sahneKoy((g) => g.filter((x) => x.tur === 'mac')); setUyari(''); }
-      if (o && m) { if (i.t === 'atis') void o.yaz({ t: 'atis', p: i.puan }); else if (i.t === 'bitti') void o.yaz({ t: 'bitti', ok: i.ok }); else if (i.t === 'geri') void o.yaz({ t: 'geri' }); else if (i.t === 'duzelt') { const h = canliHesap(m.ba, o.e()); if (h && h.son[i.oyuncu] >= 0) void o.yaz({ t: 'duzelt', i: h.son[i.oyuncu], p: i.puan }); } else void o.ac({ ba: i.oyuncu, kip: 'ekran', u: m.u }).catch(() => null); }
-      else if (i.t === 'atis') { yay({ tur: 'atis', zaman: Date.now(), oyuncu: i.oyuncu, puan: i.puan, ...(i.oklar ? { oklar: i.oklar } : {}) }); if (dRef.current.bekleyen?.enAz === 3) yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: i.oyuncu, ok: 3 }); }
+      if (o && m) { if (i.t === 'atis') { const x = o.s >= 2 ? oklardanOzel(i.oklar) : null; void o.yaz({ t: 'atis', p: i.puan, ...(x ? { x } : {}) }); } else if (i.t === 'bitti') void o.yaz({ t: 'bitti', ok: i.ok }); else if (i.t === 'geri') void o.yaz({ t: 'geri' }); else if (i.t === 'duzelt') { const h = canliHesap(m.ba, o.e()); if (h && h.son[i.oyuncu] >= 0) void o.yaz({ t: 'duzelt', i: h.son[i.oyuncu], p: i.puan }); } else void o.ac({ ba: i.oyuncu, kip: 'ekran', u: m.u }).catch(() => null); }
+      else if (i.t === 'atis') { yay({ tur: 'atis', zaman: Date.now(), oyuncu: i.oyuncu, puan: i.puan, ...(i.oklar ? { oklar: i.oklar } : {}) }); const x = oklardanOzel(i.oklar); if (dRef.current.bekleyen && (dRef.current.bekleyen.enAz === 3 || x)) yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: i.oyuncu, ok: 3 }); if (x && baslikRef.current) yay({ tur: 'ozel', zaman: Date.now(), x }); }
       else if (i.t === 'bitti') yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: i.oyuncu, ok: i.ok });
       else { const yl = yereleUygula(lRef.current, [i], Date.now()); lRef.current = yl; dRef.current = macHesapla(yl); sahneKoy(() => []); setL(yl); }
     }
@@ -135,37 +142,24 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   useEffect(() => { const o = oto.current; if (ortak && om && o?.yazar && !ortak.bekleyen && (om.kip !== 'ekran' || !om.okuma || om.yazan !== ben)) o.tusla(); if (!o && ortak && om && !izle && om.kip === 'ekran' && om.okuma && om.yazan === ben && yerelBellek.oku(OKUYAN) === String(om.id)) { void ortak.yaz({ t: 'okuma', acik: false }); } }, [ortak, om?.surum, izle, ben]); // eslint-disable-line react-hooks/exhaustive-deps
   const okumaDurdu = !izle && !oto.current && !!ortak && !!om && om.kip === 'ekran' && om.yazan === ben && !okunuyor && kopru.yetenek('ekran-oku'), tuslaGec = () => { if (oto.current) oto.current.tusla(); else if (ortak && om) void ortak.yaz(om.yazan === ben ? { t: 'okuma', acik: false } : { t: 'kip', kip: 'telefon' }); };
   // —— yarım maç saklanır
-  useEffect(() => { if (kayit.d === 'oldu' || ortak) return; const z = setTimeout(() => { const p = macPaketle(l, { k: ayar.kaynak, g: gosterilen.current, u: ayar.ucret }); if (p) yerelBellek.yaz(MAC_YEREL, JSON.stringify(p)); }, 250); return () => clearTimeout(z); }, [l, kayit.d, ayar]);
+  useEffect(() => { if (kayit.d === 'oldu' || ortak) return; const z = setTimeout(() => { const p = macPaketle(l, { k: ayar.kaynak, u: ayar.ucret }); if (p) yerelBellek.yaz(MAC_YEREL, JSON.stringify(p)); }, 250); return () => clearTimeout(z); }, [l, kayit.d, ayar]);
 
-  // —— maç içi fırsat
-  const oynNo = d.oyunlar.length;
-  // sorulmaz: kendiliğinden başlar, yalnız yazısı çıkar. Düelloya ilk ok atılana kadar itiraz edilebilir
-  const eskiAlan = !!ortak && ortak.s < 2, duello = eskiAlan ? null : acikDuello(d);
-  useEffect(() => {
-    const o = ortakRef.current; if (!o || izle || !om || om.bek || d.kazanan || om.durum !== 'suruyor') return; const f = firsatOner(dRef.current, oyunRef.current.durum, om.g); if (!f) return;
-    const z = setTimeout(() => void o.yaz({ t: 'oner', f: f.firsat }), yazarRef.current(dRef.current.sira) ? 60 : 1500); return () => clearTimeout(z);
-  }, [oynNo, d.kazanan, om?.surum, izle]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (d.kazanan || ortak) return; const o = firsatOner(dRef.current, oyunRef.current.durum, gosterilen.current); if (!o) return;
-    gosterilen.current = [...gosterilen.current, { o: o.firsat.o, t: o.firsat.t }]; if (yay({ tur: 'firsat', zaman: Date.now(), firsat: o.firsat })) firsatHaberi.current(o.firsat);
-  }, [oynNo, d.kazanan, ortak, yay]);
-  // istanbul-2.sql çalışmamışsa sunucu iki onay ister: her panel kendi adına kendiliğinden verir
-  useEffect(() => { const o = ortakRef.current, b = om?.bek; if (o && eskiAlan && !izle && b?.tur === 'firsat' && !b.oy.includes(ben)) void o.yaz({ t: 'oy', kabul: true }); }, [om?.surum, eskiAlan]); // eslint-disable-line react-hooks/exhaustive-deps
-  const firsatHaberi = useRef((_f: Firsat) => {}); firsatHaberi.current = (f) => { ses.current?.firsat(); if (f.t === 'kira') setSonuc({ no: ++no.current, kim: 'ferhat', baslik: 'Kira riski', metin: 'Geride olan bu oyunu alırsa kirası yarıya iner, kaybederse artar' }); };
-  const itiraz = useCallback(() => { const o = ortakRef.current; if (izle || !acikDuello(dRef.current)) return; if (o) { void o.yaz({ t: 'itiraz' }); return; } if (yay({ tur: 'itiraz', zaman: Date.now() })) setSonuc({ no: ++no.current, kim: 'ferhat', baslik: 'Düello iptal edildi', metin: 'Bu oyun normal oynanıyor' }); }, [yay, izle]);
-  const itirazNo = om?.itiraz ? `${om.id}.${om.itiraz.o}` : ''; useEffect(() => { if (om?.itiraz) setSonuc({ no: ++no.current, kim: om.itiraz.kim, baslik: `${adi(om.itiraz.kim)} itiraz etti`, metin: 'Bu oyun normal oynanıyor' }); }, [itirazNo]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!sonuc) return; const z = setTimeout(() => setSonuc(null), 4800); return () => clearTimeout(z); }, [sonuc]);
+  // —— maç başı işleri ve sırası gelen legin hatırlatması
+  const eskiAlan = !!ortak && ortak.s < 2;
+  const basYap = (o: BasIs, kim: Taraf) => { const q = ortakRef.current; if (q) { void q.yaz(hepsiBende ? { ...o, kim } : o); return; } const y = basIsle(yerelBas, kim, o); if (typeof y === 'string') return; setYerelBas(y); yay({ tur: 'bas', zaman: Date.now(), bas: basAnlasma(y) }); };
+  const legSon = useRef(-1), suredenGirdi = useRef(!atisYok); useEffect(() => { if (basAcik || legSon.current === legNo) return; const ilkBakis = legSon.current < 0 && suredenGirdi.current; legSon.current = legNo; if (legIsi && !ilkBakis) { ses.current?.firsat(); setSonuclar((q) => [...q, { no: ++no.current, kim: legIsi.kim ?? null, baslik: `${legNo + 1}. leg`, metin: `${legNeIcin(legIsi)}${legIsi.ne === 'sinir' && legIsi.karsi !== legIsi.semt ? ', kazanan ikisini de alır' : ' için'}`, semt: legIsi.semt }]); } }, [legNo, basAcik, legIsi]);
+  useEffect(() => { if (!sonuc || ilkSahne) return; if (sonuc.semt) gezgin.current?.git(sonuc.semt); const z = setTimeout(() => setSonuclar((q) => q.slice(1)), 4800); return () => clearTimeout(z); }, [sonuc, ilkSahne]);
   const kartSu = !ilkSahne ? kartlar[0] : undefined; useEffect(() => { if (!kartSu) return; ses.current?.kart(); const z = setTimeout(() => setKartlar((k) => k.slice(1)), 7500); return () => clearTimeout(z); }, [kartSu]);
 
   // —— elle giriş
   const girisYaz = (g: string) => { girisRef.current = g; setGiris(g); };
-  const gir = useCallback((p: number) => { const m = dRef.current; girisYaz(''); if (m.bekleyen || m.kazanan) return; sahneKoy(() => []); if (turSonucu(m.kalan[m.sira], p) === 'gecersiz') { setUyari(`Üç okla ${p} atılamaz`); return; } setUyari(''); const kim = m.sira, o = ortakRef.current; if (o) { if (yazarRef.current(kim)) void o.yaz({ t: 'atis', p }); else setUyari('Sıra sende değil'); return; } if (!yay({ tur: 'atis', zaman: Date.now(), oyuncu: kim, puan: p })) return; if (dRef.current.bekleyen?.enAz === 3) yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: kim, ok: 3 }); }, [yay]);
+  const gir = useCallback((p: number) => { const m = dRef.current; setBasKapali(true); girisYaz(''); if (m.bekleyen || m.kazanan) return; sahneKoy(() => []); if (turSonucu(m.kalan[m.sira], p) === 'gecersiz') { setUyari(`Üç okla ${p} atılamaz`); return; } setUyari(''); const kim = m.sira, o = ortakRef.current; if (o) { if (yazarRef.current(kim)) void o.yaz({ t: 'atis', p }); else setUyari('Sıra sende değil'); return; } if (!yay({ tur: 'atis', zaman: Date.now(), oyuncu: kim, puan: p })) return; if (dRef.current.bekleyen?.enAz === 3) yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: kim, ok: 3 }); }, [yay]);
   const bitirdi = useCallback((ok: 1 | 2 | 3) => { const b = dRef.current.bekleyen, o = ortakRef.current; if (b && ok >= b.enAz && o) { if (yazarRef.current(b.oyuncu)) void o.yaz({ t: 'bitti', ok }); } else if (b && ok >= b.enAz) yay({ tur: 'oyun-bitti', zaman: Date.now(), oyuncu: b.oyuncu, ok }); }, [yay]);
   const duzeltAc = useRef<() => void>(() => {}); duzeltAc.current = () => { if (geriOlur) void ortakRef.current?.yaz({ t: 'geri' }); else if (sonBen >= 0 && !izle && om?.durum !== 'kaydediliyor') setDuzelt({ i: sonBen, eski: oe[sonBen] as number }); };
   const geri = useCallback(() => { if (ortakRef.current) { setUyari(''); girisYaz(''); duzeltAc.current(); return; } if (kayitRef.current.d === 'suruyor' || kayitRef.current.d === 'oldu') return; setUyari(''); girisYaz(''); yay({ tur: 'duzeltme', zaman: Date.now() }); }, [yay]);
   const rakamBas = useCallback((r: string) => {
     const m = dRef.current; if (m.kazanan) return; if (!yazarRef.current(m.bekleyen?.oyuncu ?? m.sira)) return; if (m.bekleyen) { const o = Number(r); if (o >= 1 && o <= 3) bitirdi(o as 1 | 2 | 3); return; }
-    sahneKoy((g) => g.filter((x) => x.tur === 'mac')); setUyari(''); const y = girisRef.current === '0' ? r : girisRef.current + r, n = Number(y); if (y.length === 3 || n > 18 || y === '0') gir(n); else girisYaz(y);
+    setBasKapali(true); sahneKoy((g) => g.filter((x) => x.tur === 'mac')); setUyari(''); const y = girisRef.current === '0' ? r : girisRef.current + r, n = Number(y); if (y.length === 3 || n > 18 || y === '0') gir(n); else girisYaz(y);
   }, [bitirdi, gir]);
   const sil = useCallback(() => { if (girisRef.current) girisYaz(girisRef.current.slice(0, -1)); else geri(); }, [geri]);
 
@@ -180,8 +174,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   // —— şehir gezintisi
   const gezgin = useRef<Gezgin | null>(null);
   useEffect(() => { if (!S) return; const g = (gezgin.current = new Gezgin(S, setPerde, setDurak, az)); g.kur(duraklar(oyunRef.current.durum)); S.boyut(); let k = 0, son = performance.now(); const f = (t: number) => { k = requestAnimationFrame(f); g.kare(Math.min(0.1, (t - son) / 1000)); son = t; }; k = requestAnimationFrame(f); return () => { cancelAnimationFrame(k); g.birak(); gezgin.current = null; S.boyut(); }; }, [S, az]);
-  const aktifDuello = d.firsatlar.find((f) => f.t === 'duello' && f.o === oynNo - 1) as { a: string; b: string } | undefined, ortadaki = aktifDuello;
-  useEffect(() => { const g = gezgin.current; if (!g) return; g.kur(duraklar(oyun.durum, ortadaki ? [{ id: ortadaki.a, not: 'Anlık düelloda' }, { id: ortadaki.b, not: 'Anlık düelloda' }] : [])); if (ortadaki) g.git(ortadaki.a); }, [oyun.durum, ortadaki?.a, ortadaki?.b, S]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const g = gezgin.current; if (!g) return; const sira = [legNo, ...legler.keys()].filter((i, j, q) => q.indexOf(i) === j && i >= legNo);
+    g.kur(duraklar(oyun.durum, [...(baslik?.buyuk && (basAcik || buyukYapi) ? [{ id: baslik.buyuk, yapi: true, not: 'Bu set bunun için' }] : []), ...sira.flatMap((i) => { const x = legler[i], not = `${i + 1}. leg bunun için`; return x ? [{ id: x.semt, not }, ...(x.ne === 'sinir' ? [{ id: x.karsi!, not }] : [])] : []; })]));
+    g.tut = basAcik; if (basAcik) { const y = baslik?.buyuk ?? legler.find(Boolean)?.semt; if (y) g.git(y); }
+  }, [oyun.durum, legler, legNo, baslik, buyukYapi, basAcik, S]);
   // 180'de ve maç sonunda şehir de kutlar
   useEffect(() => { if (!S || !ilkSahne || az || (ilkSahne.tur !== 'yuzseksen' && ilkSahne.tur !== 'mac' && ilkSahne.tur !== 'bitis')) return; const r = ilkSahne.kim === 'ferhat' ? 1 : 2, k = S.kamera.su, n = ilkSahne.tur === 'bitis' ? 2 : 5, z = Array.from({ length: n }, (_, i) => window.setTimeout(() => { const a = k.az + Math.PI + (i - (n - 1) / 2) * 0.5, m = k.uz * (0.1 + (i % 3) * 0.22); S.senlikYap(k.x + Math.sin(a) * m, k.z + Math.cos(a) * m, r, Math.min(420, k.uz * 0.3)); }, 150 + i * 480)); S.kutla(ilkSahne.tur === 'yuzseksen' ? 5 : 3.5); return () => z.forEach(clearTimeout); }, [S, ilkSahne, az]);
 
@@ -193,7 +190,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     try {
       const varMi = async () => { const c = await kopru.istek('dart-durum', {}); return !('degismedi' in c) && c.maclar.some((x) => an(x.baslangic) === an(k.baslangic) && x.oyuncu1 === k.oyuncu1); };
       if (!(await varMi())) {
-        if (!dokumsuz && kopru.yetenek('istanbul')) await kopru.istek('istanbul-hamle', { tur: 'dokum', baslangic: k.baslangic, veri: dokumYap(m) });
+        if (!dokumsuz && kopru.yetenek('istanbul')) await kopru.istek('istanbul-hamle', { tur: 'dokum', baslangic: k.baslangic, veri: dokumu(m, !!baslikRef.current) });
         try { await kopru.istek('dart-mac', { ...k, oyunUcreti: ayar.ucret }); } catch (e) { if (!(await varMi().catch(() => false))) throw e; }
       }
       if (o) void o.yaz({ t: 'kaydedildi' }); else yerelBellek.yaz(MAC_YEREL, null); kayitRef.current = { d: 'oldu' }; setKayit({ d: 'oldu' }); ses.current?.tamam(); await oyunRef.current.yenile(); setTimeout(onKaydedildi, 1100);
@@ -216,8 +213,8 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.tagName === 'INPUT') return; const t = e.key.toLocaleLowerCase('tr-TR'); let is = true;
-      if (/^\d$/.test(e.key)) { if (elle && !okunuyorRef.current) rakamBas(e.key); } else if (e.key === 'Enter') { if (sahneRef.current.length) gec(); else if (girisRef.current) gir(Number(girisRef.current)); else if (dRef.current.kazanan) { if (!e.repeat) void kaydet(); } else is = false; }
-      else if (e.key === 'Backspace') { if ((elle && !okunuyorRef.current) || dRef.current.kazanan) sil(); } else if (t === 'z') { if (!okunuyorRef.current) geri(); } else if (e.key === ' ') { if (sahneRef.current.length) gec(); else { setKartlar((k) => k.slice(1)); setSonuc(null); } }
+      if (/^\d$/.test(e.key)) { if (elle && !okunuyorRef.current) rakamBas(e.key); } else if (e.key === 'Enter') { if ((e.target as HTMLElement)?.tagName === 'BUTTON' && basRef.current) return; if (sahneRef.current.length) gec(); else if (girisRef.current) gir(Number(girisRef.current)); else if (dRef.current.kazanan) { if (!e.repeat) void kaydet(); } else if (basRef.current) setBasKapali(true); else is = false; }
+      else if (e.key === 'Backspace') { if ((elle && !okunuyorRef.current) || dRef.current.kazanan) sil(); } else if (t === 'z') { if (!okunuyorRef.current) geri(); } else if (e.key === ' ') { if (sahneRef.current.length) gec(); else if (basRef.current) setBasKapali(true); else { setKartlar((k) => k.slice(1)); setSonuclar((q) => q.slice(1)); } }
       else if (t === 'b' && elle && !okunuyorRef.current) { const m = dRef.current; if (enAzOk(m.kalan[m.sira])) gir(m.kalan[m.sira]); } else if (t === 't') tvSec(!tvRef.current); else if (t === 's') sesSec();
       else if (e.key === 'Escape') { if (sahneRef.current.length) gec(); else if (girisRef.current) girisYaz(''); else if (davetRef.current) setDavetAcik(false); else if (tvRef.current) tvSec(false); else setCikSor((v) => !v); } else is = false;
       if (is) { e.preventDefault(); e.stopPropagation(); }
@@ -226,16 +223,17 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   }, [elle, rakamBas, gec, gir, sil, geri, tvSec, sesSec, kaydet]);
   // —— deneme çubuğu
   useEffect(() => { if (!komut) return; if (komut.ad === '180') { const m = dRef.current; if (elle) { if (m.kalan[m.sira] > 181) gir(180); else { zor.current = true; } } else zor.current = true; } else if (komut.ad === 'kart') { const kim = kimdir(dRef.current.sira); setKartlar((k) => [...k, { kim, kart: ORANLAR.sansKartlari.kartlar[Math.floor(Math.random() * 16)].id, no: ++no.current }]); }
-    else if (komut.ad === 'firsat' && ortak) dispatchEvent(new CustomEvent('ist-deneme-esitle')); else if (komut.ad === 'firsat') { const y = esitligeGetir(lRef.current); if (y) { durSon.current = performance.now() + 1500; gosterilen.current = []; lRef.current = y; dRef.current = macHesapla(y); setKartlar([]); setSonuc(null); sahneKoy(() => []); setL(y); } } }, [komut?.no]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (komut.ad === 'firsat' && ortak) dispatchEvent(new CustomEvent('ist-deneme-leg', { detail: baslikRef.current?.ozel?.leg ?? 2 })); else if (komut.ad === 'firsat') { const y = legeGetir(lRef.current, baslikRef.current?.ozel?.leg ?? 2); if (y) { durSon.current = performance.now() + 1500; lRef.current = y; dRef.current = macHesapla(y); setKartlar([]); setSonuclar([]); sahneKoy(() => []); setL(y); } } }, [komut?.no]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // —— seri ve kira
   const seriler = useMemo(() => dartSerileriHesapla(oyun.seriler, oyun.maclar), [oyun.seriler, oyun.maclar]), suren = dartSurenSeri(seriler), seriSkor = (n: No) => (suren ? (suren.oyuncu1 === d.oyuncular[n - 1] ? suren.skor1 : suren.skor2) : 0), macNo = seriSkor(1) + seriSkor(2) + 1;
-  const kira = useMemo(() => [kiraToplami(oyun.durum, kisi[0]), kiraToplami(oyun.durum, kisi[1])], [oyun.durum, kisi[0], kisi[1]]); // eslint-disable-line react-hooks/exhaustive-deps
-  const canli = useMemo(() => (bitti ? sonHesap(oyun, d, suren?.id ?? null, iz.sayi) : null), [bitti, oyun, d, suren?.id, iz.sayi]);
+  const setAkcesi = (n: No) => ORANLAR.setAkce[String(MAC_HEDEF - Math.min(d.skor[digerNo(n)], MAC_HEDEF - 1)) as keyof typeof ORANLAR.setAkce];
+  const canli = useMemo(() => (bitti ? sonHesap(oyun, d, suren?.id ?? null, iz.sayi, yeni) : null), [bitti, oyun, d, suren?.id, iz.sayi, yeni]);
+  const icL = useMemo(() => canli?.olaylar ?? icOlaylar(oyun.durum, d, baslik), [canli, oyun.durum, d, baslik]), icImza = JSON.stringify(icL); useEffect(() => { if (kayitRef.current.d !== 'oldu') onIc(icL); }, [icImza, onIc]); // eslint-disable-line react-hooks/exhaustive-deps
   // izleyicilere canlı yayın: her olayda; maç bitince eklenen evle birlikte
   const yazilir = ayar.kaynak !== 'sim' || deneme, davetVar = yazilir && iz.var, yay2 = iz.yay, evi = canli?.olaylar.find((o) => o.tur === 'ev' && o.kim === kisi[(d.kazanan ?? 1) - 1]), evSemt = evi?.tur === 'ev' ? evi.semt : undefined;
-  useEffect(() => { if (!davetVar || !iz.davet) return; const y = yayinYap(l, oyun.durum, evSemt); if (y) yay2(y); }, [l, oyun.durum, evSemt, davetVar, iz.davet, yay2]);
-  const du = oyun.durum.duello, buyukSahne = ilkSahne?.tur === 'yuzseksen' || ilkSahne?.tur === 'mac' || ilkSahne?.tur === 'bitis' || bitti;
+  useEffect(() => { if (!davetVar || !iz.davet) return; const y = yayinYap(l, oyun.durum, { ev: evSemt, yeni, ...(buyukYapi ? { y: buyukYapi } : {}), l: yayinLegleri(legler) }); if (y) yay2(y); }, [l, oyun.durum, evSemt, yeni, buyukYapi, legler, davetVar, iz.davet, yay2]);
+  const buyukSahne = ilkSahne?.tur === 'yuzseksen' || ilkSahne?.tur === 'mac' || ilkSahne?.tur === 'bitis' || bitti;
 
   useEffect(() => { const t = setTimeout(() => S?.boyut(), 0); return () => clearTimeout(t); }, [S, tv, buyukSahne, bitti]);
   const kolon = (n: No) => {
@@ -243,7 +241,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     return (
       <section className={`mc-kisi k${n} ${t}${sira ? ' is-sira' : ''}`} aria-label={`${adi(t)}: ${d.kalan[n]} kaldı`}>
         <i className="mc-cizgi" /><h2><Isaret kim={t} buyuk />{d.oyuncular[n - 1]}{oyun.durum.baskan === t && <Makam />}<RozetSirasi l={rozetler[t]} cok={telefon ? 1 : 3} /></h2>
-        <ol className="mc-oyunlar" aria-label={`${d.skor[n]} oyun`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < d.skor[n] ? 'is-dolu' : ''} />)}</ol>
+        <ol className="mc-oyunlar" aria-label={`${d.skor[n]} leg`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < d.skor[n] ? 'is-dolu' : ''} />)}</ol>
         <div className="mc-kalan"><Rakam n={d.kalan[n]} az={az} /></div>
         <dl className="mc-ist"><div><dt>Son tur</dt><dd key={sa?.no ?? 'x'} className={sa ? `is-yeni${sa.patladi ? ' is-patladi' : ''}` : ''}>{sa?.patladi ? 'Patladı' : sonT ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? ondalik(ortalama(i)) : '–'}</dd></div></dl>
         <div className="mc-alt">
@@ -252,30 +250,30 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
             : sira && uyari && !ortak ? <p className="mc-uyari" role="alert">{uyari}</p>
             : sira && cn?.oyuncu === n && cn.oklar.length ? <p className="mc-yazilan is-oklar"><b>{cn.tur || ''}</b><span>{cn.oklar.map((o) => (o ? okYaz(o) : '–')).join('  ')}</span></p>
             : y.length ? <p className="mc-yol" aria-label="Bitiriş önerisi">{y.map((o, k) => <b key={k}>{okYaz(o)}</b>)}</p>
-            : sira ? <p className="mc-sirada">{d.bekleyen ? 'Kaçıncı okla bitirdi?' : ortak && !izle && t === ben && yazarMi(n) ? 'Sıra sende' : `Sıra ${adi(t)}’da`}</p> : sa?.oklar ? <p className="mc-oklar">{sa.oklar.map((o, k) => <span key={k}>{okYaz(o)}</span>)}</p> : null}
-          <p className="mc-kira">Kazanırsa kira <b>{kira[n - 1].toLocaleString('tr-TR')}</b></p>
+            : sira ? <p className="mc-sirada">{d.bekleyen ? 'Kaçıncı okla bitirdi?' : ortak && !izle && t === ben && yazarMi(n) ? 'Sıra sende' : `Sıra ${adida(t)}`}</p> : sa?.oklar ? <p className="mc-oklar">{sa.oklar.map((o, k) => <span key={k}>{okYaz(o)}</span>)}</p> : null}
+          <p className="mc-kira">Seti alırsa <b>{setAkcesi(n).toLocaleString('tr-TR')}</b> akçe</p>
         </div>
       </section>);
   };
-  const tuslu = elle && !bitti && !izle && !okunuyor, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), yazar = !!ortak && !izle && !!om, okumaAyagi = elle && okunuyor && !bitti && !izle, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla('ekran'));
+  const tuslu = elle && !bitti && !izle && !okunuyor && !basAcik, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), yazar = !!ortak && !izle && !!om, okumaAyagi = elle && okunuyor && !bitti && !izle && !basAcik, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla('ekran'));
   return (
-    <div className={`mc${tv ? ' is-tv' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
+    <div className={`mc${tv ? ' is-tv' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${basAcik ? ' is-bas' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
       <div className={`mc-gok${perde ? ' is-kapali' : ''}`} />
       <header className="mc-ust">
-        <p className="mc-seri"><b>{suren ? `${suren.no}. seri` : 'Yeni seri'}</b><span>{macNo}. maç</span></p>
+        <p className="mc-seri"><b>{suren ? `${suren.no}. seri` : 'Yeni seri'}</b><span>{macNo}. set</span></p>
         {durak && <p className={`mc-yer ${durak.kim ?? ''}`} key={durak.id}><Isaret kim={durak.kim} /><b>{durak.ad}</b><span>{durak.not}</span></p>}
-        {du && <p className="mc-duello"><small>Bu maçta ortada</small><b>{semtBul(du.konan).ad}</b><i>–</i><b>{semtBul(du.istenen).ad}</b></p>}
+        {!basAcik && (legIsi || buyukYapi) && <div className="mc-duello">{buyukYapi && <p><small>Bu set</small><b>{simgeBul(buyukYapi).ad}</b></p>}{legIsi && <p><small>Bu leg</small><b>{legNeIcin(legIsi)}</b></p>}</div>}
       </header>
       <main className="mc-tahta">
         {kolon(1)}
-        <section className="mc-orta" aria-label={`Oyunlar ${d.skor[1]}-${d.skor[2]}`}><p>Oyun</p><strong><span key={`a${d.skor[1]}`}>{d.skor[1]}</span><i>–</i><span key={`b${d.skor[2]}`}>{d.skor[2]}</span></strong><p className="mc-serisk">Seri <b>{seriSkor(1)}–{seriSkor(2)}</b></p>{davetVar && iz.davet && <Tribun sayi={iz.sayi} />}</section>
+        <section className="mc-orta" aria-label={`Legler ${d.skor[1]}-${d.skor[2]}`}><p>Leg</p><strong><span key={`a${d.skor[1]}`}>{d.skor[1]}</span><i>–</i><span key={`b${d.skor[2]}`}>{d.skor[2]}</span></strong><p className="mc-serisk">Seri <b>{seriSkor(1)}–{seriSkor(2)}</b></p>{baslik && <LegSeridi legler={legler} su={legNo} />}{davetVar && iz.davet && <Tribun sayi={iz.sayi} />}</section>
         {kolon(2)}
         {!ilkSahne && seriti}
         {ortak && om && !ilkSahne && (!seriti || !!om.bek || !!om.duz) && <OrtakSerit o={ortak} m={om} ben={ben} izle={izle} sira={siradaki} uyari={uyari} />}
-        {duello && !ilkSahne && !seriti && !om?.bek && !om?.duz && !bitti && <DuelloSeridi f={duello} onItiraz={izle ? null : itiraz} />}
       </main>
+      {basAcik && !ilkSahne && !buyukSahne && <MacBasi durum={oyun.durum} baslik={baslik!} bas={bas} legler={legler} ben={ben} hepsi={!izle && hepsiBende} izle={izle} bekleyen={ortak && om && om.kip !== 'tek' && !hepsiBende && !om.gorulme[rakip(ben)] ? rakip(ben) : null} basla={kimdir(d.sira)} onIs={basYap} onBasla={() => setBasKapali(true)} />}
       {okumaAyagi && <footer className="mc-tuslar is-kapali is-okuma"><p><b>{oto.current?.hal === 'seciliyor' ? 'Pencere seçiliyor' : 'Puanlar ekrandan okunuyor'}</b><button type="button" onClick={tuslaGec}>Tuşla gir</button>{oto.current && ayar.kaynak !== 'oto-dene' && <button type="button" onClick={() => oto.current?.ayarla()}>Yeniden ayarla</button>}</p></footer>}
-      {tuslu && kapali && <footer className="mc-tuslar is-kapali"><p className={kimdir(siradaki)}><Isaret kim={kimdir(siradaki)} buyuk /><b>{om?.kip === 'tek' ? `Puanları ${adi(om.yazan ?? 'ferhat')} giriyor` : `Sıra ${adi(kimdir(siradaki))}’da`}</b>{geriOlur && !om?.bek && <button type="button" onClick={geri}>Son turumu geri al</button>}</p></footer>}
+      {tuslu && kapali && <footer className="mc-tuslar is-kapali"><p className={kimdir(siradaki)}><Isaret kim={kimdir(siradaki)} buyuk /><b>{om?.kip === 'tek' ? `Puanları ${adi(om.yazan ?? 'ferhat')} giriyor` : `Sıra ${adida(kimdir(siradaki))}`}</b>{geriOlur && !om?.bek && <button type="button" onClick={geri}>Son turumu geri al</button>}</p></footer>}
       {tuslu && !kapali && <footer className="mc-tuslar">
         <div>{HIZLI.map((p) => <button key={p} type="button" onClick={() => gir(p)}>{p}</button>)}<button type="button" className="is-soz" onClick={() => gir(0)}>Boş</button>{enAzOk(d.kalan[d.sira]) > 0 && !d.bekleyen && <button type="button" className="is-soz is-ana" onClick={() => gir(d.kalan[d.sira])}>Bitirdi</button>}</div>
         <div>{['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((r) => <button key={r} type="button" className="is-rakam" onClick={() => rakamBas(r)}>{r}</button>)}<button type="button" className="is-soz is-ana" disabled={!giris} onClick={() => gir(Number(giris))}>Gir</button><button type="button" className="is-soz" disabled={!giris && !geriOlur && (sonBen < 0 || !!om?.bek)} onClick={sil}>{giris ? 'Sil' : geriOlur ? 'Geri al' : 'Son turumu düzelt'}</button></div>
@@ -283,6 +281,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
       <nav className="mc-arac" aria-label="Maç araçları">
         {ayar.kaynak === 'sim' && <span className="mc-hiz">Simülatör{[1, 3, 8].map((h) => <button key={h} type="button" aria-pressed={hiz === h} onClick={() => { hizRef.current = h; setHiz(h); }}>{h}×</button>)}</span>}
         {izle && <button type="button" onClick={onKatil}>Puan gir</button>}
+        {!!baslik && atisYok && basKapali && <button type="button" onClick={() => setBasKapali(false)}>Maç başı</button>}
         {elle && !izle && !bitti && !okumaDurdu && (!oto.current || oto.current.hal === 'kapali') && (!om || !okunuyor) && kopru.yetenek('ekran-oku') && <button type="button" onClick={() => otoBasla('ekran')}>Ekrandan oku</button>}
         {davetVar && !izle && <button type="button" aria-pressed={davetAcik} onClick={() => setDavetAcik((v) => !v)}>{iz.davet ? 'İzleyiciler' : 'İzleyici davet et'}</button>}
         <button type="button" aria-pressed={sesAcik} onClick={sesSec} title="S">{sesAcik ? 'Ses açık' : 'Ses kapalı'}</button>
@@ -308,13 +307,8 @@ const okYaz = (o: string) => (o === 'BULL' ? 'Bull' : o);
 
 /** Maç kaydedilirse olacaklar: gerçek kurallarla, varsayılan kayıt eklenerek */
 export type SonHesap = { olaylar: Olay[]; durum: Durum; yeniRozet: { kim: Taraf; id: RozetId }[] };
-function sonHesap(oyun: Oyun, d: MacDurumu, seriId: string | null, izleyici: Sayi): SonHesap | null {
+function sonHesap(oyun: Oyun, d: MacDurumu, seriId: string | null, izleyici: Sayi, yeni: boolean): SonHesap | null {
   const k = macKaydi(d); if (!k) return null; const id = 'canli', simdi = iso(Math.max(Date.now(), d.bitis));
-  const girdi = { ...oyun.girdi, maclar: [...oyun.girdi.maclar, { ...k, id, seriId, kazanan: d.oyuncular[d.kazanan! - 1], silindi: false }], hamleler: [...oyun.girdi.hamleler, { id: 1e9, tur: 'dokum' as const, kim: 'ferhat' as const, zaman: simdi, baslangic: k.baslangic, veri: { ...dokumYap(d), ...(izleyici.ferhat + izleyici.volkan ? { i: izleyici } : {}) } }] }, durum = hesapla(girdi), a = rozetleriHesapla(oyun.girdi, oyun.durum), b = rozetleriHesapla(girdi as typeof oyun.girdi, durum);
+  const girdi = { ...oyun.girdi, maclar: [...oyun.girdi.maclar, { ...k, id, seriId, kazanan: d.oyuncular[d.kazanan! - 1], silindi: false }], hamleler: [...oyun.girdi.hamleler, { id: 1e9, tur: 'dokum' as const, kim: 'ferhat' as const, zaman: simdi, baslangic: k.baslangic, veri: { ...dokumu(d, yeni), ...(izleyici.ferhat + izleyici.volkan ? { i: izleyici } : {}) } }] }, durum = hesapla(girdi), a = rozetleriHesapla(oyun.girdi, oyun.durum), b = rozetleriHesapla(girdi as typeof oyun.girdi, durum);
   return { yeniRozet: (['ferhat', 'volkan'] as Taraf[]).flatMap((kim) => ROZETLER.filter((_, i) => b[kim][i].zaman && !a[kim][i].zaman).map((r) => ({ kim, id: r.id }))), olaylar: durum.olaylar.filter((o) => 'macId' in o && o.macId === id), durum };
-}
-
-/** Kendiliğinden başlayan düello: ne ortada, itiraz düğmesi. İlk ok atılınca kaybolur */
-function DuelloSeridi({ f, onItiraz }: { f: { a: string; b: string }; onItiraz: (() => void) | null }) {
-  return <div className="mc-serit is-duello" role="status"><span><b className="ferhat">{semtBul(f.a).ad}</b> ile <b className="volkan">{semtBul(f.b).ad}</b> karşı karşıya. Bu oyunu alan iki oteli de alır.</span>{onItiraz && <button type="button" onClick={onItiraz}>İtiraz et</button>}</div>;
 }

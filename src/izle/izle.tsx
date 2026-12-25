@@ -7,10 +7,12 @@ import { createRoot } from 'react-dom/client';
 import { ORANLAR, SEMTLER, taraf, type Taraf } from '../ortak/istanbul/kurallar';
 import { MAC_HEDEF, bitisYolu, digerNo, ortalama, type MacDurumu, type No } from '../ortak/istanbul/mac';
 import { KOD, yayinMaci, type Bakis, type Yayin } from '../ortak/istanbul/izleyici';
-import { adi, semtBul } from '../istanbul/arayuz/mantik';
+import { adi, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
+import { ekli } from '../istanbul/arayuz/ekler';
 import { Isaret } from '../istanbul/arayuz/parca';
 import { KutlamaKatmani, type Gosteri } from '../istanbul/mac/Kutlama';
 import harita from './harita.json';
+import BAYRAK from '../istanbul/simge/bayrak.json';
 import '../istanbul/mac/mac.css';
 import './izle.css';
 
@@ -33,22 +35,31 @@ function kutlama(a: MacDurumu, b: MacDurumu, kim: (n: No) => Taraf): Omit<Goster
   return l;
 }
 
+/** Bir leg ne için oynanıyor: [leg, semt, null] boş oteller · iki kez aynı semt: düello · iki ayrı semt: karşı karşıya */
+const legSozu = ([, a, b]: NonNullable<Yayin['l']>[number]) => (b === null ? `${ekli(semtBul(a).ad, 'daki')} oteller` : b === a ? `${ekli(semtBul(a).ad, 'daki')} bir otel` : `${ekli(semtBul(a).ad, 'a')} karşı ${semtBul(b).ad}`);
+/** Setin ve legin ne için oynandığı (akçe yazmaz) */
+function NeIcin({ y, leg }: { y: Yayin; leg: number }) {
+  const l = [...(y.l ?? [])].sort((p, q) => p[0] - q[0]), bu = l.find((x) => x[0] === leg), sonra = l.filter((x) => x[0] > leg); if (!y.y && !bu && !sonra.length) return null;
+  return <div className="iz-nicin">{y.y && <p className="iz-set"><small>Bu set</small><b>{simgeBul(y.y).ad} için</b></p>}{bu && <p><small>Bu leg</small><b>{legSozu(bu)} için</b></p>}{sonra.map((x) => <p key={x[0]} className="is-sonra"><small>{x[0] + 1}. leg</small><span>{legSozu(x)} için</span></p>)}</div>;
+}
 function Harita({ y }: { y: Yayin }) {
-  const orta = new Set(y.d ?? []), say = (h: string) => [...y.sahip].filter((x) => x === h).length;
+  const orta = new Set([...(y.d ?? []), ...(y.l ?? []).flatMap((x) => (x[2] ? [x[1], x[2]] : [x[1]]))]), say = (h: string) => [...y.sahip].filter((x) => x === h).length;
   return (
     <figure className="iz-harita">
       <svg viewBox={`0 0 ${harita.en} ${harita.boy}`} role="img" aria-label={`Ferhat ${say('f')} semt, Volkan ${say('v')} semt`}>
-        {harita.yol.map((d, i) => d && <path key={i} d={d} className={y.sahip[i] === 'f' ? 'f' : y.sahip[i] === 'v' ? 'v' : ''} />)}
+        <defs><pattern id="iz-cizgi" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="28" fill="#d99a22" /><rect x="14" width="14" height="28" fill="#cf352d" /></pattern></defs>
+        {harita.yol.map((d, i) => d && <path key={i} d={d} className={y.sahip[i] === 'f' ? 'f' : y.sahip[i] === 'v' ? 'v' : y.sahip[i] === 'c' ? 'c' : ''} />)}
         {SEMTLER.map((s, i) => (orta.has(s.id) || y.ev === s.id) && harita.yol[i] && <path key={s.id} d={harita.yol[i]} className="orta" />)}
+        {(BAYRAK as number[][]).map(([x, z], i) => { const k = y.sahip[i], X = (x - harita.x0) / harita.birim, Y = (z - harita.z0) / harita.birim; return (k === 'f' || k === 'v') && harita.yol[i] && X > 0 && Y > 0 && X < harita.en && Y < harita.boy && <g key={`b${i}`} className={`bay ${k}`} transform={`translate(${X.toFixed(0)} ${Y.toFixed(0)})`}><path className="direk" d="M0 0V-46" /><path className="bez" d="M0-46h36v24H0z" />{k === 'f' ? <circle cx="18" cy="-34" r="5.5" /> : <path className="im" d="M18-41l7 7-7 7-7-7z" />}</g>; })}
       </svg>
-      <figcaption><span><Isaret kim="ferhat" />{say('f')} semt</span><span><Isaret kim="volkan" />{say('v')} semt</span>{y.d && <span>Bu maçta ortada: <b>{semtBul(y.d[0]).ad}</b> ve <b>{semtBul(y.d[1]).ad}</b></span>}<small>Harita © OpenStreetMap katkıcıları</small></figcaption>
+      <figcaption><span><Isaret kim="ferhat" />{say('f')} semt</span><span><Isaret kim="volkan" />{say('v')} semt</span>{y.d && <span>Bu sette ortada: <b>{semtBul(y.d[0]).ad}</b> ve <b>{semtBul(y.d[1]).ad}</b></span>}<small>Harita © OpenStreetMap katkıcıları</small></figcaption>
     </figure>
   );
 }
 
 function Secim({ v, kod, kimlik, onSecti }: { v: Bakis; kod: string; kimlik: string; onSecti: () => void }) {
   const [ad, setAd] = useState(v.ben?.ad ?? ''), [t, setT] = useState<Taraf | null>(v.ben?.taraf ?? null), [acik, setAcik] = useState(false), [hata, setHata] = useState(''), [mesgul, setMesgul] = useState(false);
-  if (v.kilit || v.bitti) return v.ben ? <p className={`iz-tarafim ${v.ben.taraf}`}><Isaret kim={v.ben.taraf} />{v.ben.ad}, {adi(v.ben.taraf)} tribünündesin.</p> : <p className="iz-bilgi">İlk oyun bitti, taraf seçimi kapandı.</p>;
+  if (v.kilit || v.bitti) return v.ben ? <p className={`iz-tarafim ${v.ben.taraf}`}><Isaret kim={v.ben.taraf} />{v.ben.ad}, {adi(v.ben.taraf)} tribünündesin.</p> : <p className="iz-bilgi">İlk leg bitti, taraf seçimi kapandı.</p>;
   if (v.ben && !acik) return <p className={`iz-tarafim ${v.ben.taraf}`}><Isaret kim={v.ben.taraf} />{v.ben.ad}, {adi(v.ben.taraf)} tribünündesin.<button type="button" onClick={() => setAcik(true)}>Değiştir</button></p>;
   const gonder = async (e: FormEvent) => { e.preventDefault(); if (!t || mesgul) return; setMesgul(true); setHata(''); try { await iste('sec', { k: kod, b: kimlik, ad, taraf: t }); setAcik(false); onSecti(); } catch (x) { setHata((x as Error).message); } finally { setMesgul(false); } };
   return (
@@ -58,7 +69,7 @@ function Secim({ v, kod, kimlik, onSecti }: { v: Bakis; kod: string; kimlik: str
       <label><span>Takma adın</span><input value={ad} maxLength={ORANLAR.izleyici.adUzunlugu} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => setAd(e.target.value)} /></label>
       {hata && <p className="iz-hata" role="alert">{hata}</p>}
       <button type="submit" className="iz-ana" disabled={!t || ad.trim().length < 2 || mesgul}>{mesgul ? 'Gönderiliyor' : 'Tribüne geç'}</button>
-      <p className="iz-bilgi">Seçim ilk oyun bitene kadar değişebilir. Tuttuğun taraf kazanırsa bir semtine ev eklenir.</p>
+      <p className="iz-bilgi">İlk leg bitene kadar değiştirebilirsin.</p>
     </form>
   );
 }
@@ -82,20 +93,20 @@ function Sayfa({ kod }: { kod: string }) {
   if (!v) return <div className="iz-bos"><h1>Canlı maç</h1><p>{kopuk ? 'Bağlantı kurulamadı, yeniden deneniyor.' : 'Skor geliyor.'}</p></div>;
   const kaz = d?.kazanan ? kim(d.kazanan) : null, top = v.sayi.ferhat + v.sayi.volkan;
   const kolon = (n: No) => { const t = kim(n), s = d!, sira = s.sira === n && !s.kazanan, i = s.ist[n], son = s.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], sa = s.sonAtis?.oyuncu === n ? s.sonAtis : null, yol = sira && !s.bekleyen ? bitisYolu(s.kalan[n]) : [];
-    return <section className={`iz-kisi ${t}${sira ? ' is-sira' : ''}`} aria-label={`${adi(t)}: ${s.kalan[n]} kaldı`}><h2><Isaret kim={t} />{adi(t)}</h2><ol aria-label={`${s.skor[n]} oyun`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < s.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={s.kalan[n]}>{s.kalan[n]}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : son ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? ondalik(ortalama(i)) : '–'}</dd></div></dl><p className="iz-yol">{yol.length ? yol.map((o, k) => <b key={k}>{o === 'BULL' ? 'Bull' : o}</b>) : sira ? 'Sıra onda' : ''}</p></section>; };
+    return <section className={`iz-kisi ${t}${sira ? ' is-sira' : ''}`} aria-label={`${adi(t)}: ${s.kalan[n]} kaldı`}><h2><Isaret kim={t} />{adi(t)}</h2><ol aria-label={`${s.skor[n]} leg`}>{Array.from({ length: MAC_HEDEF }, (_, k) => <li key={k} className={k < s.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={s.kalan[n]}>{s.kalan[n]}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : son ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? ondalik(ortalama(i)) : '–'}</dd></div></dl><p className="iz-yol">{yol.length ? yol.map((o, k) => <b key={k}>{o === 'BULL' ? 'Bull' : o}</b>) : sira ? 'Sıra onda' : ''}</p></section>; };
   return (
     <>
-      <header className="iz-ust"><h1>İstanbul</h1><p className={kopuk ? 'is-kopuk' : ''} role="status">{kopuk ? 'Bağlantı koptu, deneniyor' : v.bitti ? 'Maç bitti' : d ? 'Canlı' : 'Maç birazdan'}</p></header>
+      <header className="iz-ust"><h1>İstanbul</h1><p className={kopuk ? 'is-kopuk' : ''} role="status">{kopuk ? 'Bağlantı koptu, deneniyor' : v.bitti ? 'Set bitti' : d ? 'Canlı' : 'Birazdan'}</p></header>
       {d && v.yayin ? <>
-        <div className="iz-skor" aria-label={`Oyunlar ${d.skor[1]}-${d.skor[2]}`}><span className={kim(1)}>{d.skor[1]}</span><i>–</i><span className={kim(2)}>{d.skor[2]}</span></div>
-        {kaz ? <div className={`iz-kazanan ${kaz}`}><p><Isaret kim={kaz} />{adi(kaz)} kazandı</p>{v.yayin.ev && <p className="iz-ev">{adi(kaz)} tribünü {semtBul(v.yayin.ev).ad} semtine 1 ev ekledi.</p>}{v.adlar && ([kaz, kaz === 'ferhat' ? 'volkan' : 'ferhat'] as Taraf[]).map((t) => v.adlar![t].length > 0 && <p key={t} className={`iz-adlar ${t}`}><b>{adi(t)} tribünü</b>{v.adlar![t].join(', ')}</p>)}
+        <div className="iz-skor" aria-label={`Legler ${d.skor[1]}-${d.skor[2]}`}><span className={kim(1)}>{d.skor[1]}</span><i>–</i><span className={kim(2)}>{d.skor[2]}</span></div>
+        {kaz ? <div className={`iz-kazanan ${kaz}`}><p><Isaret kim={kaz} />{adi(kaz)} kazandı</p>{v.yayin.y && <p className="iz-ev">{simgeBul(v.yayin.y).ad} artık {adi(kaz)}’ın.</p>}{v.yayin.ev && <p className="iz-ev">{adi(kaz)} tribünü {semtBul(v.yayin.ev).ad} semtine 1 ev ekledi.</p>}{v.adlar && ([kaz, kaz === 'ferhat' ? 'volkan' : 'ferhat'] as Taraf[]).map((t) => v.adlar![t].length > 0 && <p key={t} className={`iz-adlar ${t}`}><b>{adi(t)} tribünü</b>{v.adlar![t].join(', ')}</p>)}
           <table><tbody>{([['Ortalama', (n: No) => (d.ist[n].ok ? ondalik(ortalama(d.ist[n])) : '–')], ['180', (n: No) => d.ist[n].yuzSeksen], ['En yüksek bitiriş', (n: No) => (d.ist[n].bitisler.length ? Math.max(...d.ist[n].bitisler) : '–')]] as [string, (n: No) => string | number][]).map(([a, f]) => <tr key={a}><td>{f(1)}</td><th scope="row">{a}</th><td>{f(2)}</td></tr>)}</tbody></table></div>
-          : <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>}
+          : <><NeIcin y={v.yayin} leg={d.skor[1] + d.skor[2]} /><div className="iz-tahta">{kolon(1)}{kolon(2)}</div></>}
       </> : <p className="iz-bekle">Maç başlayınca skor kendiliğinden burada belirir.</p>}
       <Secim v={v} kod={kod} kimlik={kimlik} onSecti={() => hemen.current()} />
       {top > 0 && <div className="iz-tribun-cubuk" role="img" aria-label={`Ferhat ${v.sayi.ferhat}, Volkan ${v.sayi.volkan} taraftar`}><span className="ferhat">{v.sayi.ferhat}</span><i><b style={{ width: `${(v.sayi.ferhat / top) * 100}%` }} /></i><span className="volkan">{v.sayi.volkan}</span></div>}
       {v.yayin && <Harita y={v.yayin} />}
-      <footer className="iz-alt">Bu sayfa yalnız bu maçı gösterir. Takma adın maç bitince kazanma ekranında görünür.</footer>
+      <footer className="iz-alt">Bu sayfa yalnız bu seti gösterir. Takma adın set bitince kazanma ekranında görünür.</footer>
       <div className={`mc is-telefon iz-kutlama${ilk ? ' is-acik' : ''}`}><KutlamaKatmani g={ilk ?? null} az={az} onGec={() => setSahne((s) => s.slice(1))} /></div>
     </>
   );

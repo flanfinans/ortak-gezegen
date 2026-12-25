@@ -1,9 +1,8 @@
-/** Canlı maç: olaylardan skor, düzeltme, bitiriş tablosu, simülatör, döküm ve fırsat önerisi. */
+/** Canlı maç: olaylardan skor, düzeltme, bitiriş tablosu, simülatör, döküm, sıra çevirme, özel atış. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUR_PUANLARI, dokumAc, enAzOk } from '../src/ortak/istanbul/dokum';
-import { bitisYolu, dokumYap, macAc, macPaketle, firsatOner, kutlamaBul, macHesapla, macKaydi, okPuani, ortalama, simTur, turSonucu, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
-import { SEMTLER, type SemtDurum } from '../src/ortak/istanbul/kurallar';
+import { bitisYolu, dokumYap, macAc, macPaketle, kutlamaBul, macHesapla, macKaydi, okPuani, ortalama, simTur, turSonucu, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
 
 const bas = (o: Partial<Extract<MacOlayi, { tur: 'mac-basladi' }>> = {}): MacOlayi => ({ tur: 'mac-basladi', zaman: 1_800_000_000_000, oyuncular: ['Ferhat', 'Volkan'], baslayan: 1, puan: 501, ...o });
 const atis = (oyuncu: No, puan: number): MacOlayi => ({ tur: 'atis', zaman: 0, oyuncu, puan });
@@ -55,15 +54,12 @@ test('kutlama düzeyleri', () => {
   const a = macHesapla([bas()]), k = (p: number) => kutlamaBul(a, macHesapla([bas(), atis(1, p)])); assert.equal(k(99), null); assert.equal(k(100), 'yuz'); assert.equal(k(139), 'yuz'); assert.equal(k(140), 'yuzkirk'); assert.equal(k(180), 'yuzseksen');
   const l = mac([1]); assert.equal(kutlamaBul(macHesapla(l.slice(0, -1)), macHesapla(l)), 'bitis'); const m = mac([1, 1, 1, 1, 1]); assert.equal(kutlamaBul(macHesapla(m.slice(0, -1)), macHesapla(m)), 'mac'); assert.equal(kutlamaBul(macHesapla(m), macHesapla([...m, geri])), null);
 });
-test('fırsat önerisi: 3-3 düello, fark 2 kira riski, maçta en çok üç, art arda sorulmaz', () => {
-  const s: Record<string, SemtDurum> = Object.fromEntries(SEMTLER.map((x) => [x.id, { sahip: null, kapilan: 0 }])); const g5 = SEMTLER.filter((x) => x.grup === 5), g1 = SEMTLER.filter((x) => x.grup === 1); s[g5[0].id].sahip = 'ferhat'; s[g5[1].id].sahip = 'volkan'; s[g1[0].id].sahip = 'ferhat'; s[g1[1].id].sahip = 'volkan';
-  const d = { semtler: s }, o = (m: No[], g: { o: number; t: string }[] = []) => firsatOner(macHesapla(mac(m)), d, g);
-  assert.deepEqual(o([1, 2, 1, 2, 1, 2])?.firsat, { o: 6, t: 'duello', a: g5[0].id, b: g5[1].id }); assert.equal(o([1, 2]), null); assert.equal(o([1]), null);
-  assert.deepEqual(o([1, 1]), { firsat: { o: 2, t: 'kira' }, geride: 2 }); assert.equal(o([1, 1, 1], [{ o: 2, t: 'kira' }]), null); assert.ok(o([1, 1, 1, 1], [{ o: 2, t: 'kira' }]));
-  assert.equal(o([1, 2, 1, 2, 1, 2], [{ o: 2, t: 'kira' }, { o: 4, t: 'kira' }, { o: 5, t: 'kira' }]), null); s[g5[1].id].kapilan = 6; assert.equal(o([1, 2, 1, 2, 1, 2])?.firsat.t === 'duello' && (o([1, 2, 1, 2, 1, 2])!.firsat as { a: string }).a, g1[0].id);
+test('sıra elle çevrilir ve özel atış yazılır: döküm ikisini de taşır, geçerlidir', () => {
+  let d = macHesapla([bas(), { tur: 'sira', zaman: 1 } as MacOlayi, atis(2, 60), { tur: 'ozel', zaman: 1, x: 'd' } as MacOlayi]); assert.deepEqual(d.kalan, [0, 501, 441]); assert.equal(d.sira, 1);
+  d = macHesapla([bas(), { tur: 'sira', zaman: 1 } as MacOlayi, atis(2, 60), { tur: 'ozel', zaman: 1, x: 'd' } as MacOlayi, ...oyun(1, 1)]); assert.equal(d.skor[1], 1); const y = dokumYap(d); assert.deepEqual(y.d, [[0, 0]]); assert.deepEqual(y.x, [[0, 0, 'd']]);
 });
 test('yarım maç saklanıp aynen açılır, bozuk kayıt okunmaz', () => {
-  const l = [...mac([1, 2, 1]), { tur: 'firsat', zaman: 1, firsat: { o: 3, t: 'kira' } } as MacOlayi, atis(2, 60), atis(1, 100), geri, atis(1, 85)], p = macPaketle(l, { k: 'elle', g: [], u: 2000 })!, d = macHesapla(macAc(JSON.parse(JSON.stringify(p)))!), e = macHesapla(l);
-  assert.deepEqual([d.skor, d.kalan, d.sira, d.oyunlar, d.baslangic, d.firsatlar], [e.skor, e.kalan, e.sira, e.oyunlar, e.baslangic, e.firsatlar]); for (const v of [null, {}, { ...p, e: ['x'] }, { ...p, e: [-2] }, { ...p, ba: 3 }]) assert.equal(macAc(v), null);
-  let t = 3; const r = () => { t = (t * 48271) % 2147483647; return t / 2147483647; }; let q: MacOlayi[] = [bas()], m = macHesapla(q); while (!m.kazanan) { const s = simTur(m.kalan[m.sira], 0.05, r); q.push({ tur: 'atis', zaman: 1, oyuncu: m.sira, puan: s.puan }); if (s.ok) q.push({ tur: 'oyun-bitti', zaman: 1, oyuncu: m.sira, ok: s.ok }); m = macHesapla(q); } assert.ok(JSON.stringify(macPaketle(q, { k: 'elle', g: [], u: 1 })).length < 15000);
+  const l = [...mac([1, 2, 1]), { tur: 'sira', zaman: 1 } as MacOlayi, { tur: 'sira', zaman: 1 } as MacOlayi, atis(2, 60), atis(1, 100), geri, atis(1, 85)], p = macPaketle(l, { k: 'elle', u: 2000 })!, d = macHesapla(macAc(JSON.parse(JSON.stringify(p)))!), e = macHesapla(l);
+  assert.deepEqual([d.skor, d.kalan, d.sira, d.oyunlar, d.baslangic], [e.skor, e.kalan, e.sira, e.oyunlar, e.baslangic]); for (const v of [null, {}, { ...p, e: ['x'] }, { ...p, e: [-2] }, { ...p, ba: 3 }]) assert.equal(macAc(v), null);
+  let t = 3; const r = () => { t = (t * 48271) % 2147483647; return t / 2147483647; }; let q: MacOlayi[] = [bas()], m = macHesapla(q); while (!m.kazanan) { const s = simTur(m.kalan[m.sira], 0.05, r); q.push({ tur: 'atis', zaman: 1, oyuncu: m.sira, puan: s.puan }); if (s.ok) q.push({ tur: 'oyun-bitti', zaman: 1, oyuncu: m.sira, ok: s.ok }); m = macHesapla(q); } assert.ok(JSON.stringify(macPaketle(q, { k: 'elle', u: 1 })).length < 15000);
 });

@@ -1,5 +1,6 @@
 /** Arayüzün saf hesapları (tarayıcısız sınanır): olayları sırayla "yansıtır", varlık özeti, adlar, arama. */
-import { ORANLAR, SEMTLER, SIMGELER, TARAFLAR, kiraToplami, otelKirasi, otelSayisi, otelleri, rakip, sehirDegeri, type Durum, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
+import { ekli } from './ekler';
+import { ORANLAR, SEMTLER, SIMGELER, bosOtel, cogunluk, kiraToplami, rakip, sehirDegeri, yapiToplami, type Durum, type Evler, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
 
 export type SemtYer = SemtTanim & { x: number; z: number };
 export type SimgeYer = SimgeTanim & { x: number; z: number };
@@ -12,57 +13,60 @@ export const adi = (t: Taraf) => ORANLAR.oyuncular[t];
 /** Ferhat'ın / Volkan'ın */
 export const adinin = (t: Taraf) => `${adi(t)}’ın`;
 export const adina = (t: Taraf) => `${adi(t)}’a`;
+/** Ferhat’ta / Volkan’da */
+export const adida = (t: Taraf) => ekli(adi(t), 'da');
 export const para = (n: number) => `${Math.round(n).toLocaleString('tr-TR')} ${ORANLAR.paraAdi}`;
-export type OdulHak = Extract<Hak, { tur: 'odul' }>;
 export type SimgeHak = Extract<Hak, { tur: 'simge' }>;
-export const kiraEtkisi = (s: SemtTanim, otel: number) => otel * otelKirasi(s);
-export const semtOtel = otelSayisi;
+export type FishHak = Extract<Hak, { tur: 'big-fish' }>;
+/** Oyunda sahibi olabilen yapılar (ibadet yapıları şehirde görünür, oyuna girmez) */
+export const YAPILAR = SIMGE_YER.filter((s) => s.tur !== 'ibadet');
 
-/** Olayların ilk n tanesinden sonraki görünen durum: 0 boş, 1 Ferhat, 2 Volkan */
-export type Gorunen = { sahip: Uint8Array; kapilan: Uint8Array; /** boş semtte alınmış oteller: [Ferhat, Volkan] × semt */ bos: Uint8Array; ev: Uint8Array; bakiye: Record<Taraf, number>; simge: Record<string, Taraf>; baskan: Taraf | null };
+/** Olayların ilk n tanesinden sonraki görünen durum. f, v: semtteki oteller */
+export type Gorunen = { f: Uint8Array; v: Uint8Array; ev: Uint8Array; bakiye: Record<Taraf, number>; simge: Record<string, Taraf>; baskan: Taraf | null; evler: Evler };
 const no = (t: Taraf) => (t === 'ferhat' ? 1 : 2);
 export const tarafNo = no;
 export const noTaraf = (n: number): Taraf | null => (n === 1 ? 'ferhat' : n === 2 ? 'volkan' : null);
+/** Her olay ne değiştirdiğini kendi fişinde taşır (kurallar.ts → Fis); burada yalnız toplanır */
 export function yansit(olaylar: Olay[], n = olaylar.length): Gorunen {
-  const g: Gorunen = { sahip: new Uint8Array(YERLER.length), kapilan: new Uint8Array(YERLER.length), bos: new Uint8Array(YERLER.length * 2), ev: new Uint8Array(YERLER.length), baskan: null, bakiye: { ferhat: ORANLAR.baslangicBakiyesi, volkan: ORANLAR.baslangicBakiyesi }, simge: {} };
-  const devret = (id: string, t: Taraf) => { const i = SIRA.get(id); if (i === undefined || g.sahip[i] === no(t)) return; g.kapilan[i] = g.sahip[i] ? 0 : g.bos[i * 2 + 2 - no(t)]; g.bos[i * 2] = g.bos[i * 2 + 1] = 0; g.sahip[i] = no(t); };
-  const kasa = (t: Taraf, m: number) => { g.bakiye[t] += m; }, kap = (id: string, m: number) => { const i = SIRA.get(id); if (i !== undefined) g.kapilan[i] += m; }, evKur = (id: string, m: number) => { const i = SIRA.get(id); if (i !== undefined) g.ev[i] += m; };
+  const g: Gorunen = { f: new Uint8Array(YERLER.length), v: new Uint8Array(YERLER.length), ev: new Uint8Array(YERLER.length), baskan: null, bakiye: { ferhat: ORANLAR.baslangicBakiyesi, volkan: ORANLAR.baslangicBakiyesi }, simge: {}, evler: { ferhat: null, volkan: null } };
+  const evKur = (id: string, m: number) => { const i = SIRA.get(id); if (i !== undefined) g.ev[i] += m; };
   for (let k = 0; k < n && k < olaylar.length; k++) {
     const o = olaylar[k];
-    if (o.tur === 'mac') { kasa(o.kazanan, o.kira); kasa(rakip(o.kazanan), -o.kira); if (o.vergi) { kasa(o.vergi.kim, o.vergi.tutar); kasa(rakip(o.vergi.kim), -o.vergi.tutar); } }
-    else if (o.tur === 'kart') { const e = o.etki; for (const t of TARAFLAR) kasa(t, e.bakiye?.[t] ?? 0); if (e.otel) kap(e.otel.semt, e.otel.geri ? -1 : 1); if (e.ev) evKur(e.ev.semt, e.ev.adet); if (e.bos) { const i = SIRA.get(e.bos); if (i !== undefined) g.bos[i * 2 + no(o.kim) - 1]++; } }
-    else if (o.tur === 'anlik-duello') kap(o.alinan, 1);
-    else if (o.tur === 'ev') evKur(o.semt, o.adet);
-    else if (o.tur === 'baskan') g.baskan = o.kim;
-    else if (o.tur === 'semt') devret(o.semt, o.kim);
-    else if (o.tur === 'otel') { const i = SIRA.get(o.semt); if (i !== undefined) g.kapilan[i] += o.geri ? -o.adet : o.adet; }
-    else if (o.tur === 'duello') { devret(o.istenen, o.kazanan); devret(o.konan, o.kazanan); }
-    else if (o.tur === 'simge') g.simge[o.simge] = o.kim;
+    if (o.k) { g.bakiye.ferhat += o.k.ferhat ?? 0; g.bakiye.volkan += o.k.volkan ?? 0; }
+    if (o.p) for (const [id, t, m] of o.p) { const i = SIRA.get(id); if (i !== undefined) g[t === 'ferhat' ? 'f' : 'v'][i] += m; }
+    if (o.tur === 'ev') evKur(o.semt, o.adet); else if (o.tur === 'kart' && o.etki.ev) evKur(o.etki.ev.semt, o.etki.ev.adet);
+    else if (o.tur === 'baskan') g.baskan = o.kim; else if (o.tur === 'simge') g.simge[o.simge] = o.kim; else if (o.tur === 'buyuk-mac') g.simge[o.yapi] = o.kim; else if (o.tur === 'ev-sec') g.evler = o.evler;
   }
   return g;
 }
-export const olayKimlik = (o: Olay) => `${o.tur}|${o.zaman}|${'macId' in o ? o.macId : 'seriId' in o ? o.seriId : 'istenen' in o ? o.istenen : 'ay' in o ? o.ay : 'olayId' in o ? o.olayId : ''}${o.tur === 'kart' ? `|${o.kart}` : 'oyun' in o ? `|${o.oyun}` : ''}`;
+/** Haritadaki renk: 0 boş, 1 Ferhat, 2 Volkan, 3 ikisinin de oteli var ama sahibi yok (iki renk çizgili) */
+export function renkler(g: Pick<Gorunen, 'f' | 'v'>): Uint8Array { return Uint8Array.from(YERLER, (s, i) => { const c = cogunluk(s); return g.f[i] >= c ? 1 : g.v[i] >= c ? 2 : g.f[i] && g.v[i] ? 3 : 0; }); }
+/** n numaralı otel (1'den) kimin: Ferhat'ınkiler baştan, Volkan'ınkiler sondan dizilir; aradakiler boş */
+export const otelKimin = (f: number, v: number, toplam: number, n: number): 0 | 1 | 2 => (n <= f ? 1 : n > toplam - v ? 2 : 0);
+/** Tarafın semtteki otellerinin numaraları: son alınanlar ortaya en yakın olanlardır */
+export const otelAraligi = (t: Taraf, adet: number, toplam: number, son = adet): [number, number] => (t === 'ferhat' ? [adet - son + 1, adet] : [toplam - adet + 1, toplam - adet + son]);
+export const olayKimlik = (o: Olay) => `${o.tur}|${o.zaman}|${'macId' in o ? o.macId : 'seriId' in o ? o.seriId : 'hamleId' in o ? o.hamleId : 'ay' in o ? o.ay : 'gun' in o ? o.gun : 'olayId' in o ? o.olayId : ''}${o.tur === 'kart' ? `|${o.kart}|${o.kim}` : 'oyun' in o ? `|${o.oyun}` : ''}`;
 
-export type Varlik = { semt: number; otel: number; kapilan: number; ev: number; kira: number; simge: number; deger: number };
+export type Varlik = { semt: number; otel: number; ev: number; /** bir gecelik */ kira: number; yapiKira: number; simge: number; deger: number };
 /** Görünen durumun özeti; süren etkiler verilirse kira onlarla hesaplanır */
 export function varlikOzeti(g: Gorunen, t: Taraf, sure?: Pick<Durum, 'etkiler' | 'an'>): Varlik {
-  const v: Varlik = { semt: 0, otel: 0, kapilan: 0, ev: 0, kira: 0, simge: 0, deger: 0 }, d = gorunenDurum(g);
-  YERLER.forEach((s, i) => {
-    const n = otelleri(d, s, t); if (g.sahip[i] === no(t)) { v.semt++; v.ev += g.ev[i]; } else v.kapilan += n;
-    v.otel += n;
-  });
-  for (const k of Object.values(g.simge)) if (k === t) v.simge++;
-  v.kira = kiraToplami(sure ? { ...d, ...sure } : d, t); v.deger = sehirDegeri(d, t);
+  const v: Varlik = { semt: 0, otel: 0, ev: 0, kira: 0, yapiKira: 0, simge: 0, deger: 0 }, d = gorunenDurum(g), r = renkler(g), k = t === 'ferhat' ? g.f : g.v;
+  YERLER.forEach((_, i) => { v.otel += k[i]; if (r[i] === no(t)) { v.semt++; v.ev += g.ev[i]; } });
+  for (const q of Object.values(g.simge)) if (q === t) v.simge++;
+  v.kira = kiraToplami(sure ? { ...d, ...sure } : d, t); v.yapiKira = yapiToplami(d, t); v.deger = sehirDegeri(d, t);
   return v;
 }
 /** Görünen durumu kural işlevlerinin beklediği biçime çevirir */
 export function gorunenDurum(g: Gorunen): Pick<Durum, 'semtler' | 'simgeler'> {
-  const semtler: Durum['semtler'] = {};
-  YERLER.forEach((s, i) => { const f = g.bos[i * 2], w = g.bos[i * 2 + 1]; semtler[s.id] = { sahip: noTaraf(g.sahip[i]), kapilan: g.kapilan[i], ...(g.ev[i] ? { ev: g.ev[i] } : {}), ...(f || w ? { bos: { ...(f ? { ferhat: f } : {}), ...(w ? { volkan: w } : {}) } } : {}) }; });
+  const semtler: Durum['semtler'] = {}, r = renkler(g);
+  YERLER.forEach((s, i) => { semtler[s.id] = { sahip: noTaraf(r[i]), ferhat: g.f[i], volkan: g.v[i], ...(g.ev[i] ? { ev: g.ev[i] } : {}) }; });
   return { semtler, simgeler: g.simge };
 }
+/** "Sen 4 · Volkan 2 · boş 6" */
+export const paylar = (d: Pick<Durum, 'semtler'>, s: SemtTanim, ben: Taraf) => { const x = d.semtler[s.id]; return { ben: x[ben], o: x[rakip(ben)], bos: bosOtel(d, s) }; };
+/** Tarafın semtin sahibi olması için eksik otel; olamıyorsa null */
+export const eksikOtel = (d: Pick<Durum, 'semtler'>, s: SemtTanim, t: Taraf): number | null => { const n = cogunluk(s) - d.semtler[s.id][t]; return n <= 0 ? 0 : n <= bosOtel(d, s) ? n : null; };
 
 /** Türkçe aramada büyük/küçük harf ve şapka farkı aranmaz */
 export const sade = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[âî]/g, (c) => (c === 'â' ? 'a' : 'i')).replace(/[^a-z0-9 ]/g, ' ');
-export const GRUP_ADI = ['', '1. değer', '2. değer', '3. değer', '4. değer', '5. değer'];
 export const tarihSaat = (iso: string) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });

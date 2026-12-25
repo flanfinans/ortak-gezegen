@@ -9,7 +9,7 @@ import { SAHIP_GLSL } from './sahip';
 export { SAHIP_GLSL };
 const KOSE = `out vec3 vD,vN; void main(){ vec4 d=modelMatrix*vec4(position,1.); vD=d.xyz; vN=normal; gl_Position=projectionMatrix*viewMatrix*d; }`;
 const PARCA = /* glsl */ `
-uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uHarita; uniform sampler2DArray uAyr;
+uniform sampler2D uGenelR,uGenelV,uBolgeR,uBolgeV,uSahip; uniform vec4 uDunya,uBolge,uSahipK; uniform float uHarita,uAday; uniform sampler2DArray uAyr;
 in vec3 vD,vN; out vec4 o; ${SAHIP_GLSL}
 vec3 canlan(vec3 c){ float l=dot(c,vec3(.3,.55,.15)); return max(vec3(0.),mix(vec3(l),c,1.26)*mix(.86,1.06,smoothstep(.05,.45,l))); }
 float ay(vec2 u,float k){ return dot(texture(uAyr,vec3(u,k)).rgb,vec3(.6667)); }
@@ -22,7 +22,7 @@ void main(){
   { float w=max(fwidth(kd),.35); alfa=clamp(kd/w+.5,0.,1.); if(alfa<.02||erit(alfa)) discard; }
 #endif
   hr=canlan(hr); vec4 A,B; vec3 C; float kap=m<9000.?zeminOku(p,gx,gy,A,B,C):0.; vec3 a=hr; float puruz=.94,su=golM,f0=.03; vec3 isi=vec3(0.);
-  vec2 sh=texture(uSahip,(p-uSahipK.xy)*uSahipK.zw).rg; float sg=max(sh.r,sh.g),sv=smoothstep(.42,.58,sg); vec3 sr=sh.r>sh.g?ALTIN:KIRMIZI;
+  vec4 sh=texture(uSahip,(p-uSahipK.xy)*uSahipK.zw); float sg=max(sh.r,sh.g),sv=smoothstep(.42,.58,sg); vec3 sr=sh.r>sh.g?ALTIN:KIRMIZI;
   if(kap>.001){
     vec4 A1=A/kap,B1=B/kap; float n1=texture(uBulut,p/310.).r,n2=texture(uBulut,p/67.+.37).r,n3=texture(uBulut,p/11.3).r,yk=1.-smoothstep(.05,.45,px); kent=smoothstep(.06,.27,kent);
     float dA=mix(1.,ay(p/7.1,1.),.55*yk),dT=mix(1.,ay(p/6.3,3.),.6*yk),dS=mix(1.,ay(p/5.3,0.),.5*yk),dK=mix(1.,ay(p/6.,5.),.45*yk);
@@ -42,8 +42,9 @@ void main(){
   isi+=LAMBA*vec3(1.,1.12,1.4)*isikH*isikH*isikGuc(p)*1.5*mix(vec3(1.),sr*1.3,sv*.45);
   float g=golge(vD,n)*bulutGolge(vD); vec3 c;
   if(uHarita>.0){ float l=dot(a,vec3(.3,.55,.15)); vec3 h=mix(vec3(l)*vec3(.92,.95,1.)*.85+.05,sr*(.16+l*1.35),sv); a=mix(a,h,uHarita*(1.-su)); isi+=sr*sv*uHarita*.06; }
+  if(uAday>.0){ float so=smoothstep(.22,.40,sh.b),pa=smoothstep(.62,.88,sh.b),k=uAday*(1.-su); a=mix(a,mix(mix(a*.30,a*.62+.012,so),a*1.1+vec3(.05,.07,.075),pa),k); isi+=vec3(.12,.17,.19)*pa*k; isi*=mix(1.,.35,k*(1.-so)); }
   c=isikla(a,n,V,puruz,f0,1.,g)+isi; if(su>.01) c=mix(c,suRengi(vD,mix(.35,.9,smoothstep(3.,6.,vD.y)),1.,g),su); o=cikis(pus(c,vD)); o.a=alfa; }`;
-export type ZeminOrtak = { uGenelR: { value: THREE.Texture | null }; uGenelV: { value: THREE.Texture | null }; uSahip: { value: THREE.Texture | null }; uHarita: { value: number }; uDunya: { value: THREE.Vector4 }; uSahipK: { value: THREE.Vector4 } };
+export type ZeminOrtak = { uGenelR: { value: THREE.Texture | null }; uGenelV: { value: THREE.Texture | null }; uSahip: { value: THREE.Texture | null }; uHarita: { value: number }; uAday: { value: number }; uDunya: { value: THREE.Vector4 }; uSahipK: { value: THREE.Vector4 } };
 type BolgeM = { yakin: THREE.ShaderMaterial; uzak: THREE.ShaderMaterial; u: { uBolgeR: { value: THREE.Texture | null }; uBolgeV: { value: THREE.Texture | null }; uBolge: { value: THREE.Vector4 } }; hazir: boolean; istendi: boolean };
 export class Zemin {
   readonly grup = new THREE.Group(); private bm = new Map<string, BolgeM>(); private pm = new Map<string, THREE.Mesh>(); private km = new Map<string, THREE.Mesh>(); private orta = new Map<string, THREE.Mesh>(); private uzak = new Map<string, THREE.Mesh>(); private bekleyen = new Map<string, Paket>(); private mKiyi = yapiMalzeme(false, 0, true); gecersiz = true;

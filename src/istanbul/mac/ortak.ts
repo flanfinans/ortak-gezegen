@@ -5,8 +5,8 @@
  *  - sunucu reddederse ekrandaki tahmin silinir, gerçek skor görünür
  * Ekrana ve React'e bağlı değildir; sınamalar iki istemciyi kopan bir ağda birbirine karşı oynatır.
  */
-import { CANLI_METNI, acikMi, type KapananDavet, burada, canliDuzelt, canliHesap, okuyor, type CanliCevap, type CanliIs, type CanliKip, type CanliMacDTO, type CanliOlay } from '../../ortak/istanbul/canli';
-import { BASLANGIC_PUANI, macAc, type MacOlayi, type No } from '../../ortak/istanbul/mac';
+import { CANLI_METNI, acikMi, basAnlasma, sonDiger, type KapananDavet, burada, canliDuzelt, canliHesap, okuyor, type CanliCevap, type CanliIs, type CanliKip, type CanliMacDTO, type CanliOlay } from '../../ortak/istanbul/canli';
+import { BASLANGIC_PUANI, macAc, ozelOlur, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 import type { Taraf } from '../../ortak/istanbul/kurallar';
 
 export type OrtakIstek = { (ad: 'canli-ac', v: { ba: No; kip: CanliKip; u: number }): Promise<CanliCevap>; (ad: 'canli-bak', v: { surum?: number; gor?: boolean }): Promise<CanliCevap>; (ad: 'canli-yaz', v: { mac: number; n: number; k: string; o: CanliIs }): Promise<CanliCevap> };
@@ -17,12 +17,15 @@ export const ARA = { mac: 900, var: 2500, yok: 5000, arka: 15000, sure: 7000 };
 /** İşin ekranda hemen görünecek sonucu; sunucunun yapacağının aynısı, bilinemiyorsa null */
 export function tahminEt(ba: No, e: readonly CanliOlay[], o: CanliIs): CanliOlay[] | null {
   const uc = (y: CanliOlay[]) => { const d = canliHesap(ba, y); return !d ? null : d.bekleyen?.enAz === 3 ? [...y, -3] : y; };
-  if (o.t === 'atis') return uc([...e, o.p]); if (o.t === 'bitti') return uc([...e, -o.ok]);
-  if (o.t === 'geri') { const d = canliHesap(ba, e); const i = d ? Math.max(d.son[1], d.son[2]) : -1; return i < 0 ? null : e.slice(0, i); }
+  const isaretli = (y: CanliOlay[] | null, x: 'd' | 't') => { const z = y && [...y, { t: 'x' as const, x }]; return z && canliHesap(ba, z) ? z : y; }, sonSira = (x: CanliOlay | undefined) => typeof x === 'object' && x.t === 'sira';
+  if (o.t === 'atis') { if (!o.x) return uc([...e, o.p]); let y = uc([...e, o.p]); if (y && canliHesap(ba, y)!.bekleyen && ozelOlur(o.p).includes(o.x)) y = [...y, -3]; return isaretli(y, o.x); }
+  if (o.t === 'bitti') return uc([...e, -o.ok]); if (o.t === 'ozel') { const y = isaretli([...e], o.x); return y && y.length > e.length ? y : null; } if (o.t === 'son-diger') return sonDiger(ba, e);
+  if (o.t === 'sira') { const d = canliHesap(ba, e); return !d || !e.length || d.sira === o.kim || d.bekleyen || d.kazanan ? null : sonSira(e.at(-1)) ? e.slice(0, -1) : [...e, { t: 'sira' }]; }
+  if (o.t === 'geri') { if (sonSira(e.at(-1))) return e.slice(0, -1); const d = canliHesap(ba, e); const i = d ? Math.max(d.son[1], d.son[2]) : -1; return i < 0 ? null : e.slice(0, i); }
   if (o.t === 'duzelt') { const y = canliDuzelt(ba, e, o.i, o.p); return y && uc(y); } return null;
 }
 /** Sunucudaki sıra → ekranın okuduğu ortak maç olayları */
-export const ortakOlaylar = (m: CanliMacDTO, e: readonly CanliOlay[], ad: [string, string]): MacOlayi[] | null => macAc({ s: 1, b: m.b, z: m.z, ad, ba: m.ba, p: BASLANGIC_PUANI, k: '', e, g: [], u: m.u });
+export const ortakOlaylar = (m: CanliMacDTO, e: readonly CanliOlay[], ad: [string, string]): MacOlayi[] | null => macAc({ s: 1, b: m.b, z: m.z, ad, ba: m.ba, p: BASLANGIC_PUANI, k: '', e: [...e], ...(m.m ? { m: basAnlasma(m.m) } : {}), u: m.u });
 
 export class OrtakIstemci {
   mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false; /** ortak alanın sürümü (1: istanbul-2.sql çalışmamış) */ s = 1; ben: Taraf | null = null; kapanan: KapananDavet[] = []; panel: Record<Taraf, number> | null = null;
@@ -56,7 +59,7 @@ export class OrtakIstemci {
       try {
         if (s) {
           const c = await this.sureli(this.a.istek('canli-yaz', { mac: s.mac, n: s.n, k: s.k, o: s.o })); if (this.kuyruk[0] === s) this.kuyruk.shift(); this.al(c, t0); s.coz(c);
-          if (!c.ok) { this.bosalt(); if (s.o.t !== 'oner' && s.o.t !== 'kaydedildi' && s.o.t !== 'gordu') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
+          if (!c.ok) { this.bosalt(); if (s.o.t !== 'kaydedildi' && s.o.t !== 'gordu') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
         } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.acik() ? { surum: this.mac!.surum } : {}) /* kapanmış maçın sürümü sorulmaz: yeni davetinkiyle çakışabilir */, gor: this.gor })), t0); this.bildir(); }
         return this.ekranda ? ARA.mac : this.arkada ? ARA.arka : this.acik() ? ARA.var : ARA.yok;
       } catch { this.hata++; if (this.hata > 1 || s) this.bagli = false; this.bildir(); return Math.min(4000, 500 * 1.6 ** this.hata); }
