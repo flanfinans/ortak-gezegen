@@ -71,7 +71,7 @@ export type IslemVeri = {
   varlik: { ad: string };
   'istanbul-durum': { surum?: string };
   /** Sahiplik istemciden gelmez: sunucu kimin yazdığını (kim) ve zamanı kendisi atar, hamleyi kurallarla doğrular */
-  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum | EskiSonuc };
+  'istanbul-hamle': { tur: HamleTur; hedef?: string; semt?: string; konan?: string; baslangic?: string; veri?: Dokum | EskiSonuc | { o: 0 | 1 } };
   /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
   ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
   /** Skoru ekrandan okuma; bütünüyle ev sahibinde biter (ev-sahibi/ekran-oku.ts), sunucuya gitmez. ac: pencere seçtirir · ref: oyunun bildiği skor (ara: elle giriş vardı) · kapat */

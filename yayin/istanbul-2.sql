@@ -325,7 +325,41 @@ end $$;
 -- Eski türler listede kalır (kayıtlar okunur), yenisi yazılamaz.
 alter table public.ortak_istanbul_hamleler drop constraint if exists ortak_istanbul_hamleler_tur_check;
 alter table public.ortak_istanbul_hamleler add constraint ortak_istanbul_hamleler_tur_check check (tur in ('semt','otel','simge','duello','duello-geri','duello-red','ilk-oyun','mac-birakildi','dokum',
-  'ev-sec','al','al-geri','big-fish','eski-sonuc','eski-sonuc-sil'));
+  'ev-sec','al','al-geri','big-fish','eski-sonuc','eski-sonuc-sil','eski-odendi'));
+-- Süren seri eski skordan başlıyorsa o skor {Ferhat, Volkan}; yoksa boş. 'yeni': kayıttan sonra açılan ilk seri
+create or replace function public.ortak_istanbul_eski_skor(p_seri text) returns int[]
+  language sql stable security definer set search_path = ''
+as $$
+  select array[(h.veri->>'f')::int, (h.veri->>'v')::int] from public.ortak_istanbul_hamleler h
+   where h.tur = 'eski-sonuc' and not exists (select 1 from public.ortak_istanbul_hamleler x where x.tur = 'eski-sonuc-sil' and x.hedef = h.id::text)
+     and p_seri = case when h.veri->>'s' = 'yeni' then
+           (select s.id::text from public.ortak_dart_seriler s where (to_jsonb(s)->>'created_at')::timestamptz > h.created_at order by (to_jsonb(s)->>'no')::int limit 1)
+         else h.veri->>'s' end
+   order by h.id limit 1
+$$;
+-- Eski skordan başlayan seri 5'e gelince sıradaki set yeni seri açar (dart kaydı seriyi yalnız kendi setleriyle sayar).
+-- Dart kaydının kendi tetikleyicisinden sonra çalışsın diye adı zz ile başlar; burada bir aksilik olursa set yine kaydedilir.
+create or replace function public.ortak_istanbul_seri_gecis() returns trigger
+  language plpgsql security definer set search_path = ''
+as $$
+declare e int[]; f int; v int; yeni public.ortak_dart_maclar.seri_id%type;
+begin
+  if new.seri_id is null then return new; end if;
+  e := public.ortak_istanbul_eski_skor(new.seri_id::text); if e is null then return new; end if;
+  select count(*) filter (where lower(case when x.skor1 > x.skor2 then x.oyuncu1 else x.oyuncu2 end) = 'ferhat'),
+         count(*) filter (where lower(case when x.skor1 > x.skor2 then x.oyuncu1 else x.oyuncu2 end) = 'volkan')
+    into f, v from public.ortak_dart_maclar x where x.seri_id = new.seri_id and x.silindi is not true;
+  if greatest(e[1] + f, e[2] + v) < 5 then return new; end if;
+  insert into public.ortak_dart_seriler (no, oyuncu1, oyuncu2, mac_degeri)
+    select (select max(q.no) + 1 from public.ortak_dart_seriler q), s.oyuncu1, s.oyuncu2, coalesce((to_jsonb(new)->>'oyun_ucreti')::int, s.mac_degeri)
+      from public.ortak_dart_seriler s where s.id = new.seri_id returning id into yeni;
+  if yeni is not null then new.seri_id := yeni; end if;
+  return new;
+exception when others then raise warning 'Yeni seri açılamadı: %', sqlerrm; return new;
+end $$;
+drop trigger if exists zz_ortak_istanbul_seri_gecis on public.ortak_dart_maclar;
+create trigger zz_ortak_istanbul_seri_gecis before insert on public.ortak_dart_maclar for each row execute function public.ortak_istanbul_seri_gecis();
+
 create or replace function public.ortak_istanbul_hamle_denetle() returns trigger
   language plpgsql security definer set search_path = ''
 as $$
@@ -350,7 +384,7 @@ begin
   end if;
 
   -- türün gerektirdiği alanlar
-  if new.tur not in ('dokum','eski-sonuc') then new.veri := null; end if;
+  if new.tur not in ('dokum','eski-sonuc','eski-odendi') then new.veri := null; end if;
   if new.tur in ('semt','otel','duello','duello-geri','duello-red') then raise exception 'Oyunun kuralları değişti. Paneli yenile, sonra yeniden dene.'; end if;
   if new.tur in ('simge','big-fish','al') then
     if new.hedef is null or new.semt is null then raise exception 'Eksik bilgi.'; end if;
@@ -360,7 +394,7 @@ begin
     if new.kim = 'volkan' and new.semt is not null then raise exception 'Yalnız kendi semtini değiştirebilirsin.'; end if;
     if new.semt = new.konan then raise exception 'İki ev aynı semtte olamaz.'; end if;
     new.hedef := null; new.baslangic := null;
-  elsif new.tur in ('al-geri','eski-sonuc-sil') then
+  elsif new.tur in ('al-geri','eski-sonuc-sil','eski-odendi') then
     if coalesce(new.hedef, '') !~ '^[0-9]{1,18}$' then raise exception 'Eksik bilgi.'; end if;
     new.semt := null; new.konan := null; new.baslangic := null;
   elsif new.tur = 'eski-sonuc' then
@@ -378,13 +412,19 @@ begin
       raise exception 'Geri alma süresi geçti.';
     end if;
 
+  elsif new.tur = 'eski-odendi' then
+    if not exists (select 1 from public.ortak_istanbul_hamleler h where h.id = new.hedef::bigint and h.tur = 'eski-sonuc')
+       or exists (select 1 from public.ortak_istanbul_hamleler h where h.tur = 'eski-sonuc-sil' and h.hedef = new.hedef) then raise exception 'Böyle bir eski maç kaydı yok.'; end if;
+    if coalesce(new.veri->>'o', '') !~ '^[01]$' then raise exception 'Eksik bilgi.'; end if;
+    new.veri := jsonb_build_object('o', (new.veri->>'o')::int);
+
   elsif new.tur = 'eski-sonuc-sil' then
     if not exists (select 1 from public.ortak_istanbul_hamleler h where h.id = new.hedef::bigint and h.tur = 'eski-sonuc') then raise exception 'Böyle bir eski maç kaydı yok.'; end if;
 
   elsif new.tur = 'eski-sonuc' then
     if jsonb_typeof(new.veri) is distinct from 'object' or coalesce(new.veri->>'n', '') !~ '^[1-9][0-9]{0,2}$' or coalesce(new.veri->>'f', '') !~ '^(1?[0-9]|20)$' or coalesce(new.veri->>'v', '') !~ '^(1?[0-9]|20)$'
        or coalesce(new.veri->>'d', '') !~ '^([0-9]{1,6}|1000000)$' or coalesce(new.veri->>'o', '') !~ '^[01]$' or (new.veri->>'f')::int + (new.veri->>'v')::int = 0 then raise exception 'Eski maç bilgisi okunamadı.'; end if;
-    if new.veri ? 's' and ((new.veri->>'f')::int >= 5 or (new.veri->>'v')::int >= 5 or not exists (select 1 from public.ortak_dart_seriler s where s.id::text = new.veri->>'s')) then raise exception 'Süren seri bulunamadı.'; end if;
+    if new.veri ? 's' and ((new.veri->>'f')::int >= 5 or (new.veri->>'v')::int >= 5 or new.veri->>'s' <> 'yeni' and not exists (select 1 from public.ortak_dart_seriler s where s.id::text = new.veri->>'s')) then raise exception 'Süren seri bulunamadı.'; end if;
     new.veri := jsonb_build_object('n', (new.veri->>'n')::int, 'f', (new.veri->>'f')::int, 'v', (new.veri->>'v')::int, 'd', (new.veri->>'d')::int, 'o', (new.veri->>'o')::int)
                 || case when new.veri ? 's' then jsonb_build_object('s', new.veri->>'s') else '{}'::jsonb end;
 
@@ -395,6 +435,7 @@ begin
     select count(*) into galibiyet from public.ortak_dart_maclar x
      where x.seri_id::text = new.hedef and x.silindi is not true and greatest(x.skor1, x.skor2) = 5
        and lower(case when x.skor1 > x.skor2 then x.oyuncu1 else x.oyuncu2 end) = new.kim;
+    galibiyet := galibiyet + coalesce((public.ortak_istanbul_eski_skor(new.hedef))[case new.kim when 'ferhat' then 1 else 2 end], 0);
     if galibiyet < 5 then raise exception 'Bu seriyi sen kazanmadın.'; end if;
 
   elsif new.tur in ('al','ev-sec') then

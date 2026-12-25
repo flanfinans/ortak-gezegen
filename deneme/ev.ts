@@ -5,9 +5,10 @@
 import './ozet';
 import { ortakGezegenAc, type OrtakGezegenEv } from '../ev-sahibi/kopru-ev';
 import type { DurumDTO } from '../ev-sahibi/kopruTipleri';
+import { serilerim } from '../src/istanbul/arayuz/seriler';
 import { dartLider, dartSerileriHesapla, type DartMacDTO } from '../src/ortak/dart';
 import {
-  RED_METNI, SEMTLER, an, hesapla, type Hamle, type HamleTur, type Taraf,
+  RED_METNI, SEMTLER, an, eskiSonuclar, hesapla, type Hamle, type HamleTur, type Taraf,
 } from '../src/ortak/istanbul/kurallar';
 import { AD, SIMGE_SECIMI, denemeVerisi, hamleEkle, macKur, otoAl, type Alan } from './veri';
 import type { Dokum } from '../src/ortak/istanbul/dokum';
@@ -42,7 +43,7 @@ let hava: HavaDTO | null = null;
 void fetch('/deneme/hava').then((r) => (r.status === 200 ? r.json() : null)).then((h) => { if (h) { hava = h; degisti(); } }).catch(() => {});
 let komutNo = 0, komut: { no: number; ad: string } | null = null;
 const sifirla = () => {
-  alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
+  alan = denemeVerisi(); if (sorgu.get('bos') === '1') alan = { ...alan, maclar: [], seriler: [], hamleler: [] }; surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
   yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1'); if (sorgu.get('yok')) { const k = hesapla({ ...alan, simdi: Date.now() }).olaylar.filter((o) => o.tur === 'kira').at(-1 - Number(sorgu.get('yok'))); if (k?.tur === 'kira') yerel.set('ist-gorulen', `kira|${k.zaman}|${k.gun}`); } if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
 };
 
@@ -79,10 +80,10 @@ const metin = (v: unknown, azami: number) => (typeof v === 'string' ? v.slice(0,
 
 /** Sıradaki maç hangi seriye gider (ortak alanın yaptığı gibi): son seri bitmediyse ona, bittiyse yeni seri */
 function seriSec() {
-  const s = dartSerileriHesapla(alan.seriler, alan.maclar), son = s[s.length - 1];
-  if (son && son.durum === 'suruyor') return son.id;
+  const h = serilerim({ ...alan, durum: { eskiler: eskiSonuclar(alan.hamleler, alan.seriler) } }), s = dartSerileriHesapla(alan.seriler, alan.maclar), son = s[s.length - 1];
+  if (h.suren) return h.suren.id;
   const no = (son?.no ?? 0) + 1;
-  alan.seriler.push({ id: `seri-${no}`, no, oyuncu1: AD.ferhat, oyuncu2: AD.volkan, macDegeri: 2000, odendi: false, odemeTarihi: null, odeyen: null, olusturan: AD.ferhat, olusturmaZamani: simdiIso() });
+  alan.seriler.push({ id: `seri-${no}`, no, oyuncu1: AD.ferhat, oyuncu2: AD.volkan, macDegeri: h.deger, odendi: false, odemeTarihi: null, odeyen: null, olusturan: AD.ferhat, olusturmaZamani: simdiIso() });
   return `seri-${no}`;
 }
 /** Deneme maçı: önceki her kayıttan sonra başlar ve şimdi biter (açık düello bu maça işlesin) */
@@ -149,7 +150,7 @@ async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown
       return v.surum === s ? { surum: s, degismedi: true } : structuredClone({ surum: s, hamleler: alan.hamleler, ben: BEN, ...(SQLSIZ ? {} : { s: 2 }), olaylar: alan.olaylar ?? [], simdi: saat(), hava: hava ?? ornekHava(saat()) });
     }
     case 'istanbul-hamle': {
-      const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' || v.tur === 'eski-sonuc' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
+      const ek = { hedef: (v.hedef as string) ?? null, semt: (v.semt as string) ?? null, konan: (v.konan as string) ?? null, baslangic: (v.baslangic as string) ?? null, ...(v.tur === 'dokum' || v.tur === 'eski-sonuc' || v.tur === 'eski-odendi' ? { veri: (v.veri as Hamle['veri']) ?? null } : {}) };
       // İzleyici seçimleri modülden okunmaz: davetin kaydından eklenir (gerçek panelde de sunucu yazar)
       if (ek.veri && v.tur === 'dokum') { const { i: _i, a: _a, ...d } = ek.veri as Dokum, s = denemeAnahtari ? await izleyiciIste<Pick<Dokum, 'i' | 'a'> | null>({ ne: 'secim', baslangic: Date.parse(ek.baslangic ?? '') }) : null; ek.veri = { ...d, ...(s ?? {}) }; }
       const neden = hamleEkle(alan, v.tur as HamleTur, BEN, saat(), ek);

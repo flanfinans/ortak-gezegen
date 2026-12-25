@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kopru, yerelBellek } from '../../kopru';
-import { dartSerileriHesapla, dartSurenSeri } from '../../ortak/dart';
+import { serilerim } from '../arayuz/seriler';
 import { Defter, ORANLAR, an, hesapla, macBasligi, macIciIsle, rakip, taraf, type Baslik, type Durum, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
 import { MAC_HEDEF, bitisYolu, digerNo, dokumYap, kutlamaBul, macAc, macHesapla, macKaydi, macPaketle, oklardanOzel, ortalama, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 import { enAzOk, type Dokum } from '../../ortak/istanbul/dokum';
@@ -233,7 +233,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     else if (komut.ad === 'firsat' && ortak) dispatchEvent(new CustomEvent('ist-deneme-leg', { detail: baslikRef.current?.ozel?.leg ?? 2 })); else if (komut.ad === 'firsat') { const y = legeGetir(lRef.current, baslikRef.current?.ozel?.leg ?? 2); if (y) { durSon.current = performance.now() + 1500; lRef.current = y; dRef.current = macHesapla(y); setKartlar([]); setSonuclar([]); sahneKoy(() => []); setL(y); } } }, [komut?.no]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // —— seri ve kira
-  const seriler = useMemo(() => dartSerileriHesapla(oyun.seriler, oyun.maclar), [oyun.seriler, oyun.maclar]), suren = dartSurenSeri(seriler), seriSkor = (n: No) => (suren ? (suren.oyuncu1 === d.oyuncular[n - 1] ? suren.skor1 : suren.skor2) : 0), macNo = seriSkor(1) + seriSkor(2) + 1;
+  const seri = useMemo(() => serilerim(oyun), [oyun.seriler, oyun.maclar, oyun.durum]), suren = seri.suren, seriSkor = (n: No) => seri.skor(kimdir(n)), macNo = seriSkor(1) + seriSkor(2) + 1;
   const setAkcesi = (n: No) => ORANLAR.setAkce[String(MAC_HEDEF - Math.min(d.skor[digerNo(n)], MAC_HEDEF - 1)) as keyof typeof ORANLAR.setAkce];
   const canli = useMemo(() => (bitti ? sonHesap(oyun, d, suren?.id ?? null, iz.sayi, yeni) : null), [bitti, oyun, d, suren?.id, iz.sayi, yeni]);
   const icL = useMemo(() => canli?.olaylar ?? icOlaylar(oyun.durum, d, baslik), [canli, oyun.durum, d, baslik]), icImza = JSON.stringify(icL); useEffect(() => { if (kayitRef.current.d !== 'oldu') onIc(icL); }, [icImza, onIc]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -267,7 +267,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
     <div className={`mc${tv ? ' is-tv' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${basAcik ? ' is-bas' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
       <div className={`mc-gok${perde ? ' is-kapali' : ''}`} />
       <header className="mc-ust">
-        <p className="mc-seri"><b>{suren ? `${suren.no}. seri` : 'Yeni seri'}</b><span>{macNo}. set</span></p>
+        <p className="mc-seri"><b>{`${seri.siradakiNo}. seri`}</b><span>{macNo}. set</span></p>
         {durak && <p className={`mc-yer ${durak.kim ?? ''}`} key={durak.id}><Isaret kim={durak.kim} /><b>{durak.ad}</b><span>{durak.not}</span></p>}
         {!basAcik && (legIsi || buyukYapi) && <div className="mc-duello">{buyukYapi && <p><small>Bu set</small><b>{simgeBul(buyukYapi).ad}</b></p>}{legIsi && <p><small>Bu leg</small><b>{legNeIcin(legIsi)}</b></p>}</div>}
       </header>

@@ -59,7 +59,7 @@ RED_METNI = {
 }
 
 _SIRA = {"ilk-oyun": 0, "mac-birakildi": 0, "dokum": 0, "duello": 1, "duello-geri": 1, "duello-red": 1, "semt": 3, "otel": 3, "simge": 3, "kart": 3,
-         "big-fish": 3, "ev-sec": 3, "al": 3, "al-geri": 3, "eski-sonuc": 1, "eski-sonuc-sil": 1}
+         "big-fish": 3, "ev-sec": 3, "al": 3, "al-geri": 3, "eski-sonuc": 1, "eski-sonuc-sil": 1, "eski-odendi": 1}
 ESKI_TURLER = ("semt", "otel", "duello", "duello-geri", "duello-red")   # 3. sürümden önceki kayıtlar okunur, işlemez
 _KIMLIK = re.compile(r"[A-Za-z0-9_-]{1,64}", re.ASCII)
 _ZAMAN = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?(Z|[+-]\d\d:?\d\d)?", re.ASCII)
@@ -820,12 +820,31 @@ def _no(x):
     return int(x) if isinstance(x, str) and re.fullmatch(r"[0-9]{1,18}", x) else -1
 
 
-def eski_sonuclar(hamleler):
+def _eski_seri(s, zaman, seriler):
+    """'yeni' yazılmışsa kayıttan sonra açılan ilk seri (henüz açılmadıysa 'yeni')."""
+    if s != "yeni":
+        return s
+    l = [x for x in seriler if an(x.get("olusturmaZamani")) > an(zaman)]
+    return min(l, key=lambda x: x["no"])["id"] if l else s
+
+
+def eski_sonuclar(hamleler, seriler=()):
     sil, l = {_no(h.get("hedef")) for h in hamleler if h.get("tur") == "eski-sonuc-sil"}, []
     for h in sorted((x for x in hamleler if x.get("tur") == "eski-sonuc"), key=lambda x: x["id"]):
         v = eski_sonuc_ac(h.get("veri"))
+        if v and v.get("s"):
+            v["s"] = _eski_seri(v["s"], h["zaman"], seriler)
         if v and h["id"] not in sil and not any(x["n"] == v["n"] or (v.get("s") and x.get("s") == v["s"]) for x in l):
             l.append(dict(v, id=h["id"], kim=h["kim"], zaman=h["zaman"]))
+    for h in sorted((x for x in hamleler if x.get("tur") == "eski-odendi"), key=lambda x: x["id"]):
+        e = next((x for x in l if x["id"] == _no(h.get("hedef")) and x["id"] < h["id"]), None)
+        y = h["veri"].get("o") if isinstance(h.get("veri"), dict) else None
+        if e is None or not _tam(y, 0, 1):
+            continue
+        e["o"] = int(y)
+        e.pop("oz", None)
+        if y:
+            e["oz"] = h["zaman"]
     return l
 
 
@@ -839,7 +858,7 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
     d = {
         "semtler": {s["id"]: {"sahip": None, "ferhat": 0, "volkan": 0} for s in semtler}, "simgeler": {},
         "bakiye": {t: o["baslangicBakiyesi"] for t in TARAFLAR}, "evler": {"ferhat": None, "volkan": None}, "evSecen": None, "evKilit": False,
-        "alimlar": [], "eskiler": eski_sonuclar(g["hamleler"]), "haklar": [], "kilit": None,
+        "alimlar": [], "eskiler": eski_sonuclar(g["hamleler"], g["seriler"]), "haklar": [], "kilit": None,
         "olaylar": [], "reddedilen": [], "sayilanMac": 0,
         "etkiler": [], "ekler": {t: {"yarim": 0, "duelloRed": 0} for t in TARAFLAR}, "itirazli": {t: False for t in TARAFLAR},
         "yapiMac": {}, "sonBuyuk": False, "baskan": None, "baskanlar": [], "bas": None, "an": bas,
@@ -1093,13 +1112,15 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
                 return "gecersiz"
             if not any(x["id"] == h["id"] for x in d["eskiler"]):
                 return None if any(x.get("tur") == "eski-sonuc-sil" and _no(x.get("hedef")) == h["id"] for x in g["hamleler"]) else "eski-var"
-            if v.get("s") and not any(s["id"] == v["s"] for s in g["seriler"]):
+            if v.get("s") and v["s"] != "yeni" and not any(s["id"] == v["s"] for s in g["seriler"]):
                 return "gecersiz"
             b.kasa("ferhat", v["f"] * o["eskiSetAkce"])
             b.kasa("volkan", v["v"] * o["eskiSetAkce"])
             b.yaz(tur="eski-sonuc", zaman=z, hamleId=h["id"], no=v["n"], skor=[v["f"], v["v"]])
             return None
-        if tur == "eski-sonuc-sil":
+        if tur in ("eski-sonuc-sil", "eski-odendi"):
+            if tur == "eski-odendi" and not (isinstance(h.get("veri"), dict) and _tam(h["veri"].get("o"), 0, 1)):
+                return "gecersiz"
             var = any(x.get("tur") == "eski-sonuc" and x["id"] == _no(hedef) and x["id"] < h["id"] for x in g["hamleler"])
             iki = any(x.get("tur") == "eski-sonuc-sil" and x["id"] < h["id"] and _no(x.get("hedef")) == _no(hedef) for x in g["hamleler"])
             return None if var and not iki else "eski-yok"

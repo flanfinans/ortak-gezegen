@@ -422,6 +422,8 @@ function YeniMac({ oyuncular, seriler, seriKurulu, setOnay, onCik, onKaydedildi,
     const ayni = (m.o1 === suren.oyuncu1 && m.o2 === suren.oyuncu2) || (m.o1 === suren.oyuncu2 && m.o2 === suren.oyuncu1);
     if (!ayni) setM((x) => ({ ...x, o1: suren.oyuncu1, o2: suren.oyuncu2 }));
   }, [suren, m.baslangic, m.o1, m.o2]);
+  // Yeni serinin değeri, değiştirilmediyse bir öncekininkidir
+  const sonDeger = seriler.at(-1)?.macDegeri; useEffect(() => { if (sonDeger && !suren) setM((x) => (x.baslangic || x.ucret !== BOS_MAC.ucret ? x : { ...x, ucret: String(sonDeger) })); }, [sonDeger, !suren]);
   // Yarım kalan maç tarayıcıda saklanır (sayfa yenilense de kaybolmaz)
   useEffect(() => { yerelBellek.yaz(YEREL, JSON.stringify(m)); }, [m]);
   useEffect(() => { const id = setInterval(() => setSimdi(Date.now()), 250); return () => clearInterval(id); }, []);

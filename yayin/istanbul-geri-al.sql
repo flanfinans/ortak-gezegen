@@ -1,6 +1,6 @@
 -- İstanbul oyununu ortak alanda kapatır. HİÇBİR KAYIT SİLİNMEZ: tablolar yeniden adlandırılır ve erişime kapatılır.
 -- Sonrasında paneller tabloyu okuyamaz; modül "Panel güncellemesi gerekiyor" der, gezegen ve dart aynen çalışır
--- (panel en geç 1 dakikada fark eder). Açık izleyici davetleri de hemen kapanır. Dart tablolarına dokunmaz.
+-- (panel en geç 1 dakikada fark eder). Açık izleyici davetleri de hemen kapanır. Dart kayıtlarına dokunmaz (yalnız istanbul-2.sql'in eklediği seri tetikleyicisi kalkar).
 -- Yeniden açmak: kapatılan tabloların adından "_kapali_..." ekini kaldır ve yayin/istanbul.sql'i, ardından yayin/istanbul-2.sql'i çalıştır (izinleri kurar).
 --
 -- Yalnız izleyici sayfasını kapatmak (oyun sürsün) için bu dosya yerine şu iki satır yeter:
@@ -11,6 +11,8 @@
 -- Yanlış bir şehir olayını etkisiz yapmak: satır silinmez; Ferhat'ın onayıyla yuzde = 100 yapılır.
 
 begin;
+
+drop trigger if exists zz_ortak_istanbul_seri_gecis on public.ortak_dart_maclar;
 
 do $$
 declare ek text := '_kapali_' || to_char(clock_timestamp(), 'YYYYMMDD_HH24MI'); t text; f record; n int := 0;

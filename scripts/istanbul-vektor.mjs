@@ -50,7 +50,7 @@ function oyunKur(no) {
   for (let i = 0; i < adim; i++) {
     if (i === 2) dk = 600; // ilk maçlar oyun başlamadan önce
     if (i === 2 && r(3)) hamle('eski-sonuc', sec(IKI), { veri: { n: 1 + r(3), f: r(15), v: r(5), d: 100, o: r(2), ...(r(4) === 0 ? { s: 's1', f: r(6), v: r(4) } : {}) } });
-    if (i >= 2 && r(8) === 0) hamle(sec(['eski-sonuc', 'eski-sonuc-sil']), sec(IKI), { hedef: String(1 + r(hid + 1)), veri: { n: r(4), f: r(4), v: r(4), d: 100, o: 1 } });
+    if (i >= 2 && r(8) === 0) hamle(sec(['eski-sonuc', 'eski-sonuc-sil', 'eski-odendi']), sec(IKI), { hedef: String(1 + r(hid + 1)), veri: { n: r(4), f: r(4), v: r(4), d: 100, o: r(2), ...(r(3) ? {} : { s: 'yeni' }) } });
     if (i === 2 && r(9)) { const f = yer(); hamle('ev-sec', 'ferhat', { semt: f, konan: r(12) ? yer() : f }); if (r(3) === 0) hamle('ev-sec', 'volkan', { konan: yer() }); if (r(3) === 0) hamle('ev-sec', 'ferhat', { semt: r(8) ? yer() : 'yok', ...(r(2) ? { konan: yer() } : {}) }); }
     if (r(14) === 0) hamle('ev-sec', sec(IKI), r(2) ? { semt: yer() } : { konan: yer() });
     const kazanan = sec(IKI), konuk = r(15) === 0;
@@ -78,7 +78,7 @@ function oyunKur(no) {
     if (r(4) === 0) g.olaylar.push({ id: g.olaylar.length + 1, zaman: iso(dk), boy: r(2) ? 'buyuk' : 'kucuk', tur: r(12) ? sec(K.SEHIR_OLAY_TURLERI) : 'bilinmeyen', baslik: 'örnek', kaynak: 'örnek', semtler: r(12) ? karistir(semtler).slice(0, 1 + r(6)).map((s) => s.id) : ['yok'], yuzde: r(12) ? 50 + r(151) : 250, ornek: true });
     if (r(10) === 0) hamle(sec(['duello-red', 'semt', 'otel', 'duello', 'duello-geri']), sec(IKI), { semt: yer(), konan: yer(), hedef: `m${no}-${i}` }); // eski sürümün kayıtları
     if (r(14) === 0) hamle('ilk-oyun', 'volkan', { baslangic: basIso }); // geç kalmış kayıt
-    if (!konuk && ++skor[kazanan] >= 5) { seri++; skor.ferhat = skor.volkan = 0; g.seriler.push({ id: `s${seri}`, no: seri, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' }); }
+    if (!konuk && ++skor[kazanan] >= 5) { seri++; skor.ferhat = skor.volkan = 0; g.seriler.push({ id: `s${seri}`, no: seri, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', olusturmaZamani: iso(dk) }); }
     if (r(10) === 0) { const b = iso(dk, 0); hamle('ilk-oyun', sec(IKI), { baslangic: b }); if (r(2)) hamle('mac-birakildi', sec(IKI), { baslangic: b }); else if (r(2)) dk += 400; } // bırakılan maç ve süren kilit
     for (const h of hesap().haklar) if (r(3)) { const kim = r(12) ? h.kim : K.rakip(h.kim); if (h.tur === 'simge') hamle('simge', kim, { hedef: r(8) ? h.seriId : 'yok', semt: r(8) ? sec(simgeler).id : 'yok' }); else hamle('big-fish', kim, { hedef: r(9) ? h.macId : 'yok', semt: r(6) ? sec([...K.bigFishSemtleri(hesap(), h.kim, semtler, oran), semtler[0].id]) : yer() }); }
     for (let n = r(7); n > 0; n--) { // satın alma: çoğu geçerli

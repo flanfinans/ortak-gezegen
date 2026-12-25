@@ -59,16 +59,16 @@ export const GECISLER = komsularJson.gecis as [string, string, 'kopru' | 'tunel'
 
 /** Dart maçının kurallara gereken alanları (DartMacDTO'nun parçası) */
 export type KuralMac = { id: string; seriId: string | null; oyuncu1: string; oyuncu2: string; skor1: number; skor2: number; kazanan: string; baslangic: string; bitis: string; silindi: boolean; /** oyun oyun kazanan (döküm bununla tutmalı) */ oyunlar?: number[] };
-export type KuralSeri = { id: string; no: number; oyuncu1: string; oyuncu2: string };
+export type KuralSeri = { id: string; no: number; oyuncu1: string; oyuncu2: string; olusturmaZamani?: string };
 
-/** Eski seri: leg skorları bilinmeyen, elle girilen sonuç. n: maç no · f, v: set · d: set değeri (TL) · o: ödendi · s: süren seri bu skordan başlar (seri kimliği) */
+/** Eski seri: leg skorları bilinmeyen, elle girilen sonuç. n: maç no · f, v: set · d: set değeri (TL) · o: ödendi · s: süren seri bu skordan başlar (seri kimliği; 'yeni': kayıttan sonra açılacak ilk seri) */
 export type EskiSonuc = { n: number; f: number; v: number; d: number; o: 0 | 1; s?: string };
 export type EskiTur = 'semt' | 'otel' | 'duello' | 'duello-geri' | 'duello-red' | 'kart';
-export type HamleTur = EskiTur | 'ev-sec' | 'al' | 'al-geri' | 'big-fish' | 'simge' | 'eski-sonuc' | 'eski-sonuc-sil' | 'ilk-oyun' | 'mac-birakildi' | 'dokum';
+export type HamleTur = EskiTur | 'ev-sec' | 'al' | 'al-geri' | 'big-fish' | 'simge' | 'eski-sonuc' | 'eski-sonuc-sil' | 'eski-odendi' | 'ilk-oyun' | 'mac-birakildi' | 'dokum';
 export const ESKI_TURLER: readonly string[] = ['semt', 'otel', 'duello', 'duello-geri', 'duello-red'];
 export type Hamle = {
   id: number; tur: HamleTur; kim: Taraf; zaman: string;
-  /** al: otel sayısı · al-geri, eski-sonuc-sil: hamle no · big-fish: maç · simge: seri */
+  /** al: otel sayısı · al-geri, eski-sonuc-sil, eski-odendi: hamle no · big-fish: maç · simge: seri */
   hedef?: string | null;
   /** al, big-fish: semt · ev-sec: Ferhat'ın evi · simge: yapı */
   semt?: string | null;
@@ -76,8 +76,8 @@ export type Hamle = {
   konan?: string | null;
   /** ilk-oyun / mac-birakildi / dokum: maçın başlangıç anı */
   baslangic?: string | null;
-  /** dokum: maçın dökümü (dokum.ts) · eski-sonuc: EskiSonuc */
-  veri?: Dokum | EskiSonuc | null;
+  /** dokum: maçın dökümü (dokum.ts) · eski-sonuc: EskiSonuc · eski-odendi: ödendi mi */
+  veri?: Dokum | EskiSonuc | { o: 0 | 1 } | null;
 };
 export type SehirOlayTuru = 'hava' | 'trafik' | 'kopru' | 'bogaz' | 'tanker' | 'mac-gunu' | 'konser' | 'festival' | 'elektrik' | 'su' | 'sira-disi';
 export const SEHIR_OLAY_TURLERI: SehirOlayTuru[] = ['hava', 'trafik', 'kopru', 'bogaz', 'tanker', 'mac-gunu', 'konser', 'festival', 'elektrik', 'su', 'sira-disi'];
@@ -104,7 +104,7 @@ export type OzelLeg = { /** 1–4: 2.–5. leg */ leg: number; /** bos: sahipsiz
 export type Baslik = { buyuk: string | null; ozel: OzelLeg | null };
 export type AtisTuru = 'double' | 'triple' | 'big-fish';
 export type Alim = { id: number; kim: Taraf; semt: string; adet: number; tutar: number; yarim: boolean; zaman: string; /** o ana kadar sayılan maç */ mac: number };
-export type EskiKayit = EskiSonuc & { id: number; kim: Taraf; zaman: string };
+export type EskiKayit = EskiSonuc & { id: number; kim: Taraf; zaman: string; /** ödendi işaretinin konduğu an */ oz?: string };
 /** Her olayın defterdeki karşılığı: k kasa · p otel [semt, kim, adet] · s sahibi değişen semt [semt, yeni, eski] */
 export type Fis = { k?: Partial<Record<Taraf, number>>; p?: [string, Taraf, number][]; s?: [string, Taraf | null, Taraf | null][] };
 export type Olay = Fis & { zaman: string } & (
@@ -461,10 +461,13 @@ export function eskiSonucAc(v: unknown): EskiSonuc | null {
   if (x.s !== undefined && (typeof x.s !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x.s) || x.f >= SERI_HEDEF || x.v >= SERI_HEDEF)) return null;
   return { n: x.n, f: x.f, v: x.v, d: x.d, o: x.o, ...(x.s ? { s: x.s } : {}) };
 }
+/** 'yeni' yazılmışsa kayıttan sonra açılan ilk seri (henüz açılmadıysa 'yeni') */
+const eskiSeri = (s: string, zaman: string, seriler: KuralSeri[]) => (s !== 'yeni' ? s : [...seriler].filter((x) => an(x.olusturmaZamani) > an(zaman)).sort((a, b) => a.no - b.no)[0]?.id ?? s);
 /** Silinmemiş eski sonuç kayıtları, yazılış sırasıyla (aynı numara ya da aynı seri için ilk yazılan) */
-export function eskiSonuclar(hamleler: Hamle[]): EskiKayit[] {
+export function eskiSonuclar(hamleler: Hamle[], seriler: KuralSeri[] = []): EskiKayit[] {
   const sil = new Set(hamleler.filter((h) => h.tur === 'eski-sonuc-sil').map((h) => Number(h.hedef))), l: EskiKayit[] = [];
-  for (const h of [...hamleler].filter((x) => x.tur === 'eski-sonuc').sort((a, b) => a.id - b.id)) { const v = eskiSonucAc(h.veri); if (v && !sil.has(h.id) && !l.some((x) => x.n === v.n || (v.s && x.s === v.s))) l.push({ ...v, id: h.id, kim: h.kim, zaman: h.zaman }); }
+  for (const h of [...hamleler].filter((x) => x.tur === 'eski-sonuc').sort((a, b) => a.id - b.id)) { const v = eskiSonucAc(h.veri); if (v?.s) v.s = eskiSeri(v.s, h.zaman, seriler); if (v && !sil.has(h.id) && !l.some((x) => x.n === v.n || (v.s && x.s === v.s))) l.push({ ...v, id: h.id, kim: h.kim, zaman: h.zaman }); }
+  for (const h of [...hamleler].filter((x) => x.tur === 'eski-odendi').sort((a, b) => a.id - b.id)) { const e = l.find((x) => x.id === Number(h.hedef) && x.id < h.id), o = (h.veri as { o?: unknown } | null)?.o; if (!e || (o !== 0 && o !== 1)) continue; e.o = o; if (o) e.oz = h.zaman; else delete e.oz; }
   return l;
 }
 
@@ -473,7 +476,7 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
   const tanim = new Map(semtler.map((s) => [s.id, s])), yapi = new Map(simgeler.filter((s) => s.tur !== 'ibadet').map((s) => [s.id, s])), bas = an(o.baslangic);
   const d: Durum = {
     semtler: Object.fromEntries(semtler.map((s) => [s.id, { sahip: null, ferhat: 0, volkan: 0 } as SemtDurum])), simgeler: {},
-    bakiye: { ferhat: o.baslangicBakiyesi, volkan: o.baslangicBakiyesi }, evler: { ferhat: null, volkan: null }, evSecen: null, evKilit: false, alimlar: [], eskiler: eskiSonuclar(g.hamleler), haklar: [], kilit: null, olaylar: [], reddedilen: [], sayilanMac: 0,
+    bakiye: { ferhat: o.baslangicBakiyesi, volkan: o.baslangicBakiyesi }, evler: { ferhat: null, volkan: null }, evSecen: null, evKilit: false, alimlar: [], eskiler: eskiSonuclar(g.hamleler, g.seriler), haklar: [], kilit: null, olaylar: [], reddedilen: [], sayilanMac: 0,
     etkiler: [], ekler: { ferhat: { yarim: 0, duelloRed: 0 }, volkan: { yarim: 0, duelloRed: 0 } }, itirazli: { ferhat: false, volkan: false }, yapiMac: {}, sonBuyuk: false, baskan: null, baskanlar: [], bas: null, an: bas,
   };
   const b = new Defter(d, semtler, o), setAkce = (m: KuralMac) => o.setAkce[Math.max(1, Math.min(5, Math.abs(m.skor1 - m.skor2)))];
@@ -510,7 +513,7 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
   // Yeni sürümle oynanan her maçın duyuruları başladığı andaki haritadan bulunur
   for (const m of maclar) if (acik.get(m.id)?.bas) isler.push({ t: an(m.baslangic), sira: 5, no: 0, kimlik: `b${m.id}`, bas: m.baslangic });
   if (g.canli && Number.isFinite(an(g.canli))) isler.push({ t: an(g.canli), sira: 6, no: 0, kimlik: 'canli', bas: g.canli });
-  const SIRA: Record<HamleTur, number> = { 'ilk-oyun': 0, 'mac-birakildi': 0, dokum: 0, duello: 1, 'duello-geri': 1, 'duello-red': 1, semt: 3, otel: 3, simge: 3, kart: 3, 'big-fish': 3, 'ev-sec': 3, al: 3, 'al-geri': 3, 'eski-sonuc': 1, 'eski-sonuc-sil': 1 };
+  const SIRA: Record<HamleTur, number> = { 'ilk-oyun': 0, 'mac-birakildi': 0, dokum: 0, duello: 1, 'duello-geri': 1, 'duello-red': 1, semt: 3, otel: 3, simge: 3, kart: 3, 'big-fish': 3, 'ev-sec': 3, al: 3, 'al-geri': 3, 'eski-sonuc': 1, 'eski-sonuc-sil': 1, 'eski-odendi': 1 };
   for (const h of g.hamleler) {
     const z = an(h.zaman); if (!Number.isFinite(z) || !Object.prototype.hasOwnProperty.call(SIRA, h.tur)) { d.reddedilen.push({ id: h.id, neden: 'gecersiz' }); continue; }
     // Ödül, maçından önce uygulanamaz (cihaz saati sunucudan ileride olabilir)
@@ -582,8 +585,9 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
       case 'mac-birakildi': if (d.kilit && an(d.kilit.baslangic) === an(h.baslangic)) d.kilit = null; return null;
       case 'eski-sonuc': {
         const v = eskiSonucAc(h.veri); if (!v) return 'gecersiz'; const e = d.eskiler.find((x) => x.id === h.id); if (!e) return g.hamleler.some((x) => x.tur === 'eski-sonuc-sil' && Number(x.hedef) === h.id) ? null : 'eski-var';
-        if (v.s && !g.seriler.some((s) => s.id === v.s)) return 'gecersiz'; b.kasa('ferhat', v.f * o.eskiSetAkce); b.kasa('volkan', v.v * o.eskiSetAkce); b.yaz({ tur: 'eski-sonuc', zaman: h.zaman, hamleId: h.id, no: v.n, skor: [v.f, v.v] }); return null;
+        if (v.s && v.s !== 'yeni' && !g.seriler.some((s) => s.id === v.s)) return 'gecersiz'; b.kasa('ferhat', v.f * o.eskiSetAkce); b.kasa('volkan', v.v * o.eskiSetAkce); b.yaz({ tur: 'eski-sonuc', zaman: h.zaman, hamleId: h.id, no: v.n, skor: [v.f, v.v] }); return null;
       }
+      case 'eski-odendi': { const y = (h.veri as { o?: unknown } | null)?.o; return y !== 0 && y !== 1 ? 'gecersiz' : g.hamleler.some((x) => x.tur === 'eski-sonuc' && x.id === Number(h.hedef) && x.id < h.id) && !g.hamleler.some((x) => x.tur === 'eski-sonuc-sil' && x.id < h.id && Number(x.hedef) === Number(h.hedef)) ? null : 'eski-yok'; }
       case 'eski-sonuc-sil': return g.hamleler.some((x) => x.tur === 'eski-sonuc' && x.id === Number(h.hedef) && x.id < h.id) && !g.hamleler.some((x) => x.tur === 'eski-sonuc-sil' && x.id < h.id && Number(x.hedef) === Number(h.hedef)) ? null : 'eski-yok';
       case 'ev-sec': return evSec(h, t);
       case 'al': {
