@@ -48,7 +48,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -57,7 +57,8 @@ export type EvAyar = {
 
 const SURUM_KALIBI = /^[0-9A-Za-z._-]{1,40}$/;
 const SON_CALISAN = 'ortak-gezegen:son-calisan';
-const VERI_AZAMI = 64 * 1024;
+const VERI_AZAMI = 64 * 1024, GORSEL_AZAMI = 512 * 1024;   // yalnız davetiye görselleri büyük olabilir
+const GORSELLI = new Set<string>(['izleyici-davetiye', 'davetiye-yaz', 'davetiye-indir']);
 const YEREL_AZAMI = { anahtar: 40, deger: 20_000, adet: 24 };
 const BASLAMA_SURESI = { sayfa: 8_000, srcdoc: 15_000 };  // betik çalışmaya başlamalı ("yuklendi")
 type Yol = keyof typeof BASLAMA_SURESI;
@@ -81,7 +82,7 @@ export function sokakAdresi(enlem: unknown, boylam: unknown): string | null {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${enlem.toFixed(6)},${boylam.toFixed(6)}`;
 }
 /** Davet bağlantısı: yalnız bu biçim paylaşılır */
-const DAVET_BAGLANTISI = /^https?:\/\/[a-z0-9.:-]{1,120}\/izle#[A-Za-z0-9_-]{22}$/i;
+const DAVET_BAGLANTISI = /^https?:\/\/[a-z0-9.:-]{1,120}\/izle(\?d=[A-Za-z0-9_-]{22})?#[A-Za-z0-9_-]{22}$/i, SON_DAVET = 'ortak-gezegen:son-davet';
 
 async function metin(url: string) {
   const r = await fetch(url, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -183,9 +184,9 @@ async function varlikIndir(url: string, v: { h: string; b: number }): Promise<Ar
 }
 
 /** Gelen isteğin verisi düz bir nesne ve makul boyutta mı */
-function veriGecerli(v: unknown): v is Record<string, unknown> {
+function veriGecerli(v: unknown, azami = VERI_AZAMI): v is Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
-  try { return JSON.stringify(v).length <= VERI_AZAMI; } catch { return false; }
+  try { return JSON.stringify(v).length <= azami; } catch { return false; }
 }
 
 export function ortakGezegenAc(a: EvAyar) {
@@ -224,11 +225,16 @@ export function ortakGezegenAc(a: EvAyar) {
   };
 
   // --- davet bağlantısı ve sokak görüntüsü: modül adres veremez, ikisini de ev sahibi bilir ya da kurar
-  let sonDavet: string | null = null, sokakKarti: HTMLElement | null = null;
+  let sonDavet: string | null = (() => { try { const b = sessionStorage.getItem(SON_DAVET); return b && DAVET_BAGLANTISI.test(b) ? b : null; } catch { return null; } })(), sokakKarti: HTMLElement | null = null;
   const paylas = async () => {
     if (!sonDavet) return { yol: 'olmadi' };
-    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Canlı maç', url: sonDavet }); return { yol: 'paylasildi' }; } } catch (e) { if ((e as Error).name === 'AbortError') return { yol: 'olmadi' }; }
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Ferhat – Volkan · Şimdi tıkla ve izle', url: sonDavet }); return { yol: 'paylasildi' }; } } catch (e) { if ((e as Error).name === 'AbortError') return { yol: 'olmadi' }; }
     try { await navigator.clipboard.writeText(sonDavet); return { yol: 'kopyalandi' }; } catch { return { yol: 'olmadi' }; }
+  };
+  /** Yalnız JPEG iner; dosyanın adını ev sahibi koyar */
+  const indir = (v: Record<string, unknown>) => {
+    if (typeof v.veri !== 'string' || !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(v.veri)) throw new Error('Görsel geçersiz.');
+    const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(v.veri), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })), b = document.createElement('a'); b.href = u; b.download = 'istanbul-dart-davetiye.jpg'; document.body.append(b); b.click(); b.remove(); setTimeout(() => URL.revokeObjectURL(u), 60_000); return { indi: true };
   };
   /** Dokunma izni çerçeveden panele geçmediyse (bazı tarayıcılar) panelin kendi düğmesi gösterilir; ona dokunan açar */
   const sokakAc = (v: Record<string, unknown>) => {
@@ -365,7 +371,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (m.tip !== 'istek' || typeof m.id !== 'string' || m.id.length > 60) return;
     const id = m.id, islem = m.islem as Islem;
     if (!ISLEMLER.includes(islem)) { cevap(id, false, 'Bu işleme izin yok.'); return; }
-    if (!veriGecerli(m.veri)) { cevap(id, false, 'İstek geçersiz ya da çok büyük.'); return; }
+    if (!veriGecerli(m.veri, GORSELLI.has(islem) ? GORSEL_AZAMI : VERI_AZAMI)) { cevap(id, false, 'İstek geçersiz ya da çok büyük.'); return; }
     if (islem === 'yerel-yaz') {
       const { anahtar, deger } = m.veri as { anahtar?: unknown; deger?: unknown };
       if (typeof anahtar !== 'string' || !/^[a-z0-9_:-]{1,40}$/i.test(anahtar) || (deger !== null && (typeof deger !== 'string' || deger.length > YEREL_AZAMI.deger))) { cevap(id, false, 'Geçersiz değer.'); return; }
@@ -378,6 +384,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (islem === 'ekran') { cevap(id, true, await ekranIsle(m.veri)); return; }
     if (islem === 'ekran-oku') { try { if (!okuyucu) throw new Error('Bu tarayıcı ekranı okuyamıyor.'); cevap(id, true, okuyucu.istek(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'izleyici-paylas') { cevap(id, true, await paylas()); return; }
+    if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
@@ -391,7 +398,7 @@ export function ortakGezegenAc(a: EvAyar) {
     }
     try {
       const c = await a.islem(islem, m.veri);
-      if (islem === 'izleyici-davet') { const b = (c as { baglanti?: unknown })?.baglanti; if (typeof b !== 'string' || !DAVET_BAGLANTISI.test(b)) throw new Error('Davet bağlantısı geçersiz.'); sonDavet = b; }
+      if (islem === 'izleyici-davet') { const b = (c as { baglanti?: unknown })?.baglanti; if (typeof b !== 'string' || !DAVET_BAGLANTISI.test(b)) throw new Error('Davet bağlantısı geçersiz.'); sonDavet = b; try { sessionStorage.setItem(SON_DAVET, b); } catch { /* sayfa yenilenirse bağlantı yeniden kurulamaz */ } }
       cevap(id, true, c);
     } catch (err) { cevap(id, false, (err as Error)?.message || 'İşlem yapılamadı.'); }
   };

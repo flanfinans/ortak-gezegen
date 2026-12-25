@@ -55,7 +55,7 @@ const isle = (ag) => async (istek, cevap) => {
   if (ag && istek.method === 'POST' && yol !== '/izle/bak') return ver(403, { 'Content-Type': TUR.json }, JSON.stringify({ hata: 'Telefon denemesi yalnız izlemek içindir. Taraf seçmeyi bilgisayardaki izleyici sayfasında dene.' }));
   // Yazan tek iki yol: izleyicinin seçimi (/izle) ve bu bilgisayardaki oyuncunun davetleri (/deneme/izleyici)
   if (yol === '/izle' || yol.startsWith('/izle/') || (yol === '/deneme/izleyici' && istek.method === 'POST')) {
-    const g = istek.method === 'POST' ? await govdeOku(istek).catch(() => null) : null; if (istek.method === 'POST' && !g) return ver(413, {}, 'çok büyük');
+    const g = istek.method === 'POST' ? await govdeOku(istek, ...(yol === '/deneme/izleyici' ? [1 << 20] : [])).catch(() => null) : null; if (istek.method === 'POST' && !g) return ver(413, {}, 'çok büyük');
     if (yol === '/deneme/izleyici') { const c = await izleyici.oyuncu(istek, g); return ver(c.kod, { 'Content-Type': TUR.json }, JSON.stringify(c.veri)); }
     const c = await izleyici.acik(istek, g); return c ? ver(c.status, Object.fromEntries(c.headers), Buffer.from(await c.arrayBuffer())) : ver(404, {}, 'yok');
   }

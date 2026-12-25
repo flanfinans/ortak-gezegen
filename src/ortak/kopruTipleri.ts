@@ -10,7 +10,7 @@ import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
 import type { EskiSonuc, Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
 import type { Dokum } from './istanbul/dokum';
-import type { Adlar, Izleyen, Sayi, Yayin } from './istanbul/izleyici';
+import type { Adlar, GorselAd, Izleyen, Sayi, Yayin } from './istanbul/izleyici';
 import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
@@ -83,6 +83,12 @@ export type IslemVeri = {
   'izleyici-kapat': Record<string, never>;
   /** Son davetin bağlantısını paylaşır ya da panoya koyar; ev sahibinin içinde biter (modül metin veremez) */
   'izleyici-paylas': Record<string, never>;
+  /** Açık davete davetiye görseli (JPEG, base64) ve başlama saati (ms; 0: saatsiz) ekler */
+  'izleyici-davetiye': { yatay?: string; dikey?: string; saat?: number };
+  /** Davetiyenin kaynak görselleri: oyuncu fotoğrafları ve hazır görseller. veri null: siler */
+  'davetiye-liste': Record<string, never>; 'davetiye-oku': { ad: GorselAd }; 'davetiye-yaz': { ad: GorselAd; veri: string | null };
+  /** Dikey davetiyeyi telefona ya da bilgisayara indirir; ev sahibinin içinde biter */
+  'davetiye-indir': { veri: string };
   /** Google Sokak Görünümü: modül yalnız enlem ve boylam verir, sınırı ve bağlantıyı ev sahibi kurar */
   sokak: { enlem: number; boylam: number };
   /** Ortak canlı maç ('canli' yeteneği). Kim olduğunu sunucu oturumdan bilir. Açık maç varsa yenisi açılmaz, ona katılınır. ba: ilk oyuna başlayan, u: yeni seri için maç değeri */
@@ -103,7 +109,8 @@ export type IslemCevap = {
   'istanbul-hamle': { id: number };
   ekran: { tam: boolean; uyanik: boolean };
   'ekran-oku': { durum: 'kapali' | 'seciliyor' | 'calisiyor' };
-  'izleyici-davet': { baglanti: string; kapanir: number };
+  'izleyici-davet': { baglanti: string; kapanir: number; /** davetiye görseli eklenebilir (istanbul-2.sql) */ davetiye?: boolean };
+  'izleyici-davetiye': unknown; 'davetiye-liste': { ad: GorselAd; an: number }[]; 'davetiye-oku': { veri: string | null }; 'davetiye-yaz': { ad: GorselAd; an: number }[]; 'davetiye-indir': { indi: boolean };
   'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen } | { acik: false };
   'izleyici-kapat': unknown;
   'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
@@ -111,7 +118,7 @@ export type IslemCevap = {
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
 
 // ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
 /** 1 Ferhat, 2 Volkan */

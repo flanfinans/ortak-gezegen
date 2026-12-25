@@ -4,6 +4,7 @@
  *
  *   GET  /izle            sayfa (davet kodu adreste "#" sonrasındadır; sunucu kayıtlarına ve başka sitelere gitmez)
  *   GET  /izle/izle.js    /izle/izle.css
+ *   GET  /izle/d/<kod>.jpg               davetiye (yatay, bağlantının önizlemesi) · <kod>-dikey.jpg
  *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
  *   POST /izle/cik  {k, b}               sayfa kapandı
@@ -17,6 +18,8 @@ export type IzleyiciDeposu = {
   bak(kod: string, kimlik: string | null): Promise<Bakis | null>;
   /** Kim izliyor, kim çıktı; eski veritabanında yoktur */
   nabiz?(kod: string, gelen: string[], cikan: string[]): Promise<unknown>;
+  /** Davetiye görseli (JPEG, base64); adresindeki gizli kodla */
+  gorsel?(kod: string, dikey: boolean): Promise<string | null>;
   sec(kod: string, kimlik: string, ad: string, taraf: string): Promise<{ ok: true } | { ok: false; neden: SecNeden }>;
 };
 export type IzleyiciAyar = {
@@ -29,6 +32,9 @@ export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/
 const GOVDE_AZAMI = 1024;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
+const GORSEL_YOLU = /^\/izle\/d\/([A-Za-z0-9_-]{22})(-dikey)?\.jpg$/;
+/** Bağlantı önizlemesi: sunucudan düz HTML. d: davetiyenin gizli kodu (yoksa etiket yazılmaz) */
+export const izleHtml = (koken: string, d: string | null) => (d && KOD.test(d) ? IZLE_HTML.replace('<title>Canlı maç · İstanbul</title>', `<title>Ferhat – Volkan · Şimdi tıkla ve izle</title><meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:title" content="Ferhat – Volkan · Şimdi tıkla ve izle"><meta property="og:description" content="İstanbul Dart Şampiyonası, canlı."><meta property="og:url" content="${koken}/izle?d=${d}"><meta property="og:image" content="${koken}/izle/d/${d}.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`) : IZLE_HTML);
 export const IZLE_HTML = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#05080c"><meta name="robots" content="noindex"><title>Canlı maç · İstanbul</title><link rel="stylesheet" href="/izle/izle.css"></head><body><div id="kok"></div><script src="/izle/izle.js"></script></body></html>`;
 
 /** Kayan pencere sayacı: anahtar başına süre içinde en çok n istek; bellek sınırlı */
@@ -64,7 +70,7 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   };
   /** adres: isteğin geldiği IP (panel, güvendiği vekilin başlığından verir) */
   return async function isle(i: Request, adres: string): Promise<Response | null> {
-    const yol = new URL(i.url).pathname.replace(/\/$/, ''); if (!IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
+    const yol = new URL(i.url).pathname.replace(/\/$/, ''); const gy = GORSEL_YOLU.exec(yol); if (!gy && !IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
     if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
     if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik') {
       if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
@@ -87,7 +93,12 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       if (!s.ok) { if (s.neden === 'davet-yok') sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(s.neden === 'davet-yok' ? 404 : 409, { hata: SEC_METNI[s.neden] ?? SEC_METNI.gecersiz }); } return json(200, { ok: true });
     }
     if (i.method !== 'GET' && i.method !== 'HEAD') return json(405, { hata: 'yöntem' });
-    if (yol === '/izle') return new Response(IZLE_HTML, { headers: { ...ORTAK, 'Content-Type': 'text/html; charset=utf-8' } });
+    if (gy) {
+      if (sinir.dolu(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+      const g = await a.depo.gorsel?.(gy[1], !!gy[2]); if (!g) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: 'yok' }); }
+      return new Response(Uint8Array.from(atob(g), (c) => c.charCodeAt(0)), { headers: { ...ORTAK, 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
+    }
+    if (yol === '/izle') return new Response(izleHtml(new URL(i.url).origin, new URL(i.url).searchParams.get('d')), { headers: { ...ORTAK, 'Content-Type': 'text/html; charset=utf-8' } });
     const ad = yol.endsWith('.js') ? 'izle.js' : 'izle.css';
     try { return new Response(await a.dosya(ad), { headers: { ...ORTAK, 'Content-Type': ad === 'izle.js' ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8' } }); } catch { return json(503, { hata: 'Sayfa hazır değil.' }); }
   };

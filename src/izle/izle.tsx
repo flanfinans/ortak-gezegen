@@ -106,7 +106,7 @@ function Sayfa({ kod }: { kod: string }) {
         {kaz ? <div className={`iz-kazanan ${kaz}`}><p><Isaret kim={kaz} />{adi(kaz)} kazandı</p>{v.yayin.y && <p className="iz-ev">{simgeBul(v.yayin.y).ad} artık {adi(kaz)}’ın.</p>}{v.yayin.ev && <p className="iz-ev">{adi(kaz)} tribünü {semtBul(v.yayin.ev).ad} semtine 1 ev ekledi.</p>}{v.adlar && ([kaz, kaz === 'ferhat' ? 'volkan' : 'ferhat'] as Taraf[]).map((t) => v.adlar![t].length > 0 && <p key={t} className={`iz-adlar ${t}`}><b>{adi(t)} tribünü</b>{v.adlar![t].join(', ')}</p>)}
           <table><tbody>{([['Ortalama', (n: No) => (d.ist[n].ok ? ondalik(ortalama(d.ist[n])) : '–')], ['180', (n: No) => d.ist[n].yuzSeksen], ['En yüksek bitiriş', (n: No) => (d.ist[n].bitisler.length ? Math.max(...d.ist[n].bitisler) : '–')]] as [string, (n: No) => string | number][]).map(([a, f]) => <tr key={a}><td>{f(1)}</td><th scope="row">{a}</th><td>{f(2)}</td></tr>)}</tbody></table></div>
           : <><NeIcin y={v.yayin} leg={d.skor[1] + d.skor[2]} /><div className="iz-tahta">{kolon(1)}{kolon(2)}</div></>}
-      </> : <p className="iz-bekle">Maç başlayınca skor kendiliğinden burada belirir.</p>}
+      </> : <p className="iz-bekle">{v.saat && v.saat > Date.now() - 600_000 ? <b>Maç {new Date(v.saat).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}’{saatEki(v.saat)} başlıyor.</b> : null} Maç başlayınca skor kendiliğinden burada belirir.</p>}
       <Secim v={v} kod={kod} kimlik={kimlik} onSecti={() => hemen.current()} />
       {top > 0 && <div className="iz-tribun-cubuk" role="img" aria-label={`Ferhat ${v.sayi.ferhat}, Volkan ${v.sayi.volkan} taraftar`}><span className="ferhat">{v.sayi.ferhat}</span><i><b style={{ width: `${(v.sayi.ferhat / top) * 100}%` }} /></i><span className="volkan">{v.sayi.volkan}</span></div>}
       {v.yayin && <Harita y={v.yayin} />}
@@ -115,6 +115,16 @@ function Sayfa({ kod }: { kod: string }) {
     </>
   );
 }
+/** 21.00’de, 20.30’da: saatin okunuşuna göre */
+const saatEki = (ms: number) => { const d = new Date(ms), n = d.getMinutes() || d.getHours(), S = ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'], O: Record<number, string> = { 0: 'da', 10: 'da', 20: 'de', 30: 'da', 40: 'ta', 50: 'de' }; return n % 10 ? S[n % 10] : O[n]; };
+/** Önce davetiye, üstünde büyük "Canlı izle"; davetiyeyi bir kez geçen aynı davette doğrudan skora gelir */
+function Davetiye({ d, onGec }: { d: string; onGec: () => void }) {
+  return <main className="iz-davetiye" onClick={onGec}><picture><source media="(min-aspect-ratio: 1/1)" srcSet={`/izle/d/${d}.jpg`} /><img src={`/izle/d/${d}-dikey.jpg`} alt="İstanbul Dart Şampiyonası, Ferhat karşı Volkan" onError={onGec} /></picture><button type="button" autoFocus onClick={onGec}>Canlı izle</button></main>;
+}
+function Giris({ kod }: { kod: string }) {
+  const d = new URLSearchParams(location.search).get('d') ?? '', [gecti, setGecti] = useState(() => { try { return !KOD.test(d) || sessionStorage.getItem('davetiye') === d; } catch { return !KOD.test(d); } });
+  return gecti ? <Sayfa kod={kod} /> : <Davetiye d={d} onGec={() => { try { sessionStorage.setItem('davetiye', d); } catch { /* bir daha görünür */ } setGecti(true); }} />;
+}
 const kod = location.hash.slice(1);
-createRoot(document.getElementById('kok')!).render(<StrictMode>{KOD.test(kod) ? <Sayfa kod={kod} /> : <div className="iz-bos"><h1>Davet bulunamadı</h1><p>Televizyondaki QR kodu yeniden okut.</p></div>}</StrictMode>);
+createRoot(document.getElementById('kok')!).render(<StrictMode>{KOD.test(kod) ? <Giris kod={kod} /> : <div className="iz-bos"><h1>Davet bulunamadı</h1><p>Televizyondaki QR kodu yeniden okut.</p></div>}</StrictMode>);
 addEventListener('hashchange', () => location.reload());

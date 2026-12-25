@@ -1,6 +1,6 @@
 -- İstanbul oyunu · ikinci yayın. GERÇEK VERİTABANINDA ÇALIŞTIRILMADI; yerelde sınandı: node inceleme/sql-dene.mjs
 -- Önce yayin/istanbul.sql çalışmış olmalı. İkinci kez çalıştırmak zarar vermez; oyun kaydı silinmez.
--- (Yalnız izleyicilerin takma adı ve izleme saatleri davetten 24 saat sonra silinir; dökümdeki taraftar adları kalır.)
+-- (Yalnız izleyicilerin takma adı, izleme saatleri ve davetiye görseli maçtan sonra en geç 24 saatte silinir; dökümdeki taraftar adları kalır.)
 -- DİKKAT: yayin/istanbul.sql bundan SONRA yeniden çalıştırılırsa eski işlevler geri gelir; ardından bu dosya yine çalıştırılır.
 -- Bu dosya çalışmadan yeni modül yayınlanırsa oyun eskisi gibi çalışır, yalnız yeni düğmeler görünmez.
 -- Geri alma: yayin/istanbul-geri-al.sql (bütün oyunu kapatır, kayıt silinmez).
@@ -486,6 +486,102 @@ begin
   return new;
 end $$;
 
+-- ============================ 6. DAVETİYE (GOREV-5, bölüm 7i) ============================
+-- Kaynak görseller bir kez panelden yüklenir: iki oyuncunun fotoğrafı ve dört hazır görsel. Yalnız iki taraf okur, istenince silinir.
+create table if not exists public.ortak_istanbul_gorseller (
+  ad   text primary key check (ad in ('ferhat','volkan','yatay','dikey','yatay-final','dikey-final')),
+  veri text not null check (char_length(veri) <= 490000 and veri ~ '^/9j/[A-Za-z0-9+/]+={0,2}$'),          -- JPEG, base64
+  kim  text not null,
+  an   timestamptz not null default clock_timestamp()
+);
+-- Bir davetin davetiyesi: bağlantının önizlemesi (yatay) ve sayfada görünen dikey hali. Adresindeki gizli kodun yalnız özeti durur
+create table if not exists public.ortak_istanbul_davetiyeler (
+  davet_id bigint primary key references public.ortak_istanbul_davetler(id),
+  ozet     text not null unique,
+  yatay    text check (char_length(yatay) <= 400000 and yatay ~ '^/9j/[A-Za-z0-9+/]+={0,2}$'),
+  dikey    text check (char_length(dikey) <= 490000 and dikey ~ '^/9j/[A-Za-z0-9+/]+={0,2}$')
+);
+alter table public.ortak_istanbul_gorseller enable row level security;
+alter table public.ortak_istanbul_davetiyeler enable row level security;
+revoke all on public.ortak_istanbul_gorseller, public.ortak_istanbul_davetiyeler from public, anon, authenticated;
+alter table public.ortak_istanbul_davetler add column if not exists saat timestamptz;      -- söylenen başlama saati; yalnız sayfada yazar
+
+-- Davetin en geç kapanacağı an: açıldıktan 12 saat, saat söylendiyse o saatten 6 saat sonra
+create or replace function public.ortak_istanbul_davet_azami(p_acildi timestamptz, p_saat timestamptz) returns timestamptz
+  language sql immutable set search_path = '' as $$ select greatest(p_acildi + interval '12 hours', p_saat + interval '6 hours') $$;
+
+create or replace function public.ortak_istanbul_gorsel_liste() returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if public.ortak_istanbul_ben() is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('ad', g.ad, 'an', public.ortak_istanbul_ms(g.an)) order by g.ad collate "C") from public.ortak_istanbul_gorseller g), '[]'::jsonb);
+end $$;
+create or replace function public.ortak_istanbul_gorsel_oku(p_ad text) returns text
+  language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if public.ortak_istanbul_ben() is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
+  return (select g.veri from public.ortak_istanbul_gorseller g where g.ad = p_ad);
+end $$;
+-- p_veri boşsa siler
+create or replace function public.ortak_istanbul_gorsel_yaz(p_ad text, p_veri text) returns jsonb
+  language plpgsql security definer set search_path = ''
+as $$
+declare ben text := lower(public.ortak_istanbul_ben());
+begin
+  if ben is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
+  if p_ad is null or p_ad not in ('ferhat','volkan','yatay','dikey','yatay-final','dikey-final') or (p_veri is not null and (char_length(p_veri) not between 100 and 490000 or p_veri !~ '^/9j/[A-Za-z0-9+/]+={0,2}$')) then raise exception 'Görsel geçersiz.'; end if;
+  if p_ad in ('ferhat','volkan') and p_ad <> ben then raise exception 'Herkes yalnız kendi fotoğrafını değiştirebilir.'; end if;
+  if p_veri is null then delete from public.ortak_istanbul_gorseller where ad = p_ad;
+  else insert into public.ortak_istanbul_gorseller as g (ad, veri, kim) values (p_ad, p_veri, ben) on conflict (ad) do update set veri = excluded.veri, kim = excluded.kim, an = clock_timestamp(); end if;
+  return public.ortak_istanbul_gorsel_liste();
+end $$;
+
+-- Açık davete görsel ve saat ekler; boş gelen alan değişmez. p_gorsel: resim adresinin gizli kodu (panel sunucusu üretir) · p_saat: ms, 0 saatsiz
+create or replace function public.ortak_istanbul_davet_ek(p_gorsel text, p_yatay text, p_dikey text, p_saat bigint) returns boolean
+  language plpgsql security definer set search_path = ''
+as $$
+declare d public.ortak_istanbul_davetler; t timestamptz := clock_timestamp(); s timestamptz;
+begin
+  if public.ortak_istanbul_ben() is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
+  select * into d from public.ortak_istanbul_davetler order by id desc limit 1 for update;
+  if not found or d.iptal or d.kapanir <= t then return false; end if;
+  if p_gorsel is not null then
+    if p_gorsel !~ '^[A-Za-z0-9_-]{22}$' then raise exception 'Davetiye geçersiz.'; end if;
+    insert into public.ortak_istanbul_davetiyeler (davet_id, ozet) values (d.id, public.ortak_istanbul_ozet(p_gorsel)) on conflict (davet_id) do update set ozet = excluded.ozet, yatay = null, dikey = null;
+  end if;
+  if p_yatay is not null or p_dikey is not null then
+    if char_length(coalesce(p_yatay, '')) > 400000 or char_length(coalesce(p_dikey, '')) > 490000 or coalesce(p_yatay, '/9j/aa') !~ '^/9j/[A-Za-z0-9+/]+={0,2}$' or coalesce(p_dikey, '/9j/aa') !~ '^/9j/[A-Za-z0-9+/]+={0,2}$' then raise exception 'Davetiye geçersiz.'; end if;
+    update public.ortak_istanbul_davetiyeler set yatay = coalesce(p_yatay, yatay), dikey = coalesce(p_dikey, dikey) where davet_id = d.id;
+    if not found then raise exception 'Davetiye geçersiz.'; end if;
+  end if;
+  if p_saat is not null then
+    if p_saat <> 0 then s := to_timestamp(p_saat / 1000.0); if s < t - interval '1 hour' or s > t + interval '18 hours' then raise exception 'Saat geçersiz.'; end if; end if;
+    update public.ortak_istanbul_davetler set saat = s, surum = surum + 1, kapanir = case when bitti then kapanir else public.ortak_istanbul_davet_azami(acildi, s) end where id = d.id;
+  end if;
+  return true;
+end $$;
+-- Resim adresinden, oturumsuz: yalnız gizli kodunu bilen
+create or replace function public.ortak_istanbul_izle_gorsel(p_gorsel text, p_dikey boolean) returns text
+  language sql stable security definer set search_path = '' as $$
+  select case when p_dikey then g.dikey else g.yatay end from public.ortak_istanbul_davetiyeler g join public.ortak_istanbul_davetler d on d.id = g.davet_id
+   where p_gorsel ~ '^[A-Za-z0-9_-]{22}$' and g.ozet = public.ortak_istanbul_ozet(p_gorsel) and d.kapanir > clock_timestamp() - interval '12 hours' $$;
+
+create or replace function public.ortak_istanbul_izle_bak(p_kod text, p_kimlik text default null) returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+declare d public.ortak_istanbul_davetler; i public.ortak_istanbul_izleyiciler;
+begin
+  if p_kod is null or p_kod !~ '^[A-Za-z0-9_-]{22}$' then return null; end if;
+  select * into d from public.ortak_istanbul_davetler where ozet = public.ortak_istanbul_ozet(p_kod) and not iptal and kapanir > clock_timestamp();
+  if not found then return null; end if;
+  if p_kimlik ~ '^[A-Za-z0-9_-]{22}$' then select * into i from public.ortak_istanbul_izleyiciler where davet_id = d.id and kimlik = public.ortak_istanbul_ozet(p_kimlik); end if;
+  return jsonb_build_object('surum', d.surum, 'yayin', d.yayin, 'kilit', d.kilit, 'bitti', d.bitti, 'kapanir', public.ortak_istanbul_ms(d.kapanir), 'saat', public.ortak_istanbul_ms(d.saat),
+    'sayi', public.ortak_istanbul_davet_sayi(d.id), 'adlar', case when d.bitti then public.ortak_istanbul_davet_adlar(d.id) end,
+    'ben', case when i.id is not null then jsonb_build_object('ad', i.ad, 'taraf', i.taraf) end);
+end $$;
+
 -- ============================ 5. KİM İZLİYOR (GOREV-5, bölüm 2) ============================
 -- Yalnız davet, gizli kimliğin özeti ve saatler; IP, cihaz, konum yok. Kurallar src/ortak/istanbul/izleyici.ts → nabiz, izleyen ile aynı.
 create table if not exists public.ortak_istanbul_izleme (
@@ -541,13 +637,14 @@ begin
   return true;
 end $$;
 
--- İzleyici kayıtları 24 saatten uzun durmaz (dökümdeki taraftar adları ayrıdır). Panel açıkken dakikada bir çağrılır.
+-- İzleyici kayıtları ve davetiye, davet kapandıktan 12 saat sonra silinir: maçtan sonra 24 saati geçmez (dökümdeki taraftar adları ayrıdır). Panel açıkken dakikada bir çağrılır.
 create or replace function public.ortak_istanbul_izleme_temizle() returns void
   language plpgsql security definer set search_path = ''
 as $$
 begin
-  delete from public.ortak_istanbul_izleme where davet_id in (select id from public.ortak_istanbul_davetler where acildi < clock_timestamp() - interval '24 hours');
-  delete from public.ortak_istanbul_izleyiciler where davet_id in (select id from public.ortak_istanbul_davetler where acildi < clock_timestamp() - interval '24 hours');
+  delete from public.ortak_istanbul_izleme where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
+  delete from public.ortak_istanbul_izleyiciler where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
+  delete from public.ortak_istanbul_davetiyeler where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
 end $$;
 -- Panel hiç açılmazsa da silinsin: zamanlayıcı eklentisi kuruluysa saatte bir (kurulu değilse yukarıdaki yeter)
 do $$
@@ -606,8 +703,8 @@ begin
     if d.mac_baslangic <> b then return jsonb_build_object('acik', false); end if;   -- davet başka maçın
     bitti_ := greatest(skor[1], skor[2]) >= 5;
     if oyun > 0 then d.kilit := true; end if;                                        -- kilit geri açılmaz
-    if bitti_ and not d.bitti then d.kapanir := least(d.acildi + interval '12 hours', clock_timestamp() + interval '2 hours');
-    elsif not bitti_ and d.bitti then d.kapanir := d.acildi + interval '12 hours'; end if;
+    if bitti_ and not d.bitti then d.kapanir := least(public.ortak_istanbul_davet_azami(d.acildi, d.saat), clock_timestamp() + interval '2 hours');
+    elsif not bitti_ and d.bitti then d.kapanir := public.ortak_istanbul_davet_azami(d.acildi, d.saat); end if;
     update public.ortak_istanbul_davetler set mac_baslangic = d.mac_baslangic, kilit = d.kilit, bitis = case when not bitti_ then null when bitti then bitis else clock_timestamp() end, bitti = bitti_, kapanir = d.kapanir, yayin = y,
            surum = surum + case when yayin is distinct from y then 1 else 0 end where id = d.id;
   end if;
@@ -625,8 +722,10 @@ begin
   end loop;
 end $$;
 grant execute on function public.ortak_istanbul_ben(), public.ortak_istanbul_davet_ac(text), public.ortak_istanbul_davet_iptal(),
-  public.ortak_istanbul_davet_yay(jsonb), public.ortak_istanbul_hava_yaz(jsonb), public.ortak_istanbul_canli_ac(int, text, int),
+  public.ortak_istanbul_davet_yay(jsonb), public.ortak_istanbul_davet_ek(text, text, text, bigint), public.ortak_istanbul_gorsel_liste(), public.ortak_istanbul_gorsel_oku(text),
+  public.ortak_istanbul_gorsel_yaz(text, text), public.ortak_istanbul_hava_yaz(jsonb), public.ortak_istanbul_canli_ac(int, text, int),
   public.ortak_istanbul_canli_bak(int, boolean), public.ortak_istanbul_canli_yaz(bigint, int, text, jsonb) to authenticated;
-grant execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text), public.ortak_istanbul_izle_nabiz(text, text[], text[]) to anon, authenticated;
+grant execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text), public.ortak_istanbul_izle_nabiz(text, text[], text[]),
+  public.ortak_istanbul_izle_gorsel(text, boolean) to anon, authenticated;
 
 commit;

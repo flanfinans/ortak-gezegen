@@ -9,6 +9,7 @@ import type { Bakis } from '../motor/kamera';
 import { Etiketler } from './etiket';
 import { Yonetmen, semtBakisi, yapiBakisi, type SahneBilgi } from './yonetmen';
 import { useOyun } from './oyun';
+import { serilerim } from './seriler';
 import { SIMGE_YER, SIRA, YERLER, adi, adinin, kiraAraligi, olayKimlik, otelKimin, para, renkler, semtBul, varlikOzeti, yansit, type FishHak, type SimgeHak } from './mantik';
 import { Ikon, Isaret } from './parca';
 import { Arama, Baskanlik, BigFishSecimi, EvSecimi, Gecmis, Genisle, SimgeSecimi, Tapu, olayMetni, olayYeriVar, VarlikPaneli, type Adaylar } from './paneller';
@@ -64,10 +65,12 @@ export function Istanbul({ ev, ortak: ortakGelen, davetler, giris, onMacta, gece
   useEffect(() => { onMacta(!!mac); return () => onMacta(false); }, [!!mac, onMacta]); // eslint-disable-line react-hooks/exhaustive-deps
   const [davetAcik, setDavetAcik] = useState(false);
   const iz = useIzleyiciler();
+  /** Kazanılınca seriyi bitirecek set mi (davetiyede "Final Maçı") */
+  const finalMi = () => { const s = serilerim(oyun); return Math.max(s.skor('ferhat'), s.skor('volkan')) >= 4; };
   const macBitir = (kaydedildi: boolean, birakildi = false) => { if (macRef.current?.ortak) yerelBellek.yaz(ORTAK, null); if (kaydedildi) iz.birak(); else if (birakildi && iz.davet) void iz.iptal(); setMac(null); const m = motor.current; m?.S.zamanSec(zamanRef.current); if (m) { const s = m.S.kamera.su; m.S.kamera.git({ x: s.x, z: s.z, uz: 1600, az: s.az, eg: 0.36 }, az ? 0.01 : 2.4); } if (kaydedildi) { izle.current = true; setIzleSay((k) => k + 1); } };
   useEffect(() => kopru.durumDinle((d) => { if (deneme && d.deneme) setKomut((k) => (k?.no === d.deneme!.no ? k : d.deneme!)); }), [deneme]);
   useEffect(() => { if (komut?.ad === 'buyuk' && !macRef.current && hazir && oyun.hazir) { let z = Date.now(); for (let i = 0; i < 400 && !macBasligi(oyun.durum, new Date(z).toISOString()).buyuk; i++) z--; macBasla([{ tur: 'mac-basladi', zaman: z, oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'elle', ucret: 2000 }); }
-    if (komut?.ad === 'mac' && !macRef.current && hazir && oyun.hazir) macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'sim', ucret: 2000 }); if (komut?.ad === 'izleyici' && hazir && !iz.davet) void iz.ac(); }, [komut, hazir, oyun.hazir]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (komut?.ad === 'mac' && !macRef.current && hazir && oyun.hazir) macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [adi('ferhat'), adi('volkan')], baslayan: 1, puan: 501 }], { kaynak: 'sim', ucret: 2000 }); if (komut?.ad === 'izleyici' && hazir && !iz.davet) void iz.ac({ final: finalMi(), saat: null }); }, [komut, hazir, oyun.hazir]); // eslint-disable-line react-hooks/exhaustive-deps
   // deneme çubuğu hangi düğmenin işe yaradığını bilsin
   useEffect(() => { if (!deneme) return; yerelBellek.yaz('ist-ekran', mac ? 'mac' : hazir ? 'sehir' : null); return () => yerelBellek.yaz('ist-ekran', null); }, [deneme, !!mac, hazir]); // eslint-disable-line react-hooks/exhaustive-deps
   // —— yaşayan şehir: hava, süren olaylar, sokak görüntüsü
@@ -209,7 +212,7 @@ export function Istanbul({ ev, ortak: ortakGelen, davetler, giris, onMacta, gece
           {panel.tur === 'ev-sec' && <EvSecimi oyun={oyun} onKapat={kapa} onBak={bak} mesgul={mesgul} hata={islemHata} onAl={(v) => void gonder(() => oyun.hamle({ tur: 'ev-sec', ...v }), kapa)} />}
           {panel.tur === 'big-fish' && fishHak && <BigFishSecimi oyun={oyun} hak={fishHak} onKapat={kapa} onBak={bak} onAdaylar={setAdaylar} mesgul={mesgul} hata={islemHata} onAl={(semt) => void gonder(() => oyun.hamle({ tur: 'big-fish', hedef: fishHak.macId, semt }), kapa)} />}
           {panel.tur === 'simge' && simgeHak && <SimgeSecimi oyun={oyun} hak={simgeHak} onKapat={kapa} onBak={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} mesgul={mesgul} hata={islemHata} onAl={(semt) => void gonder(() => oyun.hamle({ tur: 'simge', hedef: simgeHak.seriId, semt }), kapa)} />}
-          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} ortak={ortak ? ortakBasla : null} suren={ortakMac ? { ad: adi(ortakMac.acan), katil: () => ortagaGir(false), izle: () => ortagaGir(true) } : null} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} /></>}</Hazirlik>}
+          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} ortak={ortak ? ortakBasla : null} suren={ortakMac ? { ad: adi(ortakMac.acan), katil: () => ortagaGir(false), izle: () => ortagaGir(true) } : null} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} final={finalMi()} ben={oyun.ben} s={oyun.s} /></>}</Hazirlik>}
           {panel.tur === 'varlik' && <VarlikPaneli ilk={panel.kim} onTaraf={(kim) => setPanel({ tur: 'varlik', kim })} oyun={oyun} ozet={ozet} bakiye={{ ferhat: kasa('ferhat'), volkan: kasa('volkan') }} rozetler={rozetler} baskan={gorunen.baskan} onBaskan={() => setPanel({ tur: 'baskan' })} onKapat={kapa} onSemt={(id) => semtAc(id)} onSimge={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} />}
           {panel.tur === 'baskan' && <Baskanlik oyun={oyun} ozet={ozet} onKapat={kapa} />}
           {panel.tur === 'gecmis' && <Gecmis oyun={oyun} onKapat={kapa} onIzle={tekrarIzle} />}
