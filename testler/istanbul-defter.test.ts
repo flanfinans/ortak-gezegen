@@ -1,7 +1,7 @@
 /** Defter: elle girilen eski seriler, eski skordan başlayan seri, seri değeri ve eski setlerin akçe dökümü. Tutarlar uydurmadır. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bozukEski, eskiDokum, serilerim } from '../src/istanbul/arayuz/seriler';
+import { bozukEski, dartSerileri, eskiDokum, serilerim } from '../src/istanbul/arayuz/seriler';
 import { dartBorclar, type DartMacDTO, type DartSeriDTO } from '../src/ortak/dart';
 import type { EskiKayit } from '../src/ortak/istanbul/kurallar';
 
@@ -20,4 +20,13 @@ test('eski skordan başlayan seri 5’te biter; tutar set farkı × değer, sonr
 });
 test('silinen ya da düzeltilen eski set dökümden düşer; aynı an iki kez yazılmışsa bir sayılır, bozuk kayıt sayılmaz', () => {
   const a = mac(null, 'Ferhat', 5), b = mac(null, 'Ferhat', 1), l = [a, b, { ...b, id: 'kopya' }, mac(null, 'Volkan', 2), mac(null, 'Ferhat', 3, { silindi: true }), mac(null, 'Ferhat', 1, { bitis: 'x' })]; assert.deepEqual(eskiDokum(l, 'ferhat').map((x) => x.akce).sort(), [12000, 2000].sort()); assert.deepEqual(eskiDokum(l, 'volkan').map((x) => [x.skor, x.akce]), [['5-3', 3000]]); assert.equal(bozukEski(l), 1);
+});
+
+test('gezegendeki Dart ekranı da eski skordan başlar', () => {
+  const ozet = (l: ReturnType<typeof dartSerileri>) => l.map((s) => [s.ad, s.oyuncu1, s.skor1, s.skor2, s.durum]);
+  const e = [eski(1, 1, 5, 0, 100), eski(2, 3, 4, 1, 50, 'yeni')], son = (l: ReturnType<typeof dartSerileri>) => ozet(l).at(-1);
+  assert.deepEqual(ozet(dartSerileri({ seriler: [], maclar: [], durum: { eskiler: e } })), [['Birinci oyun', 'Ferhat', 5, 0, 'bitti'], ['Üçüncü oyun', 'Ferhat', 4, 1, 'suruyor']]);
+  const bagli = [e[0], { ...e[1], s: 'a' }], m = [mac('a', 'Volkan')]; assert.deepEqual(son(dartSerileri({ seriler: [seri('a', 1)], maclar: m, durum: { eskiler: bagli } })), ['Üçüncü oyun', 'Volkan', 2, 4, 'suruyor']);
+  m.push(mac('a', 'Ferhat')); assert.deepEqual(son(dartSerileri({ seriler: [seri('a', 1)], maclar: m, durum: { eskiler: bagli } })), ['Üçüncü oyun', 'Volkan', 2, 5, 'bitti']);
+  assert.deepEqual(ozet(dartSerileri({ seriler: [seri('a', 1)], maclar: [], durum: { eskiler: [] } })), [['Birinci oyun', 'Volkan', 0, 0, 'suruyor']]);
 });

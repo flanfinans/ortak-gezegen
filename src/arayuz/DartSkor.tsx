@@ -18,10 +18,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   DART_HEDEF, DART_MAC_DEGERI, DART_OYUNCU_AD_AZAMI, DART_SERI_HEDEF, DART_UCRET_AZAMI, dartBorclar, dartGenelTablo,
-  dartSayac, dartSeriAdi, dartSerileriHesapla, dartSiradakiNo, dartSure, dartSurenSeri, tl,
+  dartSayac, dartSeriAdi, dartSiradakiNo, dartSure, dartSurenSeri, tl,
   type DartDurumDTO, type DartMacDTO, type DartSatir, type DartSeri,
 } from '../ortak/dart';
-import { taraf } from '../ortak/istanbul/kurallar';
+import { eskiSonuclar, taraf, type EskiKayit } from '../ortak/istanbul/kurallar';
+import { dartSerileri, type DefterSeri } from '../istanbul/arayuz/seriler';
 import { kopru, yerelBellek } from '../kopru';
 
 const YEREL = 'fp-ortak-dart-mac';
@@ -75,8 +76,12 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
   const [onay, setOnay] = useState<Onay>(null);
   const [sonuc, setSonuc] = useState<DartSeri | null>(null);
   const surum = useRef('');
+  // İstanbul defterine elle girilen eski sonuçlar: süren seri eski skordan başlar (İstanbul yoksa ya da okunamazsa boş kalır)
+  const [eski, setEski] = useState<Parameters<typeof eskiSonuclar>[0]>([]), eskiSurum = useRef('');
 
   const yenile = useCallback(async () => {
+    if (kopru.yetenek('istanbul')) void kopru.istek('istanbul-durum', eskiSurum.current ? { surum: eskiSurum.current } : {})
+      .then((d) => { eskiSurum.current = d.surum; if (!('degismedi' in d)) setEski(d.hamleler.filter((h) => h.tur.startsWith('eski-'))); }).catch(() => null);
     try {
       const d = await kopru.istek('dart-durum', surum.current ? { surum: surum.current } : {});
       setHata('');
@@ -93,7 +98,7 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
   // Yarım kalmış maç varsa doğrudan maç ekranı
   useEffect(() => { if (yerelMac()?.baslangic) setEkran('yeni'); }, []);
 
-  const seriler = useMemo(() => (durum?.seriler ? dartSerileriHesapla(durum.seriler, durum.maclar) : []), [durum]);
+  const seriler = useMemo(() => (durum?.seriler ? dartSerileri({ seriler: durum.seriler, maclar: durum.maclar, durum: { eskiler: eskiSonuclar(eski, durum.seriler) as EskiKayit[] } }) : []), [durum, eski]);
 
   // Seri bitince büyük sonuç kartı (her seri için bir kez; açılışta zaten bitmiş olanlar için gösterilmez)
   useEffect(() => {
@@ -186,7 +191,8 @@ function AnaEkran({ durum, seriler, hata, onYeni, onKapat, onAc, yenile, setDuru
   const odendi = async (s: DartSeri, v: boolean) => {
     setBekleyen(s.id); setIslemHata('');
     setDurum((d) => d && { ...d, seriler: d.seriler?.map((x) => (x.id === s.id ? { ...x, odendi: v, odemeTarihi: v ? new Date().toISOString() : null } : x)) ?? d.seriler });
-    await kopru.istek('dart-seri-odendi', { id: s.id, odendi: v }).catch((e: Error) => setIslemHata(e.message || 'Kaydedilemedi.'));
+    const e = (s as DefterSeri).eski; // eski skorla başlayan ya da elle girilen seride ödeme İstanbul defterine yazılır
+    await (e ? kopru.istek('istanbul-hamle', { tur: 'eski-odendi', hedef: String(e.id), veri: { o: v ? 1 : 0 } }) as Promise<unknown> : kopru.istek('dart-seri-odendi', { id: s.id, odendi: v })).catch((e: Error) => setIslemHata(e.message || 'Kaydedilemedi.'));
     setBekleyen(null); yenile();
   };
   const sil = async (m: DartMacDTO, v: boolean) => {
@@ -525,7 +531,7 @@ function YeniMac({ oyuncular, seriler, seriKurulu, setOnay, onCik, onKaydedildi,
   return (
     <>
       <header className="dk-baslik">
-        <h2>🎯 {seriAdi} · {suren ? `${suren.maclar.length + 1}. maç` : 'yeni seri, 1. maç'}</h2>
+        <h2>🎯 {seriAdi} · {suren ? `${suren.skor1 + suren.skor2 + 1}. maç` : 'yeni seri, 1. maç'}</h2>
         <div className="dk-satir dk-bas-sat">
           {!m.baslangic
             ? <button type="button" className="dk-dugme dk-ana dk-buyuk" onClick={basla} disabled={!m.o1 || !m.o2 || !macDegeri}>▶ Başla</button>

@@ -182,8 +182,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 # Beşinci görev (25.12.2026)
 
 ## Günlük kira (oranlar.json, sürüm 3)
-- Bir otelin günlük kirası değer grubuna göre 12, 18, 28, 45, 71 akçe; fiyatı 500, 750, 1.200, 1.900, 3.000. Otel, semtin sahibi değilken parasını 42 günde, semtin sahibiyken (%50 fazla) 28 günde çıkarır. Görevdeki "25–30 gün" semtin sahibi için tutturuldu.
-- Yapıların günlük geliri: köprü 1.500, müze 1.000, otel yapısı 800, öbürleri 600; bir tarafın yapılardan aldığı günde 4.000'i geçmez. Camiler ve anıtlar sahiplenilmez.
+- Kira, setlerin önüne geçmesin diye ilk hâlinin dörtte birine indirildi (Ferhat'ın kararı, 25.12.2026). İlk hâliyle gelirin yalnız onda birinden azı setlerden geliyordu.
+- Bir otelin günlük kirası değer grubuna göre 3, 4, 7, 11, 18 akçe; fiyatı 500, 750, 1.200, 1.900, 3.000. Semtin sahibine yarısı kadar fazla gelir. Otel parasını kirayla aylar içinde çıkarır; asıl kazanç maçlardan gelir. Görevdeki "25–30 gün" hedefi bu kararla kalktı.
+- Yapıların günlük geliri: köprü 400, müze 250, otel yapısı 200, öbürleri 150; bir tarafın yapılardan aldığı günde 1.000'i geçmez. Evdeki her ek daire kiraya 1 akçe ekler. Camiler ve anıtlar sahiplenilmez.
 - Kira gece 00:00'da (İstanbul) o an sahip olunanlarla hesaplanır, saklanmaz. Kimse rakibine kira ödemez; yalnız başkan rakibinin günlük gelirinden %10 vergi alır.
 - "Bu maç kira iki kat" gibi kartlar o geceki kiraya çevrildi.
 - Kartta "Bugün" bu sabah kasaya giren tutardır (vergi düşülmüş). İlk kiradan önce yerine "Bu gece" beklenen tutar yazar.

@@ -1,5 +1,5 @@
 /** Seriler, elle girilen eski sonuçlarla birlikte: süren seri eski skordan başlar, biten eski seriler deftere eklenir. Gerçek para burada hesaplanır, akçeye karışmaz. */
-import { DART_MAC_DEGERI, DART_SERI_HEDEF, dartSerileriHesapla, dartSeriTutar, dartSurenSeri, type DartMacDTO, type DartSeri, type DartSeriDTO } from '../../ortak/dart';
+import { DART_MAC_DEGERI, DART_SERI_HEDEF, dartSeriAdi, dartSerileriHesapla, dartSeriTutar, dartSurenSeri, type DartMacDTO, type DartSeri, type DartSeriDTO } from '../../ortak/dart';
 import { an, ORANLAR, type EskiKayit, type Taraf } from '../../ortak/istanbul/kurallar';
 
 export type DefterSeri = DartSeri & { /** elle girilen kaydı (biten eski seri ya da başlangıç skoru) */ eski?: EskiKayit };
@@ -26,6 +26,12 @@ export function serilerim({ seriler, maclar, durum: { eskiler } }: Kayitlar) {
     /** yeni serinin set değeri: bir öncekininki */ deger: bekleyen?.d || dart.at(-1)?.macDegeri || [...eski].sort((a, b) => a.no - b.no).at(-1)?.macDegeri || DART_MAC_DEGERI,
     /** sıradaki setten önceki skor */ skor: (t: Taraf) => (suren ? (suren.oyuncu1 === AD[t] ? suren.skor1 : suren.skor2) : bekleyen ? (t === 'ferhat' ? bekleyen.f : bekleyen.v) : 0),
   };
+}
+
+/** Gezegendeki Dart ekranı için aynı seriler, onun adlarıyla. İlk seti oynanmamış başlangıç skoru "süren seri" olarak eklenir. */
+export function dartSerileri(k: Kayitlar): DefterSeri[] {
+  const { hepsi, bekleyen: e } = serilerim(k), l = hepsi.map((s) => ({ ...s, ad: dartSeriAdi(s.no) })); if (!e) return l;
+  return [...l, { id: `bekleyen-${e.id}`, no: e.n, ad: dartSeriAdi(e.n), oyuncu1: AD.ferhat, oyuncu2: AD.volkan, skor1: e.f, skor2: e.v, macDegeri: e.d, maclar: [], durum: 'suruyor', kazanan: null, kaybeden: null, tutar: 0, bitisZamani: null, odendi: false, odemeTarihi: null, odeyen: null, olusturan: AD[e.kim], olusturmaZamani: e.zaman, eski: e }];
 }
 
 /** Oyundan önce oynanmış setlerin akçe karşılığı, set set (toplamı kuralların yazdığı tek satırdır) */
