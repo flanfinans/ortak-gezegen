@@ -28,7 +28,7 @@ export function MacBasi({ durum, baslik, bas, legler, ben, hepsi, izle, bekleyen
         {soz && <div className="mb-ozel"><h3>{soz.baslik}</h3><p>{bas.i ? `${adi(bas.i)} itiraz etti, leg bedava ödüllü oldu. ` : ''}{soz.metin}</p>
           {oz!.tur === 'sinir' && !izle && (!bas.i ? benler.map((t) => <button key={t} type="button" onClick={() => onIs({ t: 'itiraz', i: -1, r: 1 }, t)}>{hepsi ? `${adi(t)} itiraz ediyor` : 'İtiraz et'}</button>) : benler.includes(bas.i) && <button type="button" onClick={() => onIs({ t: 'itiraz', i: -1, r: 0 }, bas.i!)}>İtirazdan vazgeç</button>)}</div>}
         <ol className="mb-legler" aria-label="Legler ne için">{legler.map((x, i) => (
-          <li key={i} className={`${x ? `is-dolu ${x.ne} ${x.kim ?? ''}` : ''}`}><small>{i + 1}. leg</small>{x ? <span><b>{semtBul(x.semt).ad}{x.ne === 'sinir' && x.karsi !== x.semt && ` – ${semtBul(x.karsi!).ad}`}</b>{x.ne === 'bos' ? `${x.adet} otel` : x.ne === 'sinir' ? 'birer otel' : 'düello, 1 otel'}</span> : teklifOlur && bosLeg[i] ? <button type="button" aria-label={`${i + 1}. leg için düello teklif et`} onClick={() => setTeklif({ leg: i })}><Ikon ad="arti" /></button> : <i>–</i>}</li>))}</ol>
+          <li key={i} className={`${x ? `is-dolu ${x.ne} ${x.kim ?? ''}` : ''}`}><small>{i + 1}. leg</small>{x ? <span><b>{semtBul(x.semt).ad}{x.ne === 'sinir' && x.karsi !== x.semt && ` – ${semtBul(x.karsi!).ad}`}</b>{x.ne === 'bos' ? `${x.adet} bina` : x.ne === 'sinir' ? 'birer bina' : 'düello, 1 bina'}</span> : teklifOlur && bosLeg[i] ? <button type="button" aria-label={`${i + 1}. leg için düello teklif et`} onClick={() => setTeklif({ leg: i })}><Ikon ad="arti" /></button> : <i>–</i>}</li>))}</ol>
         {bas.t.length > 0 && <ul className="mb-teklifler">{bas.t.map((t, i) => {
           const r = rakip(t.k), dustu = teklifDustu(durum, bas.t, i), olur = itirazOlur(durum, bas.t, i), kart = durum.ekler[r].duelloRed > 0;
           return <li key={i} className={`${t.k}${dustu ? ' is-dustu' : ''}`}><p><Isaret kim={t.k} />{teklifSozu(t)}{!olur && !dustu && <small>Üst üste ikinci teklif, itiraz edilemez.</small>}</p>
@@ -53,7 +53,7 @@ function TeklifKarti({ durum, kimler, bosLeg, ilk, sen, onGonder, onKapat }: { d
     <div className="mc-sor" role="dialog" aria-label="Düello teklif et" onClick={(e) => { if (e.target === e.currentTarget) onKapat(); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onKapat(); } }}><div className={`mb-kart ${k}`}>
       <h3>Düello teklif et</h3>
       {kimler.length > 1 && <div className="mb-sec" role="group" aria-label="Kim teklif ediyor">{kimler.map((t) => <button key={t} type="button" aria-pressed={k === t} onClick={() => { setK(t); setA(null); setKar(undefined); }}><Isaret kim={t} />{adi(t)}</button>)}</div>}
-      <p>{adi(r)} hangi semtten bir otel koysun?</p>
+      <p>{adi(r)} hangi semtten bir bina koysun?</p>
       {l.length > 8 && <input value={ara} onChange={(e) => setAra(e.target.value)} placeholder="Semt ara" aria-label="Semt ara" />}
       <ul className="mb-semtler">{gor.map((id) => { const x = durum.semtler[id]; return <li key={id}><button type="button" aria-pressed={a === id} onClick={() => { setA(id); setKar(undefined); setDegis(false); }}><b>{semtBul(id).ad}</b><span><Isaret kim={k} />{x[k]}<Isaret kim={r} />{x[r]}</span></button></li>; })}{!gor.length && <li><p>Böyle bir semt yok.</p></li>}</ul>
       <p>Hangi leg için?</p>

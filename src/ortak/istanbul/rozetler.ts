@@ -23,7 +23,7 @@ export const ROZETLER: { id: RozetId; ad: string; ne: string; hedef: number }[] 
   { id: 'geri-donus', ad: 'Geri Dönüş', ne: '0-4’ten set kazanmak', hedef: 4 },
   { id: 'supurge', ad: 'Süpürge', ne: '5-0 set kazanmak', hedef: 5 },
   { id: 'seri', ad: 'Seri Ustası', ne: 'Bir seriyi kazanmak', hedef: 5 },
-  { id: 'gozu-kara', ad: 'Gözü Kara', ne: 'Üç otel düellosu kazanmak', hedef: 3 },
+  { id: 'gozu-kara', ad: 'Gözü Kara', ne: 'Üç bina düellosu kazanmak', hedef: 3 },
   { id: 'iki-yaka', ad: 'İki Yaka', ne: 'İki yakada da beşer semt', hedef: 5 },
   { id: 'adali', ad: 'Adalı', ne: 'Bütün Adalar aynı anda', hedef: 4 },
   { id: 'surici', ad: 'Suriçi', ne: 'Fatih’te aynı anda sekiz semt', hedef: 8 },

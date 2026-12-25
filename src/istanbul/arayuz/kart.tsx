@@ -23,7 +23,7 @@ export function SahsiKart({ oyun, t, o, kasa, baskan, birikim, acik, onAc }: { o
       <span className="ist-kart-ad"><Isaret kim={t} /><b>{adi(t)}</b>{baskan && <Makam />}</span>
       <span className="ist-kart-gelir"><small>{son ? 'Bugün' : 'Bu gece'}</small><strong>{arti(g.net)}</strong><small>akçe</small></span>
       <span className="ist-kart-ayri"><i>Otellerden {sayi(g.otel)}</i><i>Yapılardan {sayi(g.yapi)}</i></span>
-      <span className="ist-kart-kasa"><i>Kasa <b><Sayac n={kasa} ms={1600} /></b></i><i className="ist-kart-sayi">{o.otel} otel, {o.semt} semt, {o.simge} yapı</i></span>
+      <span className="ist-kart-kasa"><i>Kasa <b><Sayac n={kasa} ms={1600} /></b></i><i className="ist-kart-sayi">{o.otel} bina, {o.semt} semt, {o.simge} yapı</i></span>
       {birikim && birikim.tutar[t] !== 0 && <span className={`ist-birikim${birikim.akti ? ' is-akti' : ''}`}><i>Sen yokken </i>{birikim.gun > 1 ? `${birikim.gun} günde ` : ''}<b>{arti(birikim.tutar[t])}</b></span>}
     </button>
   );
@@ -36,10 +36,10 @@ function Cubuklar({ oyun, t }: { oyun: Oyun; t: Taraf }) {
   if (l.length < 2) return <p className="ist-soluk">{l.length ? 'Yarından sonra günler burada yan yana görünür.' : 'İlk kira bu gece yarısı gelir.'}</p>;
   const en = Math.max(1, ...l.map((x) => x.g.net)), tepe = l.findIndex((x) => x.g.net === en), i = sec !== null && sec < l.length ? sec : l.length - 1, x = l[i];
   return <><div className="ist-gunler" onPointerLeave={() => setSec(null)}>{l.map((y, k) => <button key={y.gun} type="button" className={`${t}${k === i ? ' is-secili' : ''}`} onPointerEnter={() => setSec(k)} onFocus={() => setSec(k)} onClick={() => setSec(k)} aria-label={`${gunAdi(y.gun, { day: 'numeric', month: 'long' })}: ${para(y.g.net)}`}><span><b>{k === i || k === tepe || k === l.length - 1 ? sayi(y.g.net) : ''}</b><i style={{ height: `${Math.max(3, (y.g.net / en) * 72)}px` }} /></span><small>{k === l.length - 1 ? 'Bugün' : gunAdi(y.gun, { weekday: 'short' })}</small></button>)}</div>
-    <p className="ist-gun-ayri"><b>{gunAdi(x.gun, { day: 'numeric', month: 'long' })}</b> oteller {sayi(x.g.otel)}, yapılar {sayi(x.g.yapi)}{x.g.vergi ? `, vergi ${arti(x.g.vergi)}` : ''}</p></>;
+    <p className="ist-gun-ayri"><b>{gunAdi(x.gun, { day: 'numeric', month: 'long' })}</b> binalar {sayi(x.g.otel)}, yapılar {sayi(x.g.yapi)}{x.g.vergi ? `, vergi ${arti(x.g.vergi)}` : ''}</p></>;
 }
 export function GelirAyrinti({ oyun, t, onSemt, onSimge }: { oyun: Oyun; t: Taraf; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
-  const d = oyun.durum, y = yarinGeliri(d, oyun.simdi, t), en = [...YERLER.filter((s) => d.semtler[s.id][t]).map((s) => ({ id: s.id, ad: s.ad, ne: `${d.semtler[s.id][t]} otel`, n: semtKirasi(d, s, t), yapi: false })), ...YAPILAR.filter((s) => d.simgeler[s.id] === t).map((s) => ({ id: s.id, ad: s.ad, ne: 'Yapı', n: yapiGeliri(s), yapi: true }))].filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.ad < b.ad ? -1 : 1)).slice(0, 5);
+  const d = oyun.durum, y = yarinGeliri(d, oyun.simdi, t), en = [...YERLER.filter((s) => d.semtler[s.id][t]).map((s) => ({ id: s.id, ad: s.ad, ne: `${d.semtler[s.id][t]} bina`, n: semtKirasi(d, s, t), yapi: false })), ...YAPILAR.filter((s) => d.simgeler[s.id] === t).map((s) => ({ id: s.id, ad: s.ad, ne: 'Yapı', n: yapiGeliri(s), yapi: true }))].filter((x) => x.n > 0).sort((a, b) => b.n - a.n || (a.ad < b.ad ? -1 : 1)).slice(0, 5);
   return <>
     <h3>Son 7 günün geliri</h3><Cubuklar key={t} oyun={oyun} t={t} />
     <p className="ist-yarin"><span>Yarın beklenen</span><b>{arti(y.net)} akçe</b></p>

@@ -40,7 +40,7 @@ function kutlama(a: MacDurumu, b: MacDurumu, kim: (n: No) => Taraf): Omit<Goster
 }
 
 /** Bir leg ne için oynanıyor: [leg, semt, null] boş oteller · iki kez aynı semt: düello · iki ayrı semt: karşı karşıya */
-const legSozu = ([, a, b]: NonNullable<Yayin['l']>[number]) => (b === null ? `${ekli(semtBul(a).ad, 'daki')} oteller` : b === a ? `${ekli(semtBul(a).ad, 'daki')} bir otel` : `${ekli(semtBul(a).ad, 'a')} karşı ${semtBul(b).ad}`);
+const legSozu = ([, a, b]: NonNullable<Yayin['l']>[number]) => (b === null ? `${ekli(semtBul(a).ad, 'daki')} binalar` : b === a ? `${ekli(semtBul(a).ad, 'daki')} bir bina` : `${ekli(semtBul(a).ad, 'a')} karşı ${semtBul(b).ad}`);
 /** Setin ve legin ne için oynandığı (akçe yazmaz) */
 function NeIcin({ y, leg }: { y: Yayin; leg: number }) {
   const l = [...(y.l ?? [])].sort((p, q) => p[0] - q[0]), bu = l.find((x) => x[0] === leg), sonra = l.filter((x) => x[0] > leg); if (!y.y && !bu && !sonra.length) return null;

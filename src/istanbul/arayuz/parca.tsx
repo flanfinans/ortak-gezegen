@@ -27,7 +27,7 @@ export const Isaret = ({ kim, buyuk }: { kim: Taraf | null; buyuk?: boolean }) =
 /** Otel silüetleri; her biri kiminse onun renginde: Ferhat'ınkiler baştan, Volkan'ınkiler sondan. yeni: alınmak üzere olanlar */
 export function Oteller({ f, v, toplam, yeni }: { f: number; v: number; toplam: number; yeni?: { kim: Taraf; adet: number } }) {
   const nf = yeni?.kim === 'ferhat' ? f + yeni.adet : f, nv = yeni?.kim === 'volkan' ? v + yeni.adet : v;
-  return <span className="ist-oteller" role="img" aria-label={`${toplam} otel`}>{Array.from({ length: toplam }, (_, i) => { const k = otelKimin(nf, nv, toplam, i + 1), y = k !== otelKimin(f, v, toplam, i + 1); return <svg key={i} viewBox="0 0 14 20" className={`${noTaraf(k) ?? 'bos'}${y ? ' is-yeni' : ''}`}><path d="M1.5 19V3.5L7 1l5.5 2.5V19z" /><path className="c" d="M4 6.5h2v2H4zm4 0h2v2H8zM4 10.5h2v2H4zm4 0h2v2H8zM5.8 14.8h2.4V19H5.8z" /></svg>; })}</span>;
+  return <span className="ist-oteller" role="img" aria-label={`${toplam} bina`}>{Array.from({ length: toplam }, (_, i) => { const k = otelKimin(nf, nv, toplam, i + 1), y = k !== otelKimin(f, v, toplam, i + 1); return <svg key={i} viewBox="0 0 14 20" className={`${noTaraf(k) ?? 'bos'}${y ? ' is-yeni' : ''}`}><path d="M1.5 19V3.5L7 1l5.5 2.5V19z" /><path className="c" d="M4 6.5h2v2H4zm4 0h2v2H8zM4 10.5h2v2H4zm4 0h2v2H8zM5.8 14.8h2.4V19H5.8z" /></svg>; })}</span>;
 }
 export const Panel = ({ baslik, ust, onKapat, children, alt, sinif }: { baslik: ReactNode; ust?: ReactNode; onKapat: () => void; children: ReactNode; alt?: ReactNode; sinif?: string }) => (
   <section className={`ist-panel ${sinif ?? ''}`} aria-label={typeof baslik === 'string' ? baslik : undefined}>

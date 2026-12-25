@@ -14,7 +14,7 @@ export function duraklar(d: Durum, onde: { id: string; not: string; yapi?: boole
   const son = [...d.olaylar].reverse(), yapi = (id: string, kim: Taraf, not: string) => { if (var_.has(id)) return; var_.add(id); l.push({ tur: 'simge', id, ad: simgeBul(id).ad, not, kim }); }; let n = 0;
   for (const o of son) {
     if (n >= 7) break;
-    if (o.tur === 'al' || o.tur === 'big-fish') { semt(o.semt, `${adi(o.kim)} ${o.adet} otel aldı`); n++; } else if (o.tur === 'ozel-leg' || (o.tur === 'otel-duello' && o.semt)) { semt(o.semt!, `Leg’i ${adi(o.kazanan)} kazandı`); n++; }
+    if (o.tur === 'al' || o.tur === 'big-fish') { semt(o.semt, `${adi(o.kim)} ${o.adet} bina aldı`); n++; } else if (o.tur === 'ozel-leg' || (o.tur === 'otel-duello' && o.semt)) { semt(o.semt!, `Leg’i ${adi(o.kazanan)} kazandı`); n++; }
     else if (o.tur === 'simge') yapi(o.simge, o.kim, `${adinin(o.kim)} yapısı`); else if (o.tur === 'buyuk-mac') yapi(o.yapi, o.kim, `Büyük Maç’ı ${adi(o.kim)} kazandı`);
   }
   if (l.length < 3) for (const id of ['ortakoy', 'galata', 'moda', 'bebek']) semt(id, semtBul(id).ilce);

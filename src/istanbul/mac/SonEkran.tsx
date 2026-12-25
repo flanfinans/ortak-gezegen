@@ -22,11 +22,11 @@ export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, denem
       <ul className="mc-sehirde">
         {mac?.tur === 'mac' && <li><b>{adinin(kt)} kasasına {para(mac.akce)}</b><span>{Math.abs(mac.skor[0] - mac.skor[1])} leg farkla</span></li>}
         {ol.map((o, i) => (o.tur === 'buyuk-mac' ? <li key={i}><b>{simgeBul(o.yapi).ad} {adinin(o.kim)}</b><span>{o.onceki === o.kim ? 'Yapısını savundu' : 'Büyük Maç’ı kazandı'}</span></li>
-          : o.tur === 'ozel-leg' ? <li key={i}><b>{ekli(semtBul(o.semt).ad, 'dan')} {o.adet} otel {adina(o.kazanan)}</b><span>{o.oyun}. leg’i aldı</span></li>
-          : o.tur === 'otel-duello' ? <li key={i}><b>{o.semt ? `${ekli(semtBul(o.semt).ad, 'dan')} 1 otel ${adina(o.kazanan)}` : `${adina(o.kazanan)} ${para(o.akce)}`}</b><span>{o.oyun}. leg’in düellosu</span></li>
-          : o.tur === 'atis' ? <li key={i}><b>{ATIS_ADI[o.ne]}</b><span>{adi(o.kim)} · {[o.akce > 0 && para(o.akce), o.semt && `${ekli(semtBul(o.semt).ad, 'da')} 1 otel`].filter(Boolean).join(', ') || 'ödülü haritada seçilir'}</span></li>
+          : o.tur === 'ozel-leg' ? <li key={i}><b>{ekli(semtBul(o.semt).ad, 'dan')} {o.adet} bina {adina(o.kazanan)}</b><span>{o.oyun}. leg’i aldı</span></li>
+          : o.tur === 'otel-duello' ? <li key={i}><b>{o.semt ? `${ekli(semtBul(o.semt).ad, 'dan')} 1 bina ${adina(o.kazanan)}` : `${adina(o.kazanan)} ${para(o.akce)}`}</b><span>{o.oyun}. leg’in düellosu</span></li>
+          : o.tur === 'atis' ? <li key={i}><b>{ATIS_ADI[o.ne]}</b><span>{adi(o.kim)} · {[o.akce > 0 && para(o.akce), o.semt && `${ekli(semtBul(o.semt).ad, 'da')} 1 bina`].filter(Boolean).join(', ') || 'ödülü haritada seçilir'}</span></li>
           : o.tur === 'kart' ? <li key={i}><b>{kartBul(o.kart).ad}</b><span>{adi(o.kim)} · {kartSonucu(o)}</span></li> : o.tur === 'ev' ? <li key={i}><b>{semtBul(o.semt).ad} semtine {o.adet} ev</b><span>{adi(o.kim)} tribününden</span></li> : null))}
-        {fish.map((h, i) => <li key={`f${i}`}><b>{adi(h.kim)} bir oteli haritada seçer</b><span>Big Fish ödülü</span></li>)}
+        {fish.map((h, i) => <li key={`f${i}`}><b>{adi(h.kim)} bir semti haritada seçer</b><span>Big Fish ödülü</span></li>)}
       </ul>
       {!!canli?.yeniRozet.length && <ul className="mc-yenirozet">{canli.yeniRozet.map((r) => <li key={r.kim + r.id}><RozetCizim id={r.id} /><span><b>{rozetTanim(r.id).ad}</b><small>{adi(r.kim)}’a yeni rozet</small></span></li>)}</ul>}
       {izleyen}

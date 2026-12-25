@@ -15,7 +15,7 @@ const K = await import(pathToFileURL(resolve('.yerel-arac/test/kurallar-vektor.m
 
 // Birbirine bitişik 30 semtlik örnek (Sarıyer'den başlayarak; bütün gruplar var), uzakta kopuk 2 semt ve 8 yapı
 const once = ['sariyer'], S = new Map(K.SEMTLER.map((x) => [x.id, x])); for (const id of once) { if (once.length >= 30) break; for (const k of K.KOMSU[id]) if (!once.includes(k) && once.length < 30) once.push(k); }
-const semtler = [...once, ...K.SEMTLER.filter((x) => x.ilce === 'Adalar').slice(0, 2).map((x) => x.id)].map((id) => ({ id, ad: S.get(id).ad, ilce: S.get(id).ilce, grup: S.get(id).grup }));
+const semtler = [...once, ...K.SEMTLER.filter((x) => x.ilce === 'Adalar').slice(0, 2).map((x) => x.id)].map((id) => ({ id, ad: S.get(id).ad, ilce: S.get(id).ilce, grup: S.get(id).grup, otel: S.get(id).otel, kira: S.get(id).kira }));
 if (new Set(semtler.map((x) => x.grup)).size < 5) throw new Error('örnekte eksik grup var');
 const simgeler = ['kopru', 'muze', 'otel', 'diger', 'ibadet'].flatMap((t) => K.SIMGELER.filter((x) => x.tur === t).slice(0, t === 'ibadet' ? 1 : 2)).map((x) => ({ id: x.id, ad: x.ad, tur: x.tur }));
 const oranlar = { ...K.ORANLAR, baslangic: '2027-01-01T00:00:00+03:00' };
@@ -34,7 +34,7 @@ const iso = (dk, bicim = r(3)) => {
 };
 
 function oyunKur(no) {
-  const oran = no % 7 === 3 ? { ...oranlar, baslangicBakiyesi: 9000 } : oranlar;
+  const oran = no % 7 === 3 ? { ...oranlar, baslangicBakiyesi: 9000, apartmanKira: { ...oranlar.apartmanKira, baslangic: '2027-01-04T00:00:00+03:00' } } : oranlar;
   const g = { maclar: [], seriler: [{ id: 's1', no: 1, oyuncu1: 'Ferhat', oyuncu2: 'Volkan' }], hamleler: [], olaylar: [] };
   const denemeler = [];
   let dk = -400, seri = 1, hid = 0;

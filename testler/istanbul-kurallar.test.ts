@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dokumUret } from './dokum-uret';
 import type { Dokum, MacBasi, Teklif } from '../src/ortak/istanbul/dokum';
-import { KOMSU, ORANLAR, SEMTLER, SIMGELER, alinabilir, bigFishSemtleri, bosOtel, cogunluk, hamleDene, hesapla, kiraToplami, macBasligi, otelFiyati, otelSayisi, rakip, semtKirasi, yapiToplami, type Durum, type Girdi, type Hamle, type HamleTur, type KuralMac, type Oranlar, type Taraf } from '../src/ortak/istanbul/kurallar';
+import { KOMSU, binaKirasi, ORANLAR, SEMTLER, SIMGELER, alinabilir, bigFishSemtleri, bosOtel, cogunluk, hamleDene, hesapla, kiraToplami, macBasligi, otelFiyati, otelSayisi, rakip, semtKirasi, yapiToplami, type Durum, type Girdi, type Hamle, type HamleTur, type KuralMac, type Oranlar, type Taraf } from '../src/ortak/istanbul/kurallar';
 
 const EF = 'cihangir', EV = 'moda', T: Taraf[] = ['ferhat', 'volkan'], S = (id: string) => SEMTLER.find((s) => s.id === id)!;
 const kartsiz: Oranlar = { ...ORANLAR, sansKartlari: { ...ORANLAR.sansKartlari, acik: false } }, zengin = { ...kartsiz, baslangicBakiyesi: 1_000_000 };
@@ -51,7 +51,7 @@ test('semt, otellerin yarısından fazlası kimdeyse onundur; yarı yarıya sahi
   o.h('ev-sec', 'volkan', { konan: 'galata' }); o.al('ferhat', 'tophane'); o.al('ferhat', 'karakoy', n / 2); o.al('volkan', 'karakoy', n / 2); const d = o.d(); assert.deepEqual(d.reddedilen, []);
   assert.deepEqual([d.semtler.karakoy.ferhat, d.semtler.karakoy.volkan, d.semtler.karakoy.sahip, bosOtel(d, s)], [n / 2, n / 2, null, 0]);
 });
-test('sahibine kira bir buçuk kattır', () => { const o = new Oyun(zengin), k = komsu(EF), c = cogunluk(k); o.al('ferhat', k.id, c - 1); assert.equal(semtKirasi(o.d(), k, 'ferhat'), (c - 1) * ORANLAR.grupKira[k.grup]); o.al('ferhat', k.id); const d = o.d(); assert.equal(d.semtler[k.id].sahip, 'ferhat'); assert.equal(semtKirasi(d, k, 'ferhat'), Math.floor(c * ORANLAR.grupKira[k.grup] * 1.5)); assert.deepEqual(bul(d, 'al').at(-1)!.s, [[k.id, 'ferhat', null]]); });
+test('sahibine kira bir buçuk kattır', () => { const o = new Oyun(zengin), k = komsu(EF), c = cogunluk(k); o.al('ferhat', k.id, c - 1); assert.equal(semtKirasi(o.d(), k, 'ferhat'), binaKirasi(k, 'ferhat', c - 1)); o.al('ferhat', k.id); const d = o.d(); assert.equal(d.semtler[k.id].sahip, 'ferhat'); assert.equal(semtKirasi(d, k, 'ferhat'), Math.floor(binaKirasi(k, 'ferhat', c) * 1.5)); assert.deepEqual(bul(d, 'al').at(-1)!.s, [[k.id, 'ferhat', null]]); });
 test('geri alma: 10 dakika içinde, araya set girmeden, yalnız alan', () => {
   const o = new Oyun(zengin), k = komsu(EF), a = o.al('ferhat', k.id, 3); assert.equal(o.dene({ tur: 'al-geri', kim: 'volkan', hedef: String(a) }), 'alim-yok'); assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), null); const b = structuredClone(o.g); o.h('al-geri', 'ferhat', { hedef: String(a) }); const d = o.d(); assert.equal(d.bakiye.ferhat, 1_000_000); assert.equal(d.semtler[k.id].ferhat, 0); assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'alim-yok');
   o.g = b; o.dk = 13; assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'gec'); o.dk = 2; o.g.maclar.push({ id: 'x', seriId: null, oyuncu1: 'Ferhat', oyuncu2: 'Volkan', skor1: 5, skor2: 0, kazanan: 'Ferhat', baslangic: iso(2), bitis: iso(3), silindi: false }); o.dk = 5; assert.equal(o.dene({ tur: 'al-geri', kim: 'ferhat', hedef: String(a) }), 'gec');

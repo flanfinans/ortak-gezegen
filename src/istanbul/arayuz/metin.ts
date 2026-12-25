@@ -7,15 +7,15 @@ export type KartMetni = { id: string; ad: string; soz: string; ne: string; simge
 export const KARTLAR: KartMetni[] = [
   { id: 'bayram', ad: 'Bayram kirası', soz: 'Ev sahibi bayramlaşmaya geldi, zarfı görünce kaldı.', ne: 'Bu gecenin kirası iki kat, ikinize de.', simge: 'zarf' },
   { id: 'sis', ad: 'Boğaz’da sis', soz: 'Vapur kalkmadı, kiracı karşıda kaldı.', ne: 'Bu gecenin kirası yarıya iner, ikinizin de.', simge: 'sis' },
-  { id: 'muhur', ad: 'Zabıta mührü', soz: 'Tabela ruhsatsızmış. Kimin şikâyet ettiği bilinmiyor.', ne: 'Rakibin bir oteli bir hafta kira getirmez.', simge: 'muhur' },
-  { id: 'lodos', ad: 'Lodos', soz: 'Çatılar uçtu, iki taraf da şemsiyesini kaybetti.', ne: 'İki tarafın da birer oteli bir hafta kapalı.', simge: 'ruzgar' },
+  { id: 'muhur', ad: 'Zabıta mührü', soz: 'Tabela ruhsatsızmış. Kimin şikâyet ettiği bilinmiyor.', ne: 'Rakibin bir binası bir hafta kira getirmez.', simge: 'muhur' },
+  { id: 'lodos', ad: 'Lodos', soz: 'Çatılar uçtu, iki taraf da şemsiyesini kaybetti.', ne: 'İki tarafın da birer binası bir hafta kapalı.', simge: 'ruzgar' },
   { id: 'tanidik', ad: 'Tapuda tanıdık', soz: 'Halanın komşusunun oğlu orada çalışıyormuş.', ne: 'Sıradaki satın alman yarı fiyatına.', simge: 'tapu' },
-  { id: 'pazarlik', ad: 'Kapalıçarşı pazarlığı', soz: 'Üç kez dükkândan çıktın, dördüncüde oldu.', ne: 'Otelin olan bir semtte bir otel bedava.', simge: 'fes' },
-  { id: 'yarin-gel', ad: 'Bugün git, yarın gel', soz: 'Sistem yok. Öğleden sonra da olmayacak.', ne: 'Rakibinin bir otel düellosunu reddedebilirsin.', simge: 'gise' },
-  { id: 'hisseli-tapu', ad: 'Hisseli tapu', soz: 'On yedi mirasçı imzaladı, bir otel sana düştü.', ne: 'Sahipsiz, komşu bir semtten bir otel senin.', simge: 'anahtar' },
+  { id: 'pazarlik', ad: 'Kapalıçarşı pazarlığı', soz: 'Üç kez dükkândan çıktın, dördüncüde oldu.', ne: 'Binan olan bir semtte bir bina bedava.', simge: 'fes' },
+  { id: 'yarin-gel', ad: 'Bugün git, yarın gel', soz: 'Sistem yok. Öğleden sonra da olmayacak.', ne: 'Rakibinin bir bina düellosunu reddedebilirsin.', simge: 'gise' },
+  { id: 'hisseli-tapu', ad: 'Hisseli tapu', soz: 'On yedi mirasçı imzaladı, bir bina sana düştü.', ne: 'Sahipsiz, komşu bir semtten bir bina senin.', simge: 'anahtar' },
   { id: 'kacak-kat', ad: 'Kaçak kat', soz: 'Gece çıkıldı, sabah hep oradaymış gibi durdu.', ne: 'Bir semtinin kirası bir hafta bir buçuk kat.', simge: 'kat' },
-  { id: 'kayip-tapu', ad: 'Kayıp tapu bulundu', soz: 'Büfenin arkasından, bir de 1987 takvimi çıktı.', ne: 'Kendi semtindeki bir rakip oteli sana geçer.', simge: 'tapu' },
-  { id: 'emlakci', ad: 'Çok gezen emlakçı', soz: 'Ev görülmeye geldi, anahtarı geri vermedi.', ne: 'Rakibin ucuz semtlerinden birinden bir otel senin.', simge: 'anahtar' },
+  { id: 'kayip-tapu', ad: 'Kayıp tapu bulundu', soz: 'Büfenin arkasından, bir de 1987 takvimi çıktı.', ne: 'Kendi semtindeki bir rakip binası sana geçer.', simge: 'tapu' },
+  { id: 'emlakci', ad: 'Çok gezen emlakçı', soz: 'Ev görülmeye geldi, anahtarı geri vermedi.', ne: 'Rakibin ucuz semtlerinden birinden bir bina senin.', simge: 'anahtar' },
   { id: 'kiraci', ad: 'Eski kiracı', soz: 'Yirmi yıllık sözleşmeyi masaya koydu.', ne: 'Rakibin bu gece kirasının yarısını alır.', simge: 'zarf' },
   { id: 'cay', ad: 'Çaylar şirketten', soz: 'Hesabı ödemek için kavga ettiniz, o kazandı.', ne: `Rakibinden ${ORANLAR.sansKartlari.kartlar.map((k) => (k.tur === 'rakipten' ? k.akce : 0)).find(Boolean)} akçe.`, simge: 'cay' },
   { id: 'define', ad: 'Marmaray kazısı', soz: 'Kazıdan bir gemi daha çıktı, içinde de küp.', ne: 'Kasana 1.500 akçe.', simge: 'kup' },
@@ -28,12 +28,12 @@ export function kartSonucu(o: Pick<Extract<Olay, { tur: 'kart' }>, 'kim' | 'kart
   const e = o.etki, b = e.akce?.[o.kim] ?? 0;
   if (e.yerine) return `Uygulanacak yer yoktu, yerine ${para(b)}`;
   if (e.kira) return e.kira.kim ? `${adinin(e.kira.kim)} bu geceki kirası ${yuzdeSoz(e.kira.yuzde)}` : `Bu gecenin kirası ${yuzdeSoz(e.kira.yuzde)}`;
-  if (e.kapali) return `${e.kapali.map((k) => `${semtBul(k.semt).ad} (${adi(k.kim)})`).join(', ')}: 1 otel bir hafta kapalı`;
+  if (e.kapali) return `${e.kapali.map((k) => `${semtBul(k.semt).ad} (${adi(k.kim)})`).join(', ')}: 1 bina bir hafta kapalı`;
   if (e.zam) return `${semtBul(e.zam.semt).ad} kirası bir hafta ${yuzdeSoz(e.zam.yuzde)}`;
-  if (e.otel) return `${semtBul(e.otel).ad} semtinde 1 bedava otel`;
-  if (e.kapilan) return `${semtBul(e.kapilan).ad} semtinde rakibin 1 oteli onun oldu`;
+  if (e.otel) return `${semtBul(e.otel).ad} semtinde 1 bedava bina`;
+  if (e.kapilan) return `${semtBul(e.kapilan).ad} semtinde rakibin 1 binası onun oldu`;
   if (e.ev) return `${semtBul(e.ev.semt).ad} semtine ${e.ev.adet} ev`;
-  if (e.ek) return e.ek === 'yarim' ? 'Sıradaki satın alması yarı fiyatına' : 'Bir otel düellosunu reddedebilir';
+  if (e.ek) return e.ek === 'yarim' ? 'Sıradaki satın alması yarı fiyatına' : 'Bir bina düellosunu reddedebilir';
   return b >= 0 ? `Kasasına ${para(b)}` : `Kasasından ${para(-b)} gitti`;
 }
 export const OLAY_ADI: Record<SehirOlayTuru, string> = { hava: 'Sert hava', trafik: 'Trafik kilitlendi', kopru: 'Köprü kapalı', bogaz: 'Boğaz trafiğe kapandı', tanker: 'Tanker arızalandı', 'mac-gunu': 'Maç günü', konser: 'Konser gecesi', festival: 'Festival', elektrik: 'Elektrik kesintisi', su: 'Su kesintisi', 'sira-disi': 'Şehirde bir tuhaflık' };

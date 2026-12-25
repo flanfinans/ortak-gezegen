@@ -42,9 +42,9 @@ export function SahneKatmani({ s, oyun, tam, onGec }: { s: NonNullable<SahneBilg
     case 'kart': return <Haber kim={o.kim} baslik={`${adi(o.kim)}: ${kartBul(o.kart).ad}`} metin={kartSonucu(o)} />;
     case 'atis': return <Haber kim={o.kim} baslik={`${adi(o.kim)}: ${ATIS_ADI[o.ne]}`} metin={o.akce ? `Kasasına ${para(o.akce)}` : 'Bir semt seçecek'} />;
     case 'otel-duello': return <Haber kim={o.kazanan} ikon={<Ikon ad="duello" />} baslik={`${o.oyun + 1}. leg’deki düelloyu ${adi(o.kazanan)} kazandı`} metin={`${adi(rakip(o.kazanan))} ${para(o.akce)} ödedi`} />;
-    case 'duello-red': return <Haber kim={o.kim} ikon={<Ikon ad="duello" />} baslik={`${adi(o.kim)} otel düellosunu reddetti`} metin="“Bugün git, yarın gel” kartını kullandı" />;
+    case 'duello-red': return <Haber kim={o.kim} ikon={<Ikon ad="duello" />} baslik={`${adi(o.kim)} bina düellosunu reddetti`} metin="“Bugün git, yarın gel” kartını kullandı" />;
     case 'kira': { const t = (k: Taraf) => o.otel[k] + o.yapi[k]; return <Haber kim={null} baslik={s.gun && s.gun > 1 ? `${s.gun} günün kirası kasada` : 'Günün kirası kasada'} metin={`${adi('ferhat')} +${para(t('ferhat'))}, ${adi('volkan')} +${para(t('volkan'))}`} />; }
-    case 'al': return <Haber kim={o.kim} baslik={`${adi(o.kim)} ${semtBul(o.semt).ad} semtinden ${o.adet} otel aldı`} metin={para(o.tutar)} />;
+    case 'al': return <Haber kim={o.kim} baslik={`${adi(o.kim)} ${semtBul(o.semt).ad} semtinden ${o.adet} bina aldı`} metin={para(o.tutar)} />;
     case 'ev-sec': return <Haber kim={o.kim} baslik="Başlangıç semti işaretlendi" metin={(['ferhat', 'volkan'] as Taraf[]).filter((t) => o.evler[t]).map((t) => `${adi(t)}: ${semtBul(o.evler[t]!).ad}`).join(', ')} />;
     case 'eski-mac': return <Haber kim={o.kim} baslik={`${adi(o.kim)}: eski maçların karşılığı`} metin={`${o.mac} maç, ${para(o.akce)}`} />;
     case 'sehir-olayi': return <Haber ikon={<Ikon ad="olay" />} baslik={kayit?.baslik ?? OLAY_ADI[o.cesit]} metin={`${o.semtler.map((x) => semtBul(x).ad).slice(0, 3).join(', ')}: kira bir hafta ${yuzdeSoz(o.yuzde)}`} />;
@@ -58,9 +58,9 @@ export function SahneKatmani({ s, oyun, tam, onGec }: { s: NonNullable<SahneBilg
   else if (o.tur === 'sehir-olayi') { kim = null; ust = kayit?.baslik ?? OLAY_ADI[o.cesit]; ad = o.semtler.length ? semtBul(o.semtler[0]).ad : 'İstanbul'; alt = `${o.semtler.length > 1 ? `ve ${o.semtler.length - 1} semt daha. ` : ''}Kira bir hafta ${yuzdeSoz(o.yuzde)}. ${olayKaynagi(kayit)}`; }
   else if (o.tur === 'baskan') kim = o.kim ?? o.onceki;
   else if (y) {
-    kim = y.kim; baslikAc = s.asama % 2 === 1; const n = (o.p ?? []).filter(([q, t, m]) => q === y.semt && t === y.kim && m > 0).reduce((a, x) => a + x[2], 0), otel = n ? `${n} otel${o.tur === 'ozel-leg' || o.tur === 'otel-duello' ? ' el değiştirdi' : ' onun oldu'}` : '';
+    kim = y.kim; baslikAc = s.asama % 2 === 1; const n = (o.p ?? []).filter(([q, t, m]) => q === y.semt && t === y.kim && m > 0).reduce((a, x) => a + x[2], 0), otel = n ? `${n} bina${o.tur === 'ozel-leg' || o.tur === 'otel-duello' ? ' el değiştirdi' : ' onun oldu'}` : '';
     ad = y.sahibi ? `${semtBul(y.semt).ad} artık ${adinin(kim)}` : semtBul(y.semt).ad; alt = otel || semtBul(y.semt).ilce;
-    ust = o.tur === 'al' ? `${adi(o.kim)} ${o.adet} otel aldı` : o.tur === 'ozel-leg' ? `Özel leg’i ${adi(o.kazanan)} kazandı` : o.tur === 'otel-duello' ? `Otel düellosunu ${adi(o.kazanan)} kazandı` : o.tur === 'big-fish' ? `${adinin(kim)} Big Fish’i` : o.tur === 'atis' ? `${adi(o.kim)}: ${ATIS_ADI[o.ne]}` : o.tur === 'ev' ? `Taraftarlar ${adi(o.kim)} için bir ev kazandı` : o.tur === 'kart' ? kartSonucu(o) : '';
+    ust = o.tur === 'al' ? `${adi(o.kim)} ${o.adet} bina aldı` : o.tur === 'ozel-leg' ? `Özel leg’i ${adi(o.kazanan)} kazandı` : o.tur === 'otel-duello' ? `Bina düellosunu ${adi(o.kazanan)} kazandı` : o.tur === 'big-fish' ? `${adinin(kim)} Big Fish’i` : o.tur === 'atis' ? `${adi(o.kim)}: ${ATIS_ADI[o.ne]}` : o.tur === 'ev' ? `Taraftarlar ${adi(o.kim)} için bir ev kazandı` : o.tur === 'kart' ? kartSonucu(o) : '';
     if (o.tur === 'ev') alt = `${o.adet} yeni ev`; if (o.tur === 'kart' && !n) alt = semtBul(y.semt).ilce;
   }
   return (

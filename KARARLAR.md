@@ -229,3 +229,11 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Köprünün altındaki yere çizilen otoyol ve üstündeki araçlar kaldırıldı: haritadaki o yol köprünün kendisidir (`simgeler.ts`, `kopruda`).
 - Yavuz Sultan Selim'in Asya ucunda tepe tabliyeden yüksek olduğu için tabliye son 230 metrede 9 m yükselir.
 - Beton duvar ve ankrajlar gece pembe aydınlatma almaz.
+
+## Oteller ve apartmanlar
+- Semtteki bina sayısı değişmedi (değer grubuna göre 4–12). Gerçekte kaç otel bulunduysa o kadarı gerçek adıyla otel, kalanı apartmandır; ikisi de alınır ve kira getirir (Ferhat, 25 Aralık 2026: "gelir getiren yalnız otel değil, ev kiraları da var"). Uydurma ya da başka semtten ödünç otel adı yok.
+- Apartmanın günlük kirası semtin gerçek konut kirasından gelir (Ferhat, 25 Aralık 2026): ₺/m² · ay değeri 65'e bölünüp yuvarlanır (5–18 akçe). Bölen, bütün apartmanların ortalama kirası eskisiyle aynı kalsın diye seçildi. Otel kirası ve bütün fiyatlar değer grubuna bağlı kaldı.
+- Kira verisi `scripts/istanbul/kira-kaynak.mjs`: mahalle ortalaması, yoksa komşudan tahmin, küçük ilçelerde ilçe ortalaması. Bir kerelik alındı, kendiliğinden güncellenmez.
+- Yeni kira 27 Aralık 2026 gecesinden başlar (`oranlar.json` → `apartmanKira.baslangic`); önceki gecelerin hesabı, alımlar, başlangıç semtleri değişmez. Kodda iki bina türünün de adı hâlâ "otel" parselidir.
+- Ekranda ikisinin ortak adı "bina". Taraftarlardan ve imar affından gelen, günde 1 akçelik "ev" ayrı bir şeydir.
+- Ad binanın numarasına bağlıdır; `oteller.json` yeniden üretilirse kimin hangi oteli olduğu değişebilir.

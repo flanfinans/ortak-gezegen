@@ -27,13 +27,13 @@ export const TARAFLAR: Taraf[] = ['ferhat', 'volkan'];
 export const rakip = (t: Taraf): Taraf => (t === 'ferhat' ? 'volkan' : 'ferhat');
 
 export type Grup = 1 | 2 | 3 | 4 | 5;
-export type SemtTanim = { id: string; ad: string; ilce: string; grup: Grup };
+export type SemtTanim = { id: string; ad: string; ilce: string; grup: Grup; /** binaların kaçı gerçek otel; kalanı apartman */ otel?: number; /** gerçek konut kirası, ₺/m² · ay */ kira?: number };
 export type YapiTuru = 'kopru' | 'muze' | 'otel' | 'diger' | 'ibadet';
 export type SimgeTanim = { id: string; ad: string; /** ibadet: şehirde görünür, oyunda yapı olmaz */ tur: YapiTuru };
 export type Oranlar = {
   surum: number; baslangic: string; oyuncular: Record<Taraf, string>; paraAdi: string; baslangicBakiyesi: number;
   /** set kazancı, farka göre */ setAkce: Record<string, number>; /** leg farkı bilinmeyen eski set */ eskiSetAkce: number;
-  otelFiyat: Record<string, number>; grupOtel: Record<string, number>; /** otelin günlük kirası */ grupKira: Record<string, number>; /** semtin sahibine kira yüzdesi */ sahipKira: number; gunlukKiraTavani: number;
+  otelFiyat: Record<string, number>; grupOtel: Record<string, number>; /** otelin günlük kirası */ grupKira: Record<string, number>; /** apartmanın günlük kirası: semtin gerçek kirası (₺/m²) / bolen; baslangic'tan önceki geceler otelle aynı */ apartmanKira: { bolen: number; baslangic: string }; /** semtin sahibine kira yüzdesi */ sahipKira: number; gunlukKiraTavani: number;
   geriAlDakika: number; macKilidiSaat: number;
   yapiGelir: Record<Exclude<YapiTuru, 'ibadet'>, number>; yapiGunluk: number;
   buyukMac: { kacta: number; sahipsizKat: number; dinlenme: number };
@@ -160,12 +160,12 @@ export type Durum = {
 
 export const RED_METNI: Record<RedNeden, string> = {
   'mac-yok': 'Bu maç oyunda sayılmıyor.', 'mac-silinmis': 'Bu maç silinmiş, ödülü yok.', 'kazanan-degil': 'Bu ödül senin değil.', 'odul-alinmis': 'Bu ödül zaten alınmış.',
-  'semt-yok': 'Böyle bir semt yok.', 'semt-dolu': 'Bu semtin sahibi var.', 'otel-kalmadi': 'Bu semtte o kadar boş otel yok.', uzak: 'Bu semt senin yerlerine komşu değil.', 'para-yetmiyor': 'Kasandaki akçe buna yetmiyor.',
-  'ev-yok': 'Önce iki ev de işaretlenmeli.', 'ev-kilitli': 'İlk set oynandı; evler artık değişmez.', 'ev-ayni': 'İki ev aynı semtte olamaz.', 'ev-semti': 'Ev semtinin otelleri yalnız sahibinindir.', 'ev-alim-var': 'Satın almalar başladı; ev artık değişmez.',
+  'semt-yok': 'Böyle bir semt yok.', 'semt-dolu': 'Bu semtin sahibi var.', 'otel-kalmadi': 'Bu semtte o kadar boş bina yok.', uzak: 'Bu semt senin yerlerine komşu değil.', 'para-yetmiyor': 'Kasandaki akçe buna yetmiyor.',
+  'ev-yok': 'Önce iki ev de işaretlenmeli.', 'ev-kilitli': 'İlk set oynandı; evler artık değişmez.', 'ev-ayni': 'İki ev aynı semtte olamaz.', 'ev-semti': 'Ev semtinin binaları yalnız sahibinindir.', 'ev-alim-var': 'Satın almalar başladı; ev artık değişmez.',
   'alim-yok': 'Geri alınacak bir satın alma yok.', gec: 'Geri alma süresi geçti.', 'seri-bitmedi': 'Bu seri henüz bitmedi.', 'simge-alinmis': 'Bu serinin yapısı zaten seçilmiş ya da yapı sahipli.', 'simge-yok': 'Böyle bir yapı yok.',
   'mac-basladi': 'Set sürüyor; satın alma set bitince açılır.', 'senin-degil': 'Bunu yalnız sahibi değiştirebilir.', 'eski-var': 'Bu numarayla bir eski maç zaten yazılmış.', 'eski-yok': 'Böyle bir eski maç kaydı yok.', 'eski-tur': 'Bu hamle artık kullanılmıyor.',
   kapali: 'Şans kartını kimse seçemez; maçın dökümünden çekilir.', gecersiz: 'İstek geçersiz.', 'dokum-bozuk': 'Maçın dökümü okunamadı.', 'dokum-gec': 'Bu maç zaten kaydedilmiş; dökümü sonradan eklenemez.',
-  'leg-dolu': 'Bu leg’de zaten bir düello var.', 'teklif-dolu': 'Bu sette iki teklif hakkın da kullanıldı.', 'rakibin-degil': 'Bu semtte rakibinin oteli yok.', 'karsilik-yok': 'Kaybedersen verecek uygun bir otelin ya da akçen yok.',
+  'leg-dolu': 'Bu leg’de zaten bir düello var.', 'teklif-dolu': 'Bu sette iki teklif hakkın da kullanıldı.', 'rakibin-degil': 'Bu semtte rakibinin binası yok.', 'karsilik-yok': 'Kaybedersen verecek uygun bir binan ya da akçen yok.',
 };
 
 /** ISO zaman → mikrosaniye (tarayıcı ve Python'da birebir aynı; Postgres'in 6 haneli kesrini de okur) */
@@ -190,6 +190,15 @@ type HaritaEv = Pick<Durum, 'semtler' | 'evler'>;
 export const otelSayisi = (s: SemtTanim, o: Oranlar = ORANLAR) => o.grupOtel[s.grup];
 export const otelKirasi = (s: SemtTanim, o: Oranlar = ORANLAR) => o.grupKira[s.grup];
 export const otelFiyati = (s: SemtTanim, o: Oranlar = ORANLAR) => o.otelFiyat[s.grup];
+/** Apartmanın günlük kirası: semtin gerçek konut kirasından */
+export const apartmanKirasi = (s: SemtTanim, o: Oranlar = ORANLAR, zaman = Infinity) => (s.kira === undefined || zaman < an(o.apartmanKira.baslangic) ? otelKirasi(s, o) : Math.max(1, Math.floor((2 * s.kira + o.apartmanKira.bolen) / (2 * o.apartmanKira.bolen))));
+/** Tarafın n binasından kaçı otel: oteller iki uçtadır, Ferhat baştan, Volkan sondan alır (scripts/istanbul/oteller.mjs aynı sırayla dizer) */
+export function otelPayi(s: SemtTanim, t: Taraf, n: number, o: Oranlar = ORANLAR) {
+  const N = otelSayisi(s, o), h = Math.min(s.otel ?? N, N), bas = Math.ceil(h / 2), son = h - bas, [yakin, uzak] = t === 'ferhat' ? [bas, son] : [son, bas];
+  return Math.min(n, yakin) + Math.max(0, n - (N - uzak));
+}
+/** Tarafın n binasının çıplak günlük kirası (sahiplik ve etkiler hariç) */
+export const binaKirasi = (s: SemtTanim, t: Taraf, n: number, o: Oranlar = ORANLAR, zaman = Infinity) => { const h = otelPayi(s, t, n, o); return h * otelKirasi(s, o) + (n - h) * apartmanKirasi(s, o, zaman); };
 /** Semtin sahibi olmak için gereken otel sayısı: yarısından fazlası */
 export const cogunluk = (s: SemtTanim, o: Oranlar = ORANLAR) => Math.floor(otelSayisi(s, o) / 2) + 1;
 export const otelleri = (d: Harita, s: SemtTanim, t: Taraf) => d.semtler[s.id]?.[t] ?? 0;
@@ -210,7 +219,7 @@ type KiraDurum = Harita & Partial<Pick<Durum, 'etkiler' | 'an'>>;
 export function semtKirasi(d: KiraDurum, s: SemtTanim, t: Taraf, o: Oranlar = ORANLAR, zaman = d.an ?? 0) {
   const x = d.semtler[s.id], l = d.etkiler ?? []; let n = otelleri(d, s, t); const ev = x?.sahip === t ? (x.ev ?? 0) * o.ev.kira : 0;
   if (n) for (const e of l) if (e.tur === 'kapali' && e.semt === s.id && e.kim === t && e.bas <= zaman && zaman < e.bitis) n--;
-  return (n > 0 ? Math.floor((n * otelKirasi(s, o) * (x.sahip === t ? o.sahipKira : 100) * (l.length ? semtYuzdesi(l, s.id, t, zaman, o) : 100)) / 10_000) : 0) + ev;
+  return (n > 0 ? Math.floor((binaKirasi(s, t, n, o, zaman) * (x.sahip === t ? o.sahipKira : 100) * (l.length ? semtYuzdesi(l, s.id, t, zaman, o) : 100)) / 10_000) : 0) + ev;
 }
 /** Bir gecede bütün otellerden gelen kira (süren etkilerle) */
 export function kiraToplami(d: KiraDurum, t: Taraf, semtler: SemtTanim[] = SEMTLER, o: Oranlar = ORANLAR, zaman = d.an ?? 0) {

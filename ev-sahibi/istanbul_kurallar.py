@@ -30,13 +30,13 @@ RED_METNI = {
     "odul-alinmis": "Bu ödül zaten alınmış.",
     "semt-yok": "Böyle bir semt yok.",
     "semt-dolu": "Bu semtin sahibi var.",
-    "otel-kalmadi": "Bu semtte o kadar boş otel yok.",
+    "otel-kalmadi": "Bu semtte o kadar boş bina yok.",
     "uzak": "Bu semt senin yerlerine komşu değil.",
     "para-yetmiyor": "Kasandaki akçe buna yetmiyor.",
     "ev-yok": "Önce iki ev de işaretlenmeli.",
     "ev-kilitli": "İlk set oynandı; evler artık değişmez.",
     "ev-ayni": "İki ev aynı semtte olamaz.",
-    "ev-semti": "Ev semtinin otelleri yalnız sahibinindir.",
+    "ev-semti": "Ev semtinin binaları yalnız sahibinindir.",
     "ev-alim-var": "Satın almalar başladı; ev artık değişmez.",
     "alim-yok": "Geri alınacak bir satın alma yok.",
     "gec": "Geri alma süresi geçti.",
@@ -54,8 +54,8 @@ RED_METNI = {
     "dokum-gec": "Bu maç zaten kaydedilmiş; dökümü sonradan eklenemez.",
     "leg-dolu": "Bu leg’de zaten bir düello var.",
     "teklif-dolu": "Bu sette iki teklif hakkın da kullanıldı.",
-    "rakibin-degil": "Bu semtte rakibinin oteli yok.",
-    "karsilik-yok": "Kaybedersen verecek uygun bir otelin ya da akçen yok.",
+    "rakibin-degil": "Bu semtte rakibinin binası yok.",
+    "karsilik-yok": "Kaybedersen verecek uygun bir binan ya da akçen yok.",
 }
 
 _SIRA = {"ilk-oyun": 0, "mac-birakildi": 0, "dokum": 0, "duello": 1, "duello-geri": 1, "duello-red": 1, "semt": 3, "otel": 3, "simge": 3, "kart": 3,
@@ -131,6 +131,28 @@ def otel_sayisi(s, o):
 
 def otel_kirasi(s, o):
     return o["grupKira"][str(s["grup"])]
+
+
+def apartman_kirasi(s, o, zaman=None):
+    """Apartmanın günlük kirası: semtin gerçek konut kirasından; başlangıçtan önceki geceler otelle aynı."""
+    a = o["apartmanKira"]
+    if s.get("kira") is None or (zaman is not None and zaman < an(a["baslangic"])):
+        return otel_kirasi(s, o)
+    return max(1, (2 * s["kira"] + a["bolen"]) // (2 * a["bolen"]))
+
+
+def otel_payi(s, t, n, o):
+    """Tarafın n binasından kaçı otel: oteller iki uçtadır, Ferhat baştan, Volkan sondan alır."""
+    top = otel_sayisi(s, o)
+    h = min(top if s.get("otel") is None else s["otel"], top)
+    bas = (h + 1) // 2
+    yakin, uzak = (bas, h - bas) if t == "ferhat" else (h - bas, bas)
+    return min(n, yakin) + max(0, n - (top - uzak))
+
+
+def bina_kirasi(s, t, n, o, zaman=None):
+    h = otel_payi(s, t, n, o)
+    return h * otel_kirasi(s, o) + (n - h) * apartman_kirasi(s, o, zaman)
 
 
 # ------------------------------------------------------------ maç dökümü (src/ortak/istanbul/dokum.ts karşılığı)
@@ -330,7 +352,7 @@ def semt_kirasi(d, s, t, o, zaman=None):
                 n -= 1
     if n <= 0:
         return ev
-    return n * otel_kirasi(s, o) * (o["sahipKira"] if x["sahip"] == t else 100) * (semt_yuzdesi(etkiler, s["id"], t, zaman, o) if etkiler else 100) // 10_000 + ev
+    return bina_kirasi(s, t, n, o, zaman) * (o["sahipKira"] if x["sahip"] == t else 100) * (semt_yuzdesi(etkiler, s["id"], t, zaman, o) if etkiler else 100) // 10_000 + ev
 
 
 def kira_toplami(d, t, semtler=None, o=None, zaman=None):
