@@ -130,14 +130,16 @@ export function simTur(kalan: number, beceri: number, r: () => number): { oklar:
 }
 
 // ---------------------------------------------------------------- kutlama düzeyi
-export type Kutlama = 'yuz' | 'yuzkirk' | 'yuzseksen' | 'bitis' | 'mac' | null;
+export type Kutlama = 'yuz' | 'yuzyirmi' | 'yuzkirk' | 'yuzaltmis' | 'yuzseksen' | 'bitis' | 'mac' | null;
+/** Tur puanının kademesi: 100–119 · 120–139 · 140–159 · 160–179 · 180 */
+export const kademe = (p: number) => (p === 180 ? 'yuzseksen' : p >= 160 ? 'yuzaltmis' : p >= 140 ? 'yuzkirk' : p >= 120 ? 'yuzyirmi' : p >= 100 ? 'yuz' : null) as 'yuz' | 'yuzyirmi' | 'yuzkirk' | 'yuzaltmis' | 'yuzseksen' | null;
 /** Yeni olayın kutlaması; önceki ve sonraki durumdan bulunur */
 export function kutlamaBul(once: MacDurumu, sonra: MacDurumu): Kutlama {
   if (sonra.kazanan && !once.kazanan) return 'mac';
   const say = (d: MacDurumu, f: (i: Istatistik) => number) => f(d.ist[1]) + f(d.ist[2]);
   if (say(sonra, (i) => i.bitisler.filter((b) => b >= 100).length) > say(once, (i) => i.bitisler.filter((b) => b >= 100).length)) return 'bitis';
   if ((sonra.sonAtis?.no ?? 0) <= (once.sonAtis?.no ?? 0) || sonra.bekleyen) return null;
-  const p = sonra.sonAtis!.puan; return p === 180 ? 'yuzseksen' : p >= 140 ? 'yuzkirk' : p >= 100 ? 'yuz' : null;
+  return kademe(sonra.sonAtis!.puan);
 }
 export const baslangicAni = (iso: string) => an(iso) / 1000;
 

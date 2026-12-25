@@ -1,0 +1,8 @@
+/** Kutlama seslerinin gücü kademeyle büyüyor mu: her ses çevrimdışı üretilir, en yüksek düzeyi ve toplam enerjisi ölçülür.  node inceleme/ses-olc.mjs */
+import { createRequire, stripTypeScriptTypes } from 'node:module'; import { readFileSync } from 'node:fs';
+const { chromium } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright');
+const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' }), p = await b.newPage();
+const kod = stripTypeScriptTypes(readFileSync('src/istanbul/mac/ses.ts', 'utf8'), { mode: 'strip' }).replace('export class', 'window.Ses = class');
+await p.addScriptTag({ content: `window.AudioContext = class extends OfflineAudioContext { constructor() { super(1, 48000 * 7, 48000); window.__c = this; } get state() { return 'running'; } };\n${kod}` });
+const l = await p.evaluate(async () => { const son = []; for (const ad of ['yuz', 'yuzYirmi', 'yuzKirk', 'yuzAltmis', 'yuzSeksen']) { const s = new window.Ses(); s.uyandir(); s[ad](); const d = (await window.__c.startRendering()).getChannelData(0); let en = 0, top = 0, bit = 0; d.forEach((x, i) => { en = Math.max(en, Math.abs(x)); top += x * x; if (Math.abs(x) > 0.004) bit = i; }); son.push({ ad, enYuksek: +en.toFixed(3), enerji: +top.toFixed(0), saniye: +(bit / 48000).toFixed(1) }); } return son; });
+for (const x of l) console.log(JSON.stringify(x)); await b.close(); const sirali = l.every((x, i) => !i || x.enerji > l[i - 1].enerji); console.log(sirali ? 'TAMAM  ses kademeyle büyüyor' : 'YANLIŞ ses sırası'); process.exit(sirali ? 0 : 1);

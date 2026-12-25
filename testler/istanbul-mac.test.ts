@@ -51,7 +51,7 @@ test('simülatör: 200 maç bitiyor, her döküm geçerli, ortalama gerçekçi',
   assert.ok(top / say > 45 && top / say < 75, `ortalama ${top / say}`); assert.ok(yz > 5, `180 sayısı ${yz}`);
 });
 test('kutlama düzeyleri', () => {
-  const a = macHesapla([bas()]), k = (p: number) => kutlamaBul(a, macHesapla([bas(), atis(1, p)])); assert.equal(k(99), null); assert.equal(k(100), 'yuz'); assert.equal(k(139), 'yuz'); assert.equal(k(140), 'yuzkirk'); assert.equal(k(180), 'yuzseksen');
+  const a = macHesapla([bas()]), k = (p: number) => kutlamaBul(a, macHesapla([bas(), atis(1, p)])); assert.equal(k(99), null); assert.equal(k(100), 'yuz'); assert.equal(k(119), 'yuz'); assert.equal(k(120), 'yuzyirmi'); assert.equal(k(139), 'yuzyirmi'); assert.equal(k(140), 'yuzkirk'); assert.equal(k(159), 'yuzkirk'); assert.equal(k(160), 'yuzaltmis'); assert.equal(k(177), 'yuzaltmis'); assert.equal(k(180), 'yuzseksen');
   const l = mac([1]); assert.equal(kutlamaBul(macHesapla(l.slice(0, -1)), macHesapla(l)), 'bitis'); const m = mac([1, 1, 1, 1, 1]); assert.equal(kutlamaBul(macHesapla(m.slice(0, -1)), macHesapla(m)), 'mac'); assert.equal(kutlamaBul(macHesapla(m), macHesapla([...m, geri])), null);
 });
 test('sıra elle çevrilir ve özel atış yazılır: döküm ikisini de taşır, geçerlidir', () => {

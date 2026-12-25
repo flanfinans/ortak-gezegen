@@ -1,4 +1,4 @@
-/** Kutlama katmanı: 100+, 140+, 180, büyük bitiriş, oyun ve maç kazanma; şans kartı yüzü ve kısa sonuç şeridi. */
+/** Kutlama katmanı: 100 üstünün dört kademesi (kademe.ts), 180, büyük bitiriş, oyun ve maç kazanma; şans kartı yüzü ve kısa sonuç şeridi. */
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Taraf } from '../../ortak/istanbul/kurallar';
 import type { KartMetni } from '../arayuz/metin';
@@ -6,23 +6,26 @@ import { adi } from '../arayuz/mantik';
 import { Isaret } from '../arayuz/parca';
 import { Fisek, RENK } from './fisek';
 import { Sahne, buyukBalik, ucHalka } from './gosteri';
+import { SEKIL, cesitAl, kademeOyna, yuzseksenEk, type Kademe } from './kademe';
 
-export type Gosteri = { no: number; tur: 'yuz' | 'yuzkirk' | 'yuzseksen' | 'uc-triple' | 'uc-double' | 'big-fish' | 'bitis' | 'oyun' | 'mac'; kim: Taraf; yazi: string; alt?: string; /** aynı turun özel atışı: halka da yanar */ ozel?: 't' | 'd' };
+export type Gosteri = { no: number; tur: Kademe | 'yuzseksen' | 'uc-triple' | 'uc-double' | 'big-fish' | 'bitis' | 'oyun' | 'mac'; kim: Taraf; yazi: string; alt?: string; /** aynı turun özel atışı: halka da yanar */ ozel?: 't' | 'd' };
 /** Gösterilerin süresi (ms) */
-export const SURE: Record<Gosteri['tur'], number> = { yuz: 1500, yuzkirk: 2500, yuzseksen: 5600, 'uc-triple': 1900, 'uc-double': 1900, 'big-fish': 5200, bitis: 4000, oyun: 2100, mac: 6200 };
+export const SURE: Record<Gosteri['tur'], number> = { yuz: 1250, yuzyirmi: 1600, yuzkirk: 2100, yuzaltmis: 2600, yuzseksen: 5800, 'uc-triple': 1900, 'uc-double': 1900, 'big-fish': 5200, bitis: 4000, oyun: 2100, mac: 6200 };
 export const buyukMu = (t: Gosteri['tur'] | undefined) => t === 'yuzseksen' || t === 'mac' || t === 'bitis' || t === 'big-fish';
+/** 180'in altındaki kademeler: maçı bekletmez, arkasını karartmaz */
+export const kademeMi = (t: Gosteri['tur'] | undefined): t is Kademe => t === 'yuz' || t === 'yuzyirmi' || t === 'yuzkirk' || t === 'yuzaltmis';
 /** Özel atış gösterisi: 100 üstünün kutlaması sürüyorsa ona halka eklenir */
-export const ozelGosteri = (kim: Taraf, x: 't' | 'd', su?: Gosteri): Omit<Gosteri, 'no'> => (su?.tur === 'yuz' || su?.tur === 'yuzkirk' ? { ...su, ozel: x, alt: x === 't' ? 'üç triple' : 'üç double' } : { tur: x === 't' ? 'uc-triple' : 'uc-double', kim, yazi: x === 't' ? 'Üç triple' : 'Üç double', ozel: x });
+export const ozelGosteri = (kim: Taraf, x: 't' | 'd', su?: Gosteri): Omit<Gosteri, 'no'> => (su && kademeMi(su.tur) ? { ...su, ozel: x, alt: x === 't' ? 'üç triple' : 'üç double' } : { tur: x === 't' ? 'uc-triple' : 'uc-double', kim, yazi: x === 't' ? 'Üç triple' : 'Üç double', ozel: x });
 
 export function KutlamaKatmani({ g, az, onGec }: { g: Gosteri | null; az: boolean; onGec?: () => void }) {
   const tuval = useRef<HTMLCanvasElement>(null), f = useRef<Fisek | null>(null), tuval2 = useRef<HTMLCanvasElement>(null), s2 = useRef<Sahne | null>(null), yazi = useRef<HTMLDivElement>(null);
   useEffect(() => { f.current = new Fisek(tuval.current!); s2.current = new Sahne(tuval2.current!); return () => { f.current?.dur(); f.current = null; s2.current?.dur(); s2.current = null; }; }, []);
   useEffect(() => {
-    const k = f.current, s = s2.current; if (!k || !s) return; s.dur(); if (!g || az) { k.dur(); return; } const r = RENK[g.kim], sn = SURE[g.tur] / 1000; if (g.ozel) s.oyna(sn, ucHalka(g.ozel, r, sn), yazi.current); if (g.tur === 'big-fish') { s.oyna(sn, buyukBalik(r, sn)); k.at(6, 1.6, r, { yay: 0.9, guc: 0.8, alt: 0.3 }); }
-    if (g.tur === 'yuzseksen') { k.at(3, 0.5, r, { guc: 1.5, alt: 0.4 }); k.at(22, 3.6, r, { yay: 1, guc: 1.15, alt: 0.6, ust: 0.08 }); } else if (g.tur === 'mac') k.at(18, 4.2, r, { yay: 1, guc: 1, alt: 0.42 }); else if (g.tur === 'bitis') k.at(7, 1.4, r, { yay: 0.8, guc: 0.9, alt: 0.34 }); else if (g.tur === 'yuzkirk') k.at(3, 0.45, r, { yay: 0.5, guc: 0.7, alt: 0.3 });
-    return () => { if (g.tur === 'yuzseksen' || g.tur === 'mac') k.dur(); };
+    const k = f.current, s = s2.current; if (!k || !s) return; s.dur(); if (!g || az) { k.dur(); return; } const r = RENK[g.kim], sn = SURE[g.tur] / 1000; if (kademeMi(g.tur)) kademeOyna(g.tur, cesitAl(g.tur), r, sn, s, k, yazi.current); if (g.ozel) s.oyna(sn, ucHalka(g.ozel, r, sn), yazi.current); if (g.tur === 'big-fish') { s.oyna(sn, buyukBalik(r, sn)); k.at(6, 1.6, r, { yay: 0.9, guc: 0.8, alt: 0.3 }); }
+    if (g.tur === 'yuzseksen') { k.at(3, 0.5, r, { guc: 1.5, alt: 0.4 }); const dar = s.tuval.clientWidth < 620; k.at(dar ? 13 : 24, 3.8, r, { yay: 1, guc: 1.2, alt: 0.6, ust: 0.08 }); const ce = cesitAl(g.tur), l = [SEKIL.lale, SEKIL.marti, SEKIL.yildiz]; s.oyna(sn, yuzseksenEk(r, ce)); [0.2, 0.8, 0.5].forEach((x, i) => k.tek(x, dar ? [0.2, 0.26, 0.74][i] : i === 2 ? 0.3 : 0.34, r, { gec: 1.3 + i * 0.5, cap: dar ? 0.17 : 0.27, sekil: l[(i + ce) % 3] })); } else if (g.tur === 'mac') k.at(18, 4.2, r, { yay: 1, guc: 1, alt: 0.42 }); else if (g.tur === 'bitis') k.at(7, 1.4, r, { yay: 0.8, guc: 0.9, alt: 0.34 });
+    return () => { if (g.tur === 'yuzseksen' || g.tur === 'mac' || kademeMi(g.tur)) k.dur(); };
   }, [g, az]);
-  const alt = g && { yuz: adi(g.kim), yuzkirk: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} leg’i aldı`, mac: 'Seti kazandı', 'uc-triple': adi(g.kim), 'uc-double': adi(g.kim), 'big-fish': adi(g.kim) }[g.tur];
+  const alt = g && { yuz: adi(g.kim), yuzyirmi: adi(g.kim), yuzkirk: adi(g.kim), yuzaltmis: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} leg’i aldı`, mac: 'Seti kazandı', 'uc-triple': adi(g.kim), 'uc-double': adi(g.kim), 'big-fish': adi(g.kim) }[g.tur];
   return (
     <div className={`mc-kutla${g ? ` is-acik t-${g.tur} ${g.kim}` : ''}`} onClick={g ? onGec : undefined} role="status">
       {g && buyukMu(g.tur) && <i className="mc-karart" key={`p${g.no}`} />}

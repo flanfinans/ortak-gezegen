@@ -5,12 +5,12 @@
 import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ORANLAR, SEMTLER, taraf, type Taraf } from '../ortak/istanbul/kurallar';
-import { MAC_HEDEF, bitisYolu, digerNo, ortalama, type MacDurumu, type No } from '../ortak/istanbul/mac';
+import { MAC_HEDEF, bitisYolu, digerNo, kademe, ortalama, type MacDurumu, type No } from '../ortak/istanbul/mac';
 import { HAZIR_MESAJ, KOD, MESAJ, yayinMaci, type Bakis, type Mesaj, type MesajEki, type TahtaEki, type Yayin } from '../ortak/istanbul/izleyici';
 import { adi, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
 import { ekli } from '../istanbul/arayuz/ekler';
 import { Isaret } from '../istanbul/arayuz/parca';
-import { KutlamaKatmani, SURE, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
+import { KutlamaKatmani, SURE, kademeMi, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
 import { Tahta } from './Tahta';
 import { Baloncuklar, balonSec } from '../istanbul/mac/Baloncuk';
 import harita from './harita.json';
@@ -31,9 +31,10 @@ async function iste<T>(yol: 'bak' | 'sec' | 'mesaj', v: unknown): Promise<T> {
 /** İki yayın arasında olanın kutlaması; aradaki turlar kaçmış olabilir, en büyüğü gösterilir */
 function kutlama(a: MacDurumu, b: MacDurumu, kim: (n: No) => Taraf): Omit<Gosteri, 'no'>[] {
   const l: Omit<Gosteri, 'no'>[] = [], skor = `${b.skor[1]}–${b.skor[2]}`; if (b.skor[1] + b.skor[2] < a.skor[1] + a.skor[2]) return l;
-  for (const n of [1, 2] as No[]) { const x = a.ist[n], y = b.ist[n]; if (y.yuzSeksen > x.yuzSeksen) l.push({ tur: 'yuzseksen', kim: kim(n), yazi: '180' }); else if (b.sonAtis?.oyuncu === n && b.sonAtis.puan === 170 && y.yuzKirk > x.yuzKirk) l.push({ tur: 'big-fish', kim: kim(n), yazi: 'BIG FISH', alt: '170' }); else if (!l.length && y.yuzKirk > x.yuzKirk && b.sonAtis?.oyuncu === n && b.sonAtis.puan >= 140) l.push({ tur: 'yuzkirk', kim: kim(n), yazi: String(b.sonAtis.puan) }); else if (!l.length && y.yuz > x.yuz && b.sonAtis?.oyuncu === n && b.sonAtis.puan >= 100) l.push({ tur: 'yuz', kim: kim(n), yazi: String(b.sonAtis.puan) }); }
+  for (const n of [1, 2] as No[]) { const x = a.ist[n], y = b.ist[n]; if (y.yuzSeksen > x.yuzSeksen) l.push({ tur: 'yuzseksen', kim: kim(n), yazi: '180' }); else if (b.sonAtis?.oyuncu === n && b.sonAtis.puan === 170 && y.yuzKirk > x.yuzKirk) l.push({ tur: 'big-fish', kim: kim(n), yazi: 'BIG FISH', alt: '170' }); else if (!l.length && y.yuzKirk + y.yuz > x.yuzKirk + x.yuz && b.sonAtis?.oyuncu === n) { const t = kademe(b.sonAtis.puan); if (t && t !== 'yuzseksen') l.push({ tur: t, kim: kim(n), yazi: String(b.sonAtis.puan) }); } }
   const oz = b.ozel.length > a.ozel.length ? b.ozel.at(-1) : null, ot = oz && b.oyunlar[oz[0]]?.turlar[oz[1]]; if (oz && ot) l[0] = ozelGosteri(kim(ot[0]), oz[2], l[0] as Gosteri | undefined);
   if (b.kazanan && !a.kazanan) return [...l.filter((g) => g.tur === 'yuzseksen'), { tur: 'mac', kim: kim(b.kazanan), yazi: `${b.skor[b.kazanan]}–${b.skor[digerNo(b.kazanan)]}` }];
+  if (b.skor[1] + b.skor[2] > a.skor[1] + a.skor[2]) l.splice(0, 9, ...l.filter((g) => !kademeMi(g.tur))); // legi bitiren atışta bitiriş öne geçer
   for (const n of [1, 2] as No[]) if (b.skor[n] > a.skor[n]) { const p = b.ist[n].bitisler.at(-1) ?? 0; if (p === 170) { if (!l.some((g) => g.tur === 'big-fish')) l.push({ tur: 'big-fish', kim: kim(n), yazi: 'BIG FISH', alt: '170 ile bitirdi' }); } else l.push(p >= 100 ? { tur: 'bitis', kim: kim(n), yazi: String(p), alt: skor } : { tur: 'oyun', kim: kim(n), yazi: skor, alt: `${p} bitirdi` }); }
   return l;
 }
