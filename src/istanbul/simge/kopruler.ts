@@ -60,7 +60,7 @@ type Asma = {
   L: number; kay: number; uc: number; y: Yuk; kuleUst: number; kuleAlt: (yon: number) => number;
   /** kablo düzlemi, ayak merkezleri (altta, üstte), ayak ölçüleri x ve z (alt, üst) */
   kabloZ: number; bacak: N2; bx: N2; bz: N2;
-  kiris: { y: number; h: number; kemer: number }[]; kabloR: number; enAlt: number; capa: number; capaY: number; askiAdim: number; egik: boolean;
+  kiris: { y: number; h: number; kemer: number }[]; kabloR: number; enAlt: number; capa: number; capaY: N2; askiAdim: number; egik: boolean;
   kutu: N2[]; yol: Parameters<typeof yolUstu>[3]; yuru?: N2; ayaklar: number[]; ayakYan: number;
 };
 function asmaKopru(k: Kurucu, o: Asma) {
@@ -102,7 +102,7 @@ function asmaKopru(k: Kurucu, o: Asma) {
     t.koy(k, 'beton', '#b3aca0');
   });
   // ana kablolar
-  const top = o.kuleUst + 1.4, kablo: Yuk = (x) => { const u = Math.abs(x - kay); return u <= L ? o.enAlt + (top - o.enAlt) * (u / L) ** 2 : (() => { const t = (u - L) / (o.capa - L); return ara(top, o.capaY, t) - Math.sin(Math.PI * t) * 2.2; })(); };
+  const top = o.kuleUst + 1.4, kablo: Yuk = (x) => { const capaY = o.capaY[x > kay ? 1 : 0], u = Math.abs(x - kay); return u <= L ? o.enAlt + (top - o.enAlt) * (u / L) ** 2 : (() => { const t = (u - L) / (o.capa - L); return ara(top, capaY, t) - Math.sin(Math.PI * t) * 2.2; })(); };
   const kn = lod === 0 ? 56 : lod === 1 ? 24 : 12, yan = lod === 0 ? 8 : lod === 1 ? 3 : 1, kx = [...dizi(kay - o.capa, T[0], yan), ...dizi(T[0], T[1], kn).slice(1), ...dizi(T[1], kay + o.capa, yan).slice(1)];
   const kr = o.kabloR; for (const s of [-1, 1]) hatKablo(k, kx.map((x) => [x, kablo(x), s * o.kabloZ]), kr, '#b9c0c4');
   // askılar: eğik düzende her bağlantı noktasına iki kablo iner
@@ -117,49 +117,71 @@ function asmaKopru(k: Kurucu, o: Asma) {
   }
   for (const x of o.ayaklar) ayak(k, x, y(x) + Math.min(...o.kutu.map((a) => a[1])), o.ayakYan, Math.max(...o.kutu.map((a) => a[0])) * 0.8);
 }
+/** Bağlantı yolu: köprünün iki ucundan araziye inen (ya da çıkan) yol. uz: ucun ötesindeki uzunluk, y: vardığı yükseklik, e: orada arazinin eğimi. Değerler arazi yüksekliğinden ölçüldü (KARARLAR.md, Köprü uçları). */
+type Rampa = { uz: number; y: number; e: number };
+const RAMPA: Record<string, [Rampa, Rampa]> = {
+  '15-temmuz-koprusu': [{ uz: 250, y: 39, e: 0.02 }, { uz: 250, y: 40.5, e: 0.035 }],
+  'fsm-koprusu': [{ uz: 45, y: 64.4, e: 0.09 }, { uz: 108, y: 61.1, e: 0.01 }],
+  'yss-koprusu': [{ uz: 105, y: 76.6, e: 0.12 }, { uz: 40, y: 79.6, e: 0.08 }],
+};
+/** Tabliye eğrisini iki uçta bağlantı yoluyla sürdürür (uçta ve sonda eğim kırılmaz) */
+const uzat = (id: string, y: Yuk): Yuk => { const uc = hat(id).yari, r = RAMPA[id]; return (x) => { const u = Math.abs(x) - uc; if (u <= 0) return y(x); const s = Math.sign(x), q = r[s > 0 ? 1 : 0], t = Math.min(1, u / q.uz), a = y(s * uc), m = ((y(s * uc) - y(s * (uc - 2))) / 2) * q.uz, n = q.e * q.uz; return (2 * t ** 3 - 3 * t * t + 1) * a + (t ** 3 - 2 * t * t + t) * m + (3 * t * t - 2 * t ** 3) * q.y + (t ** 3 - t * t) * n; }; };
+/** Bağlantı yolunun gövdesi: iki yanı istinat duvarı, üstü asfalt, çizgi ve bariyer sürer */
+function rampalar(k: Kurucu, id: string, y0: Yuk, w: number, ust: Bolge[], yol: Parameters<typeof yolUstu>[3]) {
+  const uc = hat(id).yari, y = uzat(id, y0);
+  RAMPA[id].forEach((r, i) => {
+    const s = i ? 1 : -1, n = Math.max(2, Math.round(r.uz / (k.lod === 0 ? 14 : k.lod === 1 ? 30 : 80))), xs = dizi(uc, uc + r.uz, n).map((x) => x * s); if (s < 0) xs.reverse();
+    tabliye(k, [[-w, -34], [w, -34], [w, 0], [-w, 0]], yolCiz(xs, y), '#aea99e', 'siva', ust); yolUstu(k, xs, y, { ...yol, korkuluk: undefined });
+  });
+}
 /** Ankraj bloğu: denize bakan yüzü eğik beton kütle */
 function ankraj(k: Kurucu, x: number, yon: number, uz: number, ust: number, yari: number) {
   const p: N2[] = [[x - yon * uz * 0.5, -5], [x - yon * uz * 0.22, ust], [x + yon * uz * 0.5, ust], [x + yon * uz * 0.5, -5]]; if (yon < 0) p.reverse();
   const g = new Ag(), h = p.map(([a, b]) => [a, b, yari] as N3).reverse(), r = p.map(([a, b]) => [a, b, -yari] as N3).reverse();
-  g.dort(h[0], h[1], h[2], h[3]).dort(r[3], r[2], r[1], r[0]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.dort(h[j], h[i], r[i], r[j]); } g.koy(k, 'beton', '#aea79b');
+  g.dort(h[0], h[1], h[2], h[3]).dort(r[3], r[2], r[1], r[0]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.dort(h[j], h[i], r[i], r[j]); } g.koy(k, 'siva', '#aea79b');
 }
 
 // —— 15 Temmuz Şehitler Köprüsü
 const Y15: Yuk = (x) => { const u = Math.abs(x + 5); return u <= 537 ? 67 - 6 * (u / 537) ** 2 : 61 - 0.0223 * (u - 537) - 0.0001 * (u - 537) ** 2; };
 function onBesTemmuz(k: Kurucu) {
   const uc = hat('15-temmuz-koprusu').yari;
+  const yol15 = { yari: 12.7, cizgi: [-7.9, -4.4, 4.4, 7.9], kenar: [-11.6, -0.95, 0.95, 11.6], bariyer: [-13, 0, 13], korkuluk: 16.9, lamba: [-13.4, 13.4], lambaAdim: 47 };
   asmaKopru(k, {
-    L: 537, kay: -5, uc, y: Y15, kuleUst: 165, kuleAlt: () => 8, kabloZ: 14.6, bacak: [17.4, 14.6], bx: [7, 5.4], bz: [5.2, 3.2], kabloR: 0.3, enAlt: 70, capa: 758, capaY: 51.5, askiAdim: 17.9, egik: true,
+    L: 537, kay: -5, uc, y: Y15, kuleUst: 165, kuleAlt: () => 8, kabloZ: 14.6, bacak: [17.4, 14.6], bx: [7, 5.4], bz: [5.2, 3.2], kabloR: 0.3, enAlt: 70, capa: 758, capaY: [51.5, 51.5], askiAdim: 17.9, egik: true,
     kiris: [{ y: 158, h: 6.5, kemer: 4.2 }, { y: 108, h: 6.5, kemer: 4.2 }, { y: 53, h: 6, kemer: 3.4 }],
     kutu: [[-10.2, -3.1], [10.2, -3.1], [14.7, -1.35], [14.25, 0], [-14.25, 0], [-14.7, -1.35]], yuru: [14.5, 17.1],
-    yol: { yari: 12.7, cizgi: [-7.9, -4.4, 4.4, 7.9], kenar: [-11.6, -0.95, 0.95, 11.6], bariyer: [-13, 0, 13], korkuluk: 16.9, lamba: [-13.4, 13.4], lambaAdim: 47 },
+    yol: yol15,
     ayaklar: [-732, -684, -636, -588, 576, 624, 672, 720], ayakYan: 8,
   });
-  for (const s of [-1, 1]) ankraj(k, s * (uc - 12), s, 44, Y15(s * (uc - 12)) - 3, 16.4);
+  for (const s of [-1, 1]) ankraj(k, s * (uc - 12), s, 44, Y15(s * (uc - 12)) - 3, 14.2);
+  rampalar(k, '15-temmuz-koprusu', Y15, 14.2, [[14.2, -14.2, 'beton', ASFALT]], yol15);
 }
 
 // —— Fatih Sultan Mehmet Köprüsü
 const YF: Yuk = (x) => { const u = Math.abs(x - 10); return u <= 545 ? 68 - 5 * (u / 545) ** 2 : 63 - 0.0183 * (u - 545); };
 function fatih(k: Kurucu) {
   const uc = hat('fsm-koprusu').yari;
+  const yolF = { yari: 15.4, cizgi: [-11.6, -8, -4.4, 4.4, 8, 11.6], kenar: [-14.9, -0.9, 0.9, 14.9], bariyer: [-15.6, 0, 15.6], korkuluk: 19.7, lamba: [-15.8, 15.8], lambaAdim: 47 };
   asmaKopru(k, {
-    L: 545, kay: 10, uc, y: YF, kuleUst: 170, kuleAlt: (s) => (s < 0 ? 54 : 46), kabloZ: 16.9, bacak: [19.6, 16.9], bx: [5.4, 4.6], bz: [4.6, 3.4], kabloR: 0.39, enAlt: 71.5, capa: 742, capaY: 71, askiAdim: 17.9, egik: false,
+    L: 545, kay: 10, uc, y: YF, kuleUst: 170, kuleAlt: (s) => (s < 0 ? 54 : 46), kabloZ: 16.9, bacak: [19.6, 16.9], bx: [5.4, 4.6], bz: [4.6, 3.4], kabloR: 0.39, enAlt: 71.5, capa: 742, capaY: [72, 65], askiAdim: 17.9, egik: false,
     kiris: [{ y: 162.5, h: 5, kemer: 0 }, { y: 112, h: 5, kemer: 0 }, { y: 56.6, h: 4.6, kemer: 0 }],
     kutu: [[-14.2, -3], [14.2, -3], [17.1, -1.2], [16.6, 0], [-16.6, 0], [-17.1, -1.2]], yuru: [16.9, 19.9],
-    yol: { yari: 15.4, cizgi: [-11.6, -8, -4.4, 4.4, 8, 11.6], kenar: [-14.9, -0.9, 0.9, 14.9], bariyer: [-15.6, 0, 15.6], korkuluk: 19.7, lamba: [-15.8, 15.8], lambaAdim: 47 },
+    yol: yolF,
     ayaklar: [], ayakYan: 9,
   });
-  for (const s of [-1, 1]) { ankraj(k, s * (uc - 5), s, 26, YF(s * uc) - 3, 17.5); for (const q of [-1, 1]) k.icinde([10 + s * 750, 0, q * 16.9], 0, () => ankraj(k, 0, s, 42, 76, 7.5)); }
+  for (const s of [-1, 1]) { ankraj(k, s * (uc - 5), s, 26, YF(s * uc) - 3, 16.4); for (const q of [-1, 1]) k.icinde([10 + s * 750, 0, q * 22.2], 0, () => ankraj(k, 0, s, 42, s > 0 ? 67.5 : 78, 5.4)); }
+  rampalar(k, 'fsm-koprusu', YF, 16.4, [[16.4, -16.4, 'beton', ASFALT]], yolF);
 }
 
 // —— Yavuz Sultan Selim Köprüsü
-const YY: Yuk = (x) => 74 - 6 * (x / 1000) ** 2;
+/** Asya ucunda tepe yüksektir: tabliye son 230 metrede ona çıkar */
+const YY: Yuk = (x) => { const t = kirp((x - 760) / 230, 0, 1); return 74 - 6 * (x / 1000) ** 2 + 9 * t * t * (3 - 2 * t); };
 function yavuz(k: Kurucu) {
   const lod = k.lod, L = 704, uc = hat('yss-koprusu').yari, beton = '#d3d1cb', beyaz = '#e9ebea', ust = 322, zAlt = 45, zUst = 7.6;
   const bz = (h: number) => ara(zAlt, zUst, kirp(h / ust, 0, 1)), adim = lod === 0 ? 55 : lod === 1 ? 110 : 330;
   const kutu: N2[] = [[-20, -5.5], [20, -5.5], [29.6, -1.7], [28.4, 0], [-28.4, 0], [-29.6, -1.7]], xs = dizi(-uc, uc, Math.round((2 * uc) / adim));
   tabliye(k, kutu, yolCiz(xs, YY), '#d5d9da', 'metal', [[23.6, 6.9, 'beton', ASFALT], [6.9, -6.9, 'zemin', '#a39c90'], [-6.9, -23.6, 'beton', ASFALT]]);
-  yolUstu(k, xs, YY, { yari: 23.6, cizgi: [-19.05, -15.4, -11.75, 11.75, 15.4, 19.05], kenar: [-22.9, -7.9, 7.9, 22.9], bariyer: [-24.2, -6.9, 6.9, 24.2], korkuluk: 27.9, lamba: [-24.7, 24.7], lambaAdim: 55 });
+  const yolY = { yari: 23.6, cizgi: [-19.05, -15.4, -11.75, 11.75, 15.4, 19.05], kenar: [-22.9, -7.9, 7.9, 22.9], bariyer: [-24.2, -6.9, 6.9, 24.2], korkuluk: 27.9, lamba: [-24.7, 24.7], lambaAdim: 55 }; yolUstu(k, xs, YY, yolY);
   if (lod === 0) { const r = new Ag(); for (const z of [-3.05, -1.6, 1.6, 3.05]) r.boyunca(serit(z, 0.14, 0.02, 0.24), yolCiz(xs, YY)); r.koy(k, 'metal', '#6f7377'); }
   for (const s of [-1, 1]) {
     const x = s * L, g = new Ag(), seviye = lod === 0 ? [-5, 6, 40, 74, 130, 190, 250, 300, ust] : lod === 1 ? [-5, 74, 200, ust] : [-5, ust];
@@ -173,7 +195,7 @@ function yavuz(k: Kurucu) {
     if (lod === 0) { const d = new Ag(); for (const q of [-1, 1]) { d.blok(x, ust, q * zUst, 7.5, 2.4, 4.4); for (let h = 20; h < 316; h += 24) { const a = kesit(h, q), b = kesit(h + 0.35, q), ox = (r: N3[]) => r.map((p) => [x + (p[0] - x) * 1.012, p[1], q * bz(p[1]) + (p[2] - q * bz(p[1])) * 1.012] as N3); d.halkalar([ox(a), ox(b)], false, false); } } d.koy(k, 'beton', '#b5b2aa'); const l = new Ag(); for (const q of [-1, 1]) l.blok(x, ust + 2.4, q * zUst, 1, 1.2, 1); l.koy(k, 'isik', '#ff5a3c'); }
   }
   // ana kablo: ortada tabliyeye iner, kulede bacak tepesinden geçer; plan izdüşümü hafif açılır
-  const top = 306, enAlt = 78, kz = (x: number) => ara(7.1, zUst, kirp(Math.abs(x) / L, 0, 1)), kablo: Yuk = (x) => { const u = Math.abs(x); return u <= L ? enAlt + (top - enAlt) * (u / L) ** 2 : ara(top, YY(uc) - 1, (u - L) / (uc - 14 - L)); };
+  const top = 306, enAlt = 78, kz = (x: number) => ara(7.1, zUst, kirp(Math.abs(x) / L, 0, 1)), kablo: Yuk = (x) => { const u = Math.abs(x); return u <= L ? enAlt + (top - enAlt) * (u / L) ** 2 : ara(top, YY(Math.sign(x) * uc) - 1, (u - L) / (uc - 14 - L)); };
   const xk = [-uc + 14, ...dizi(-L, L, lod === 0 ? 60 : lod === 1 ? 26 : 12), uc - 14];
   for (const s of [-1, 1]) hatKablo(k, xk.map((x) => [x, kablo(x), s * kz(x)]), 0.42, beyaz);
   if (lod === 0) {
@@ -183,7 +205,8 @@ function yavuz(k: Kurucu) {
     // düşey askılar: orta bölge
     for (const q of [-1, 1]) for (const x of aralik(-408, 408, 816 / 34)) k.kablo([x, YY(x), q * 7.1], [x, kablo(x), q * kz(x)], 0.09, '#d9dcdc');
   }
-  for (const s of [-1, 1]) { for (const x of [768, 832, 896]) ayak(k, s * x, YY(x) - 5.5, 15, 22, 4, 5.5); ankraj(k, s * (uc - 14), s, 56, YY(uc) - 5.4, 30); }
+  for (const s of [-1, 1]) { for (const x of [768, 832, 896]) ayak(k, s * x, YY(s * x) - 5.5, 15, 22, 4, 5.5); ankraj(k, s * (uc - 14), s, 56, YY(s * uc) - 5.4, 26); }
+  rampalar(k, 'yss-koprusu', YY, 25, [[25, 6.9, 'beton', ASFALT], [6.9, -6.9, 'zemin', '#a39c90'], [-6.9, -25, 'beton', ASFALT]], yolY);
 }
 
 // —— Galata Köprüsü
@@ -265,11 +288,12 @@ function halicMetro(k: Kurucu) {
 const simge = (id: string, yukseklik: number, yaricap: number, kur: (k: Kurucu) => void): Simge => ({ id, yaricap, yukseklik, duzluk: 0, kur: (k) => void k.icinde([0, 0, 0], hat(id).yon, () => kur(k)) });
 /** Merkezleri KOPRU_BILGI'deki x, z; y = 0 deniz yüzü (arazi yüksekliği eklenmez) */
 export const KOPRULER: Simge[] = [
-  simge('15-temmuz-koprusu', 176, 788, onBesTemmuz), simge('fsm-koprusu', 180, 782, fatih), simge('yss-koprusu', 326, 1005, yavuz),
+  simge('15-temmuz-koprusu', 176, 1030, onBesTemmuz), simge('fsm-koprusu', 180, 930, fatih), simge('yss-koprusu', 326, 1065, yavuz),
   simge('galata-koprusu', 25, 234, galata), simge('halic-metro', 65, 462, halicMetro),
 ];
-type Bilgi = { x: number; z: number; yon: number; /** t 0..1 köprü boyunca, yol yüzünün yüksekliği */ tabliyeY: (t: number) => number; uclar: [N2, N2]; genislik: number; /** eksene göre yanal şerit ortaları; + sağ (uclar[0] → uclar[1] yönünde) */ seritler: number[] };
-const bilgi = (id: string, y: Yuk, genislik: number, yanlar: number[]): Bilgi => { const h = hat(id); return { x: h.x, z: h.z, yon: h.yon, tabliyeY: (t) => y((t * 2 - 1) * h.yari) + 0.02, uclar: UCLAR[id], genislik, seritler: [...yanlar.map((a) => -a).reverse(), ...yanlar] }; };
+const yolBilgi = (id: string, y: Yuk) => { const h = hat(id), [a, b] = UCLAR[id], r = RAMPA[id], u = uzat(id, y), tx = (b[0] - a[0]) / (2 * h.yari), tz = (b[1] - a[1]) / (2 * h.yari), x0 = -h.yari - r[0].uz, x1 = h.yari + r[1].uz; return { uc: [[h.x + tx * x0, h.z + tz * x0], [h.x + tx * x1, h.z + tz * x1]] as [N2, N2], y: (t: number) => u(x0 + (x1 - x0) * t) + 0.02 }; };
+type Bilgi = { x: number; z: number; yon: number; /** t 0..1 köprü boyunca, yol yüzünün yüksekliği */ tabliyeY: (t: number) => number; uclar: [N2, N2]; genislik: number; /** eksene göre yanal şerit ortaları; + sağ (uclar[0] → uclar[1] yönünde) */ seritler: number[]; /** bağlantı yollarıyla birlikte iki uç ve yol yüzü: araçlar bunun üstünde gider */ yol?: { uc: [N2, N2]; y: (t: number) => number } };
+const bilgi = (id: string, y: Yuk, genislik: number, yanlar: number[]): Bilgi => { const h = hat(id); return { x: h.x, z: h.z, yon: h.yon, tabliyeY: (t) => y((t * 2 - 1) * h.yari) + 0.02, uclar: UCLAR[id], genislik, seritler: [...yanlar.map((a) => -a).reverse(), ...yanlar], ...(RAMPA[id] ? { yol: yolBilgi(id, y) } : {}) }; };
 export const KOPRU_BILGI: Record<string, Bilgi> = {
   '15-temmuz-koprusu': bilgi('15-temmuz-koprusu', Y15, 34.2, [2.65, 6.15, 9.7]),
   'fsm-koprusu': bilgi('fsm-koprusu', YF, 39.8, [2.6, 6.2, 9.8, 13.3]),

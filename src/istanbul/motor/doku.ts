@@ -23,7 +23,7 @@ class PaketZemin {
     // yol parçaları: 16 bayt (uçlar, yarı en, sınıf, baştan ve sona uzaklık)
     const yollar = (sec: (s: number) => boolean) => { let n = 0, k = 0; for (let i = 0; i < d.yn.length; i++) if (sec(d.ys[i] & 63)) n += d.yn[i] - 1; const b = new ArrayBuffer(n * 16), i2 = new Int16Array(b), u1 = new Uint8Array(b); let q = 0;
       for (let i = 0; i < d.yn.length; k += d.yn[i] * 2, i++) { const c = d.ys[i] & 63; if (!sec(c)) continue; let t = 0; const L: number[] = [0]; for (let j = 1; j < d.yn[i]; j++) { t += Math.hypot(d.yg[k + j * 2] - d.yg[k + j * 2 - 2], d.yg[k + j * 2 + 1] - d.yg[k + j * 2 - 1]) / S; L.push(t); }
-        for (let j = 1; j < d.yn[i]; j++, q++) { i2[q * 8] = d.yg[k + j * 2 - 2]; i2[q * 8 + 1] = d.yg[k + j * 2 - 1]; i2[q * 8 + 2] = d.yg[k + j * 2]; i2[q * 8 + 3] = d.yg[k + j * 2 + 1]; u1[q * 16 + 8] = d.ye[i]; u1[q * 16 + 9] = d.ys[i]; i2[q * 8 + 5] = Math.min(32000, L[j - 1] * 4); i2[q * 8 + 6] = Math.min(32000, (t - L[j - 1]) * 4); } }
+        for (let j = 1; j < d.yn[i]; j++, q++) { i2[q * 8] = d.yg[k + j * 2 - 2]; i2[q * 8 + 1] = d.yg[k + j * 2 - 1]; i2[q * 8 + 2] = d.yg[k + j * 2]; i2[q * 8 + 3] = d.yg[k + j * 2 + 1]; if (c <= 1 && m.kopruda(ox + (d.yg[k + j * 2 - 2] + d.yg[k + j * 2]) / 2 / S, oz + (d.yg[k + j * 2 - 1] + d.yg[k + j * 2 + 1]) / 2 / S) === 1) { i2[q * 8] = i2[q * 8 + 1] = i2[q * 8 + 2] = i2[q * 8 + 3] = -30000; } u1[q * 16 + 8] = d.ye[i]; u1[q * 16 + 9] = d.ys[i]; i2[q * 8 + 5] = Math.min(32000, L[j - 1] * 4); i2[q * 8 + 6] = Math.min(32000, (t - L[j - 1]) * 4); } }
       return orneklem(n, (g) => { const v = new THREE.InstancedInterleavedBuffer(i2, 8); g.setAttribute('aU', new THREE.InterleavedBufferAttribute(v, 4, 0)); g.setAttribute('aE', new THREE.InterleavedBufferAttribute(new THREE.InstancedInterleavedBuffer(u1, 16), 2, 8)); g.setAttribute('aL', new THREE.InterleavedBufferAttribute(v, 2, 5)); }); };
     const tas = yollar((s) => s <= 7 || s === 12), yaya = yollar((s) => s >= 8 && s !== 12); if (tas.instanceCount) this.a.push(yer(new THREE.Mesh(tas, m.mYol))); 
     // alanlar (22: okul, hastane, üniversite bahçesi — doğal bahçe/beton karışımı görünsün diye boyanmaz)
@@ -35,13 +35,14 @@ class PaketZemin {
     // kapsama: paket yüklendi (C dokusunun alfası); yüklenmeyen yerde arazi kuşbakışı dokuyu kullanır
     { const o = yer(new THREE.Mesh(dortgen, m.mKapsa)); o.renderOrder = -1; this.c.push(o); }
     // sokak lambaları
-    const l = lambalar(p); if (l.length) { const v = new Float32Array(l.length * 3); l.forEach((q, i) => v.set([q.x, q.z, q.s], i * 3)); this.c.push(yer(new THREE.Mesh(orneklem(l.length, (g) => g.setAttribute('aL', new THREE.InstancedBufferAttribute(v, 3))), m.mLamba))); }
+    const l = lambalar(p).filter((q) => m.kopruda(ox + q.x, oz + q.z) !== 2); if (l.length) { const v = new Float32Array(l.length * 3); l.forEach((q, i) => v.set([q.x, q.z, q.s], i * 3)); this.c.push(yer(new THREE.Mesh(orneklem(l.length, (g) => g.setAttribute('aL', new THREE.InstancedBufferAttribute(v, 3))), m.mLamba))); }
   }
 }
 /** Yol kenarı lambaları: paket köşesine göre metre; s: yol sınıfı */
 export function lambalar(p: Paket): SokakLambasi[] { const d = p.k.d, o: SokakLambasi[] = []; for (let i = 0, k = 0; i < d.yn.length; k += d.yn[i] * 2, i++) { const s = d.ys[i] & 63; if (s > 8 || s === 7 || d.ys[i] & 64) continue; const ara = s <= 1 ? 38 : s <= 5 ? 30 : 34, en = d.ye[i] / 10 + (s === 8 ? -0.6 : 1.1); let kal = 9 + ((i * 7) % 11), yan = i & 1 ? 1 : -1; for (let j = 1; j < d.yn[i]; j++) { const ax = d.yg[k + j * 2 - 2] / S, az = d.yg[k + j * 2 - 1] / S, dx = d.yg[k + j * 2] / S - ax, dz = d.yg[k + j * 2 + 1] / S - az, L = Math.hypot(dx, dz) || 1e-6; for (; kal < L; kal += ara) { const x = ax + (dx * kal) / L - (dz / L) * en * yan, z = az + (dz * kal) / L + (dx / L) * en * yan; yan = -yan; if (x >= 0 && z >= 0 && x < 2000 && z < 2000) o.push({ x, z, s }); } kal -= L; } } return o; }
 
 export class ZeminDoku {
+  /** simgeler.ts kopruda: köprünün kendisi olan yol yere çizilmez */ kopruda: (x: number, z: number) => 0 | 1 | 2 = () => 0;
   readonly A: THREE.WebGLArrayRenderTarget; readonly B: THREE.WebGLArrayRenderTarget; readonly C: THREE.WebGLArrayRenderTarget;
   private sA = new THREE.Scene(); private sB = new THREE.Scene(); private sC = new THREE.Scene(); private kam = new THREE.Camera(); private paket = new Map<Paket, PaketZemin>();
   private merkez = KATLAR.map(() => new THREE.Vector2(1e9, 1e9)); private kirli = [true, true, true]; private ku = { value: new THREE.Vector4() };

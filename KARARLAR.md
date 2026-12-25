@@ -223,3 +223,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yol, beş noktasının ortalamasını alır; saat başında sıçramasın diye komşu iki saat arasında geçiş yapılır. Gece seyrek ve hızlı, iş çıkışında sık ve yavaş akar.
 - Kaza, tıkanıklık gibi şehir olayları trafiğin önüne geçer. Dosya okunamazsa araçlar eskisi gibi hep aynı sıklıkta akar.
 - Tatil günleri ayrı tutulmaz; o günün olağan trafiği gösterilir.
+
+## Köprü uçları
+- Üç Boğaz köprüsünün tabliyesi haritadaki yerinde bitiyordu ama arazi orada 3–20 m aşağıda ya da yukarıdaydı. İki uca istinat duvarlı bağlantı yolu eklendi (`kopruler.ts`, `RAMPA`); yol araziye oturana kadar sürer.
+- Köprünün altındaki yere çizilen otoyol ve üstündeki araçlar kaldırıldı: haritadaki o yol köprünün kendisidir (`simgeler.ts`, `kopruda`).
+- Yavuz Sultan Selim'in Asya ucunda tepe tabliyeden yüksek olduğu için tabliye son 230 metrede 9 m yükselir.
+- Beton duvar ve ankrajlar gece pembe aydınlatma almaz.
