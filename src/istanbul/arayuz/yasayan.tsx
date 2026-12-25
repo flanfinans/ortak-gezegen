@@ -25,6 +25,7 @@ export function useYasayanSehir(S: Sehir | null, hava: HavaDTO | null, olaylar: 
   const g = sahneHavasi(havaSaati(hava, an), hava?.kaynak ?? '', acik, zorla), h = g?.gorunum ?? ACIK_HAVA, anahtar = [h.bulut * 50, h.yagmur * 40, h.kar * 40, h.ortu * 20, h.sis * 20, h.ruzgar * 40, h.yon / 10].map(Math.round).join();
   useEffect(() => { S?.havaSec(h); }, [S, anahtar]); // eslint-disable-line react-hooks/exhaustive-deps
   const olayAnahtar = olaylar.map((o) => o.id).join(); useEffect(() => { S?.olaylariKoy(olaylar.map(olayYeri)); }, [S, olayAnahtar]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dakika = Math.floor(an / 60_000); useEffect(() => { S?.trafikSaati(dakika * 60_000); }, [S, dakika]);
   return g;
 }
 

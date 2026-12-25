@@ -217,3 +217,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - 170 atılınca kendi gösterisi (Big Fish) sürer, 160–179 kademesi onun yerine geçmez.
 - Üç çeşit sırayla döner; ikisi art arda aynı olmaz.
 
+## Şehirdeki trafik
+- Araçların sıklığı ve hızı İBB'nin geçmiş saatlik kayıtlarından gelir (Kasım 2024): gün türü (Pazartesi–Perşembe, Cuma, Cumartesi, Pazar) ve saat başına, 1 km'lik kareler hâlinde. **Canlı değildir**, ekranda "canlı" yazmaz.
+- Canlı kaynak bulunamadı: İBB'nin açık verisi geçmiş ayların kaydı. TomTom'un şartları (1 Aralık 2026) ücretsiz hesabı yalnız iş denemesine açıyor ve sonuçları başkalarına dağıtmayı yasaklıyor; kullanılmadı.
+- Yol, beş noktasının ortalamasını alır; saat başında sıçramasın diye komşu iki saat arasında geçiş yapılır. Gece seyrek ve hızlı, iş çıkışında sık ve yavaş akar.
+- Kaza, tıkanıklık gibi şehir olayları trafiğin önüne geçer. Dosya okunamazsa araçlar eskisi gibi hep aynı sıklıkta akar.
+- Tatil günleri ayrı tutulmaz; o günün olağan trafiği gösterilir.

@@ -5,7 +5,7 @@ import { HAVA, ISIK, havaUygula, pusYukseklik, zamanUygula, type Zaman } from '.
 import { ACIK_HAVA, type Hava } from '../../ortak/istanbul/hava';
 import { Yagis } from './yagis';
 import { SehirOlaylari, type OlayYeri } from './olay';
-import { D, Veri, resim, resimDokusu, type Paket, type VarlikAl } from './veri';
+import { D, Veri, ac, oku, resim, resimDokusu, type Paket, type VarlikAl } from './veri';
 import { ZeminDoku } from './doku';
 import { Zemin, type ZeminOrtak } from './zemin';
 import { Golge } from './golge';
@@ -17,6 +17,7 @@ import { cepheDokulari } from './cephe';
 import { Kamera } from './kamera';
 import { Simgeler } from './simgeler';
 import { Canli } from './canli';
+import { Trafik } from './trafik';
 import { Isaretler } from './isaret';
 import { SemtBayraklari } from './bayrak';
 import { SAHIP_U } from './sahip';
@@ -46,6 +47,7 @@ export class Sehir {
     this.simge = new Simgeler(this.veri, this.golge); await this.simge.yukle(); this.canli = new Canli(this.veri, this.simge); this.canli.kur(); this.yagis = new Yagis(k.ad === 'telefon' ? 3200 : 10000); this.olay = new SehirOlaylari(this.canli, (x, z) => this.veri.yukseklik(x, z)); this.sahne.add(this.yagis.ag, this.olay.grup); this.isaret = new Isaretler(this.veri); this.bayrak = new SemtBayraklari(this.veri, (id) => { const q = this.simge.yerler.get(id), k = this.simge.kopru[id]; return q ? { x: q.x, y: k ? k.y[k.y.length >> 1] : q.y + q.m.h * 0.62, z: q.z } : null; }); const suG = new THREE.Group(); suG.matrixWorldAutoUpdate = true; suG.add(this.su.deniz, this.su.gok); this.zemin.grup.renderOrder = 2; suG.renderOrder = 3; /* önden arkaya: önce binalar, sonra ağaçlar, zemin, deniz, gök; örtülen pahalı zemin hiç boyanmaz (Ortaköy'de kare 20 → 14 ms) */ this.sahne.add(this.isaret.grup, this.bayrak.ag, this.bayrak.gecis, this.zemin.grup, this.bina.grup, this.simge.grup, this.canli.grup, suG); this.kamera = new Kamera(this.tuval, (x, z) => this.veri.yukseklik(x, z), { x0: D.x0 + 3000, z0: D.z0 + 3000, x1: D.x1 - 3000, z1: D.z1 - 3000 });
     this.veri.paketGeldi = (p) => { this.zemin.paketGeldi(p); this.doku.paketEkle(p); this.bina.paketGeldi(p); this.canli.paketEkle(p); this.isaret.paketEkle(p); this.agacEkle(p); }; this.veri.paketGitti = (p) => { this.zemin.paketGitti(p); this.doku.paketCikar(p); this.bina.paketGitti(p); this.canli.paketCikar(p); this.isaret.paketCikar(p); this.agac?.karoCikar(`${p.i}-${p.j}`); }; this.veri.bolgeGeldi = (b) => { this.zemin.bolgeGeldi(b); this.bina.bolgeGeldi(b); };
     Promise.all(AGAC_VARLIK.map(async (a) => [a, await this.al(a)] as const)).then((l) => Agaclar.yukle(Object.fromEntries(l))).then((a) => { this.agac = a; a.grup.renderOrder = 1; this.sahne.add(a.grup); for (const p of this.veri.paketler.values()) this.agacEkle(p); this.golge.kirle(); }).catch((e) => console.warn('ağaçlar', e));
+    this.al('trafik.bin').then(ac).then((b) => { const t = new Trafik(oku<{ n: number }>(b)); t.an(this.trafikAn || Date.now()); this.canli.trafik = t; }).catch((e) => console.warn('trafik', e)); // yoksa araçlar hep aynı sıklıkta akar
     this.boyut(); this.hazir = true; il(1);
   }
   // —— hava ve olaylar
@@ -58,6 +60,8 @@ export class Sehir {
   }
   /** Süren şehir olayları: köprü boşalır, trafik kilitlenir, tanker demirler, semt kararır, konser ışıkları yanar */
   olaylariKoy(l: OlayYeri[]) { this.olay.koy(l); }
+  /** Yollardaki araçları o gün ve saatin olağan trafiğine göre seyreltir, sıklaştırır, yavaşlatır */
+  trafikSaati(an: number) { this.trafikAn = an; this.canli?.trafik?.an(an); } private trafikAn = 0;
   sahipVeri!: Uint8Array; sahipDoku!: THREE.DataTexture; otelVeri!: Uint8Array; otelDoku!: THREE.DataTexture;
   /** sahip[semt]: 0 boş, 1 Ferhat, 2 Volkan, 3 ikisinin de oteli var ama sahibi yok (iki renk çizgili) · otel(semt, no): otelin sahibi · evler: ev semtleri */
   sahiplik(sahip: ArrayLike<number>, otel?: (semt: number, no: number) => number, evler: (number | undefined)[] = []) {

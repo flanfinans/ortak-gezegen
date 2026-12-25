@@ -207,7 +207,7 @@ export function Istanbul({ ev, ortak: ortakGelen, davetler, giris, onMacta, gece
         {!harita && !panel && <HaberBandi hava={gorunenHava} acik={havaAcik} onHava={() => { setHavaAcik(!havaAcik); yerelBellek.yaz(HAVA, havaAcik ? '0' : null); }} olaylar={suren} an={oyun.simdi} azHareket={az} onOlay={olayaGit} />}
         {sokak && !panel && !harita && <><div className="ist-igne" ref={igne} aria-hidden><i /></div><SokakKarti s={sokak} acabilir={kopru.yetenek('sokak')} hata={sokakHata} onIn={sokagaIn} onKapat={sokakKapa} /></>}
         {harita && <p className="ist-cam ist-aciklik"><span><Isaret kim="ferhat" />{adi('ferhat')}</span><span><Isaret kim="volkan" />{adi('volkan')}</span><span><Isaret kim={null} />Boş</span><span><i className="ist-cizgili" />İkinizin de oteli var</span><span><i className="ist-gecit" />Köprü, tünel, vapur</span></p>}
-        <p className="ist-kaynak">Harita verisi © OpenStreetMap katkıcıları</p>
+        <p className="ist-kaynak">Harita verisi © OpenStreetMap katkıcıları · Trafik: İBB (CC BY 4.0)</p>
         {panel && <div className={`ist-yan ist-yan-${panel.tur}`} key={panel.tur}>
           {panel.tur === 'tapu' && <Tapu oyun={oyun} id={panel.semt} onKapat={kapa} rozetler={rozetler} onGenisle={yeniDuzen && !kapali ? genisleAc : undefined} />}
           {panel.tur === 'genisle' && <Genisle oyun={oyun} ilk={panel.semt} kapali={kapali} onKapat={kapa} onBak={bak} onAdaylar={setAdaylar} mesgul={mesgul} hata={islemHata} onAl={(semt, adet) => void gonder(() => oyun.hamle({ tur: 'al', semt, hedef: String(adet) }))} />}
