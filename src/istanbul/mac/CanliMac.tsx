@@ -8,9 +8,9 @@ import { serilerim } from '../arayuz/seriler';
 import { Defter, ORANLAR, an, hesapla, macBasligi, macIciIsle, rakip, taraf, type Baslik, type Durum, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
 import { MAC_HEDEF, bitisYolu, digerNo, dokumYap, kutlamaBul, macAc, macHesapla, macKaydi, macPaketle, oklardanOzel, ortalama, ozelOlur, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 import { enAzOk, type Dokum } from '../../ortak/istanbul/dokum';
-import type { Sayi } from '../../ortak/istanbul/izleyici';
+import type { Mesaj, Sayi } from '../../ortak/istanbul/izleyici';
 import type { Sehir } from '../motor/sehir';
-import { adi, adida, simgeBul } from '../arayuz/mantik';
+import { YERLER, adi, adida, simgeBul } from '../arayuz/mantik';
 import { kartBul } from '../arayuz/metin';
 import type { Oyun } from '../arayuz/oyun';
 import { Isaret } from '../arayuz/parca';
@@ -27,6 +27,7 @@ import { KartYuzu, KutlamaKatmani, SURE, SonucSeridi, buyukMu, ozelGosteri, type
 import { SonEkran } from './SonEkran';
 import { Ses } from './ses';
 import { GelenGidenYazisi, IzleyenListesi, IzleyenOzeti, IzleyenSatiri, gelenYaziOku, gelenYaziSec } from './Izleyenler';
+import { Baloncuklar, balonSec } from './Baloncuk';
 import { IzleyiciDavet, TaraftarAdlari, yayinYap, type Izleyiciler } from './Izleyici';
 import { BOS_BAS, basAnlasma, basIsle, burada, canliHesap, kisiNo, okuyor, sonDiger, yazabilir, type BasIs, type CanliBas, type CanliOlay } from '../../ortak/istanbul/canli';
 import { ortakOlaylar, type OrtakIstemci } from './ortak';
@@ -273,6 +274,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         </div>
       </section>);
   };
+  /** Mesaj, taraftarın elindeki ve şu an ekranda görünen bir semtin üstünden çıkar */
+  const balonYeri = (m: Mesaj) => {
+    const T = S?.tuval, W = T?.clientWidth ?? 1, H = T?.clientHeight ?? 1, l = T ? YERLER.filter((y) => oyun.durum.semtler[y.id]?.sahip === m.t).flatMap((y) => { const p = S!.ekranda(y.x, Math.max(0, S!.veri.yukseklik(y.x, y.z)) + 40, y.z); return p && p.x > W * 0.06 && p.x < W * 0.94 && p.y > H * 0.2 && p.y < H * 0.95 ? [{ x: p.x / W, y: p.y / H }] : []; }) : [];
+    return balonSec(l, m.no) ?? { x: kisi[0] === m.t ? 0.25 : 0.75, y: 0.9 };
+  };
   const tuslu = elle && !bitti && !izle && !okunuyor && !basAcik, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), yazar = !!ortak && !izle && !!om, okumaAyagi = elle && okunuyor && !bitti && !izle && !basAcik, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla('ekran'), siraOlur);
   return (
     <div className={`mc${tv ? ' is-tv' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${basAcik ? ' is-bas' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
@@ -308,10 +314,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
       </nav>
       {kartSu && !bitti && <div className="mc-kart-yeri" key={kartSu.no}><KartYuzu kart={kartBul(kartSu.kart)} kim={kartSu.kim} /></div>}
       {sonuc && !ilkSahne && !kartSu && !bitti && <SonucSeridi {...sonuc} key={sonuc.no} />}
+      {izleyen && iz.mesaj && !basAcik && !bitti && <div className="bl-alan mc-balon"><Baloncuklar ek={iz.mesaj} yer={balonYeri} dur={!!ilkSahne || !!kartSu || buyukSahne || perde || davetAcik} sutun={telefon ? 2 : 4} bas={telefon ? 0 : 0.27} az={az} onSus={izle ? undefined : (m) => m.n !== undefined && iz.mesajAyar(m.n, true)} /></div>}
       <GelenGidenYazisi z={izleyen} acik={gelenYazi} dur={!!ilkSahne || !!giris || !!sonuc || !!kartSu || basAcik || bitti || siraSor || davetAcik} />
       <KutlamaKatmani g={ilkSahne ?? null} az={az} onGec={gec} />
       {bitti && <SonEkran d={d} kisi={kisi} canli={canli} kayit={kayit} yazilir={yazilir} izle={izle} geriOlur={geriOlur} deneme={deneme} izleyen={izSayi && <><TaraftarAdlari adlar={iz.adlar} kazanan={kisi[d.kazanan! - 1]} />{izleyen && <IzleyenOzeti z={izleyen} />}</>} onKaydet={() => void kaydet()} onDokumsuz={() => void kaydet(true)} onGeri={geri} onCik={() => cik(true)} />}
-      {davetAcik && davetVar && !bitti && <div className="mc-sor" role="dialog" aria-label="İzleyiciler" onClick={(e) => { if (e.target === e.currentTarget) setDavetAcik(false); }}><div className="is-davet"><h3>İzleyiciler</h3>{iz.davet || !izleyen ? <IzleyiciDavet iz={iz} kilit={d.skor[1] + d.skor[2] > 0} tv={tv} final={Math.max(seriSkor(1), seriSkor(2)) >= 4} basladi ben={ben} s={ortak ? ortak.s : oyun.s} /> : <p>Daveti öbür panel açtı.</p>}{izleyen && !tv && <IzleyenListesi z={izleyen} yazi={gelenYazi} onYazi={(v) => { gelenYaziSec(v); setGelenYazi(v); }} />}<button type="button" onClick={() => setDavetAcik(false)}>Maça dön</button></div></div>}
+      {davetAcik && davetVar && !bitti && <div className="mc-sor" role="dialog" aria-label="İzleyiciler" onClick={(e) => { if (e.target === e.currentTarget) setDavetAcik(false); }}><div className="is-davet"><h3>İzleyiciler</h3>{iz.davet || !izleyen ? <IzleyiciDavet iz={iz} kilit={d.skor[1] + d.skor[2] > 0} tv={tv} final={Math.max(seriSkor(1), seriSkor(2)) >= 4} basladi ben={ben} s={ortak ? ortak.s : oyun.s} /> : <p>Daveti öbür panel açtı.</p>}{izleyen && !tv && <IzleyenListesi z={izleyen} yazi={gelenYazi} onYazi={(v) => { gelenYaziSec(v); setGelenYazi(v); }} mesajKapali={iz.mesaj?.kapali} onMesaj={iz.mesajAyar} />}<button type="button" onClick={() => setDavetAcik(false)}>Maça dön</button></div></div>}
       {siraSor && siraOlur && !bitti && (() => { const y = devirBak(); return <SiraKarti sira={d.sira} son={y} onSira={() => siraVer(digerNo(d.sira))} onSon={sonDevret} onKapat={() => setSiraSor(false)} />; })()}
       {duzelt && ortak && !bitti && <DuzeltKarti eski={duzelt.eski} kime={geriOlur ? null : rakip(ben)} eskiAlan={eskiAlan} onKapat={() => setDuzelt(null)} onGonder={(p) => { setDuzelt(null); void ortak.yaz({ t: 'duzelt', i: duzelt.i, p }); }} />}
       {ortak && (om?.durum === 'birakildi' || (!om && ortak.hazir && kayit.d !== 'oldu')) && <div className="mc-sor" role="status"><div><h3>{om?.kapanis ? kapanisHaberi(om.kapanis) : 'Maç bırakıldı'}</h3><p>{oe.length ? 'Sonuç kaydedilmedi.' : 'Davetler listesinde bir gün görünür.'}</p></div></div>}

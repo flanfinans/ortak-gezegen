@@ -63,7 +63,7 @@ const denemeAnahtari = (window as unknown as { __DENEME?: string | null }).__DEN
 let sonDavet: string | null = null, izlePencere: Window | null = null;
 async function izleyiciIste<T>(v: Record<string, unknown>): Promise<T> {
   const r = await fetch('/deneme/izleyici', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-deneme': denemeAnahtari ?? '' }, body: JSON.stringify({ ben: BEN, sqlsiz: SQLSIZ, ...v }) }), c = (await r.json()) as T & { hata?: string };
-  if (!r.ok) throw new Error(c.hata || 'Olmadı.'); if (SQLSIZ && v.ne === 'yay') { delete (c as { izleyen?: unknown }).izleyen; delete (c as { b?: unknown }).b; } return c;
+  if (!r.ok) throw new Error(c.hata || 'Olmadı.'); if (SQLSIZ && v.ne === 'yay') { delete (c as { izleyen?: unknown }).izleyen; delete (c as { b?: unknown }).b; delete (c as { mesaj?: unknown }).mesaj; } return c;
 }
 /** Yan yana iki pencere: örnek veri deneme sunucusunda bir kez durur. Yazarken "gördüğüm son hal" numarası gider, arada öbür pencere yazdıysa baştan alınır */
 let alanNo = 0, islemde = false;
@@ -105,7 +105,7 @@ function volkanSimge() {
   for (const s of SIMGE_SECIMI) if (!hamleEkle(alan, 'simge', 'volkan', saat() + 8, { hedef: hak.seriId, semt: s })) return;
 }
 
-const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'tazele']);
+const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'tazele']);
 async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
   if (eskiPanel && (ad.startsWith('istanbul-') || ad.startsWith('canli-'))) throw new Error('Bu işleme izin yok.');
   if (kopuk) throw new Error('Bağlantı yok.');
@@ -160,6 +160,7 @@ async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown
     case 'izleyici-davet': { const d = await izleyiciIste<{ baglanti: string; kapanir: number }>({ ne: 'ac' }); sonDavet = d.baglanti; if (izlePencere && !izlePencere.closed) izlePencere.location.replace(d.baglanti); izlePencere = null; return d; }
     case 'izleyici-yay': return izleyiciIste({ ne: 'yay', ...(v.yayin ? { yayin: v.yayin } : {}) });
     case 'izleyici-kapat': sonDavet = null; return izleyiciIste({ ne: 'kapat' });
+    case 'izleyici-mesaj': return izleyiciIste({ ne: 'mesaj', n: v.n, dur: v.dur });
     case 'izleyici-davetiye': return izleyiciIste({ ne: 'ek', yatay: v.yatay, dikey: v.dikey, saat: v.saat });
     case 'davetiye-liste': return izleyiciIste({ ne: 'gorsel-liste' });
     case 'davetiye-oku': return izleyiciIste({ ne: 'gorsel-oku', ad: v.ad });

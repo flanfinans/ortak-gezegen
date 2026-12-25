@@ -579,7 +579,91 @@ begin
   if p_kimlik ~ '^[A-Za-z0-9_-]{22}$' then select * into i from public.ortak_istanbul_izleyiciler where davet_id = d.id and kimlik = public.ortak_istanbul_ozet(p_kimlik); end if;
   return jsonb_build_object('surum', d.surum, 'yayin', d.yayin, 'kilit', d.kilit, 'bitti', d.bitti, 'kapanir', public.ortak_istanbul_ms(d.kapanir), 'saat', public.ortak_istanbul_ms(d.saat),
     'sayi', public.ortak_istanbul_davet_sayi(d.id), 'adlar', case when d.bitti then public.ortak_istanbul_davet_adlar(d.id) end,
-    'ben', case when i.id is not null then jsonb_build_object('ad', i.ad, 'taraf', i.taraf) end);
+    'ben', case when i.id is not null then jsonb_build_object('ad', i.ad, 'taraf', i.taraf) end, 'mesaj', public.ortak_istanbul_mesaj_eki(d.id, false));
+end $$;
+
+-- ============================ 7. İZLEYİCİ MESAJLARI (GOREV-5, bölüm 7j) ============================
+-- Kurallar src/ortak/istanbul/izleyici.ts → mesajDenetle, mesaj, mesajlar ile aynı. Bir saatten eski mesaj durmaz; döküme girmez.
+create table if not exists public.ortak_istanbul_mesajlar (
+  id       bigint generated always as identity primary key,
+  davet_id bigint      not null references public.ortak_istanbul_davetler(id),
+  kimden   bigint      not null references public.ortak_istanbul_izleyiciler(id) on delete cascade,
+  metin    text        not null check (char_length(metin) between 1 and 60),
+  an       timestamptz not null default clock_timestamp()
+);
+create index if not exists ortak_istanbul_mesajlar_an on public.ortak_istanbul_mesajlar (davet_id, an);
+alter table public.ortak_istanbul_mesajlar enable row level security;
+revoke all on public.ortak_istanbul_mesajlar from public, anon, authenticated;
+alter table public.ortak_istanbul_davetler add column if not exists mesaj_kapali boolean not null default false;
+alter table public.ortak_istanbul_izleyiciler add column if not exists sus boolean not null default false;
+
+-- Uygunsa null, değilse neden kodu
+create or replace function public.ortak_istanbul_mesaj_nedeni(p text) returns text
+  language plpgsql immutable set search_path = ''
+as $$
+declare n int := char_length(p); ham text[]; l text[]; bitisik text; tek text; her text[]; bas text[]; kelime text[];
+begin
+  if n < 1 then return 'bos'; end if;
+  if n > 60 then return 'uzun'; end if;
+  if p ~* '@|/|www|http|\.(com|net|org|tr|io|me|co|app|link|ly|gg|info|biz|xyz)([^A-Za-zÇĞİÖŞÜçğıöşü]|$)| nokta (com|net|org)' or char_length(regexp_replace(p, '\D', '', 'g')) > 7 then return 'baglanti'; end if;
+  if p !~ '^[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû0-9 .,!?:;''"’()+%–-]+$' or p !~ '[A-Za-zÇĞİÖŞÜçğıöşü0-9]' then return 'harf'; end if;
+  ham := array_remove(regexp_split_to_array(lower(translate(p, 'IİŞĞÜÖÇÂÎÛ', 'ıişğüöçâîû')), '[^a-zçğıöşüâîû0-9]+'), '');
+  select array_agg(public.ortak_istanbul_duz(k) order by s) filter (where k !~ '^sık(?!t[ıi]r)[^ieöü]*$'), string_agg(public.ortak_istanbul_duz(k), '' order by s), coalesce(string_agg(public.ortak_istanbul_duz(k), '' order by s) filter (where char_length(k) = 1), '')
+    into l, bitisik, tek from unnest(ham) with ordinality as u(k, s);
+  if char_length(tek) > 1 then l := l || tek; end if;
+  select array_agg(public.ortak_istanbul_duz(k)) into her from unnest(string_to_array('orospu pezevenk serefsiz gotveren amcik kahpe kaltak surtuk hastir fuck nigger hitler porno vajina yavsak dangalak gerizekali embesil', ' ')) k;
+  select array_agg(public.ortak_istanbul_duz(k)) into bas from unnest(string_to_array('siktir sikti sikis sikem sikey siker sikik sikec yarak gotun gotler ibne gavat bitch penis terorist fasist tasak godos gerzek salak aptal haysiyetsiz', ' ')) k;
+  select array_agg(public.ortak_istanbul_duz(k)) into kelime from unnest(string_to_array('am amk aq amq mk sik got gotu oc pic bok sg pust dalyarak nazi pkk isid feto mal esek kopek ezik anani ananin avradini', ' ')) k;
+  if exists (select 1 from unnest(l) k where k = any (kelime) or exists (select 1 from unnest(bas) r where starts_with(k, r)) or exists (select 1 from unnest(her) r where position(r in k) > 0))
+     or exists (select 1 from unnest(array['gerizekali','orospu','pezevenk','serefsiz']) r where position(r in bitisik) > 0)
+     or (char_length(tek) > 1 and exists (select 1 from unnest(bas) r where position(r in tek) > 0)) then return 'uygunsuz'; end if;
+  return null;
+end $$;
+
+-- Son 15 saniyenin mesajları. p_oyuncu: yazanın numarası da gider (susturmak için)
+create or replace function public.ortak_istanbul_mesaj_eki(p bigint, p_oyuncu boolean) returns jsonb
+  language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('kapali', d.mesaj_kapali, 'l', case when d.mesaj_kapali then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('no', q.id, 'ad', q.ad, 't', q.taraf, 'y', q.metin, 'yas', q.yas) || case when p_oyuncu then jsonb_build_object('n', q.kimden) else '{}'::jsonb end order by q.id)
+    from (select m.id, m.metin, m.kimden, i.ad, i.taraf, greatest(0, floor(extract(epoch from clock_timestamp() - m.an) * 1000))::int as yas from public.ortak_istanbul_mesajlar m join public.ortak_istanbul_izleyiciler i on i.id = m.kimden
+           where m.davet_id = p and not i.sus and m.an > clock_timestamp() - interval '15 seconds' order by m.id desc limit 20) q), '[]'::jsonb) end) from public.ortak_istanbul_davetler d where d.id = p $$;
+
+create or replace function public.ortak_istanbul_izle_mesaj(p_kod text, p_kimlik text, p_metin text) returns jsonb
+  language plpgsql security definer set search_path = ''
+as $$
+declare d public.ortak_istanbul_davetler; i public.ortak_istanbul_izleyiciler; y text; neden_ text; t timestamptz := clock_timestamp();
+begin
+  if p_kod is null or p_kod !~ '^[A-Za-z0-9_-]{22}$' then return jsonb_build_object('ok', false, 'neden', 'davet-yok'); end if;
+  select * into d from public.ortak_istanbul_davetler where ozet = public.ortak_istanbul_ozet(p_kod) and not iptal and kapanir > t;
+  if not found then return jsonb_build_object('ok', false, 'neden', 'davet-yok'); end if;
+  if p_kimlik is null or p_kimlik !~ '^[A-Za-z0-9_-]{22}$' then return jsonb_build_object('ok', false, 'neden', 'gecersiz'); end if;
+  if d.yayin is null or d.bitti then return jsonb_build_object('ok', false, 'neden', 'mac-yok'); end if;
+  if d.mesaj_kapali then return jsonb_build_object('ok', false, 'neden', 'kapali'); end if;
+  select * into i from public.ortak_istanbul_izleyiciler where davet_id = d.id and kimlik = public.ortak_istanbul_ozet(p_kimlik) for update;      -- aynı kişinin iki isteği sırayla
+  if not found then return jsonb_build_object('ok', false, 'neden', 'secilmedi'); end if;
+  if p_metin is null or char_length(p_metin) > 400 then return jsonb_build_object('ok', false, 'neden', 'gecersiz'); end if;
+  y := btrim(regexp_replace(normalize(p_metin, nfkc), '\s+', ' ', 'g')); neden_ := public.ortak_istanbul_mesaj_nedeni(y);
+  if neden_ is null and i.sus then neden_ := 'uygunsuz'; end if;                      -- susturulan kişi susturulduğunu öğrenmez
+  if neden_ is null and ((select count(*) from public.ortak_istanbul_mesajlar where kimden = i.id and an > t - interval '60 seconds') >= 5
+     or exists (select 1 from public.ortak_istanbul_mesajlar where kimden = i.id and an > t - interval '8 seconds')) then neden_ := 'hizli'; end if;
+  if neden_ is null and (select count(*) from public.ortak_istanbul_mesajlar where davet_id = d.id and an > t - interval '60 seconds') >= 120 then neden_ := 'kalabalik'; end if;
+  if neden_ is not null then return jsonb_build_object('ok', false, 'neden', neden_); end if;
+  insert into public.ortak_istanbul_mesajlar (davet_id, kimden, metin, an) values (d.id, i.id, y, t);
+  delete from public.ortak_istanbul_mesajlar where an < t - interval '1 hour';
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- p_n doluysa o izleyiciyi susturur ya da sesini açar; boşsa bütün mesajları kapatır ya da açar
+create or replace function public.ortak_istanbul_davet_mesaj(p_n bigint, p_dur boolean) returns boolean
+  language plpgsql security definer set search_path = ''
+as $$
+declare d public.ortak_istanbul_davetler;
+begin
+  if public.ortak_istanbul_ben() is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
+  select * into d from public.ortak_istanbul_davetler order by id desc limit 1;
+  if not found or d.iptal or d.kapanir <= clock_timestamp() or p_dur is null then return false; end if;
+  if p_n is null then update public.ortak_istanbul_davetler set mesaj_kapali = p_dur, surum = surum + 1 where id = d.id and mesaj_kapali <> p_dur; return true; end if;
+  update public.ortak_istanbul_izleyiciler set sus = p_dur where id = p_n and davet_id = d.id;
+  return found;
 end $$;
 
 -- ============================ 5. KİM İZLİYOR (GOREV-5, bölüm 2) ============================
@@ -602,11 +686,11 @@ create or replace function public.ortak_istanbul_izleyen(p bigint) returns jsonb
   language sql stable security definer set search_path = '' as $$
   with d as (select * from public.ortak_istanbul_davetler where id = p), t as (select clock_timestamp() as t),
        z as (select m.*, m.cikti is null and t.t - m.son < interval '25 seconds' as burada from public.ortak_istanbul_izleme m, t where m.davet_id = p),
-       k as (select i.id, i.ad, i.taraf, z.geldi, z.donus, z.son, z.cikti, z.burada from public.ortak_istanbul_izleyiciler i join z on z.kimlik = i.kimlik where i.davet_id = p)
+       k as (select i.id, i.ad, i.taraf, i.sus, z.geldi, z.donus, z.son, z.cikti, z.burada from public.ortak_istanbul_izleyiciler i join z on z.kimlik = i.kimlik where i.davet_id = p)
   select jsonb_build_object('simdi', public.ortak_istanbul_ms((select t from t)), 'toplam', (select count(*) from z), 'enCok', (select en_cok from d),
     'bakan', (select count(*) from z where z.burada and not exists (select 1 from public.ortak_istanbul_izleyiciler i where i.davet_id = p and i.kimlik = z.kimlik)),
     'kisiler', coalesce((select jsonb_agg(jsonb_build_object('n', k.id, 'ad', k.ad, 'taraf', k.taraf, 'geldi', public.ortak_istanbul_ms(k.geldi), 'donus', public.ortak_istanbul_ms(k.donus),
-        'son', public.ortak_istanbul_ms(coalesce(k.cikti, k.son)), 'burada', k.burada, 'acik', k.cikti is not null) order by k.id) from k), '[]'::jsonb),
+        'son', public.ortak_istanbul_ms(coalesce(k.cikti, k.son)), 'burada', k.burada, 'acik', k.cikti is not null, 'sus', k.sus) order by k.id) from k), '[]'::jsonb),
     'kaldi', (select case when d.bitis is null then null else coalesce((select jsonb_agg(k.ad order by k.id) from k
         where k.geldi <= d.bitis and coalesce(k.donus, k.geldi) <= d.bitis and coalesce(k.cikti, k.son + interval '25 seconds') >= d.bitis), '[]'::jsonb) end from d)) $$;
 
@@ -642,6 +726,7 @@ create or replace function public.ortak_istanbul_izleme_temizle() returns void
   language plpgsql security definer set search_path = ''
 as $$
 begin
+  delete from public.ortak_istanbul_mesajlar where an < clock_timestamp() - interval '1 hour';
   delete from public.ortak_istanbul_izleme where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
   delete from public.ortak_istanbul_izleyiciler where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
   delete from public.ortak_istanbul_davetiyeler where davet_id in (select id from public.ortak_istanbul_davetler where kapanir < clock_timestamp() - interval '12 hours');
@@ -709,7 +794,7 @@ begin
            surum = surum + case when yayin is distinct from y then 1 else 0 end where id = d.id;
   end if;
   return jsonb_build_object('acik', true, 'sayi', public.ortak_istanbul_davet_sayi(d.id), 'adlar', public.ortak_istanbul_davet_adlar(d.id),
-                            'kilit', d.kilit, 'kapanir', public.ortak_istanbul_ms(d.kapanir), 'b', d.mac_baslangic, 'izleyen', public.ortak_istanbul_izleyen(d.id));
+                            'kilit', d.kilit, 'kapanir', public.ortak_istanbul_ms(d.kapanir), 'b', d.mac_baslangic, 'izleyen', public.ortak_istanbul_izleyen(d.id), 'mesaj', public.ortak_istanbul_mesaj_eki(d.id, true));
 end $$;
 
 -- ============================ 9. İŞLEV İZİNLERİ ============================
@@ -722,10 +807,10 @@ begin
   end loop;
 end $$;
 grant execute on function public.ortak_istanbul_ben(), public.ortak_istanbul_davet_ac(text), public.ortak_istanbul_davet_iptal(),
-  public.ortak_istanbul_davet_yay(jsonb), public.ortak_istanbul_davet_ek(text, text, text, bigint), public.ortak_istanbul_gorsel_liste(), public.ortak_istanbul_gorsel_oku(text),
+  public.ortak_istanbul_davet_yay(jsonb), public.ortak_istanbul_davet_ek(text, text, text, bigint), public.ortak_istanbul_davet_mesaj(bigint, boolean), public.ortak_istanbul_gorsel_liste(), public.ortak_istanbul_gorsel_oku(text),
   public.ortak_istanbul_gorsel_yaz(text, text), public.ortak_istanbul_hava_yaz(jsonb), public.ortak_istanbul_canli_ac(int, text, int),
   public.ortak_istanbul_canli_bak(int, boolean), public.ortak_istanbul_canli_yaz(bigint, int, text, jsonb) to authenticated;
 grant execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text), public.ortak_istanbul_izle_nabiz(text, text[], text[]),
-  public.ortak_istanbul_izle_gorsel(text, boolean) to anon, authenticated;
+  public.ortak_istanbul_izle_gorsel(text, boolean), public.ortak_istanbul_izle_mesaj(text, text, text) to anon, authenticated;
 
 commit;

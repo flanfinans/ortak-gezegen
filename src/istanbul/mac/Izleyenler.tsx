@@ -16,16 +16,17 @@ export function IzleyenSatiri({ sayi, z, onAc }: { sayi: Sayi; z: Izleyen | null
   return onAc ? <button type="button" className="iz-tribun" aria-label={`${n} kişi izliyor, listeyi aç`} onClick={onAc}>{ic}</button> : <p className="iz-tribun">{ic}</p>;
 }
 
-const Kisi = ({ k }: { k: IzleyenKisi }) => <li className={k.burada ? '' : 'is-cikti'}><Isaret kim={k.taraf} /><b>{k.ad}</b><span className={k.burada ? 'iz-nokta' : ''}>{k.burada ? 'izliyor' : `çıktı · ${saat(k.son)}`}</span><small>geldi {saat(k.geldi)}</small></li>;
-export function IzleyenListesi({ z, yazi, onYazi }: { z: Izleyen; yazi: boolean; onYazi: (v: boolean) => void }) {
+const Kisi = ({ k, onSus }: { k: IzleyenKisi; onSus?: (n: number, dur: boolean) => void }) => <li className={k.burada ? '' : 'is-cikti'}><Isaret kim={k.taraf} /><b>{k.ad}</b><span className={k.burada ? 'iz-nokta' : ''}>{k.burada ? 'izliyor' : `çıktı · ${saat(k.son)}`}</span>{onSus ? <button type="button" aria-label={`${k.ad}: ${k.sus ? 'sesini aç' : 'sustur'}`} onClick={() => onSus(k.n, !k.sus)}>{k.sus ? 'Sesini aç' : 'Sustur'}</button> : <small>geldi {saat(k.geldi)}</small>}</li>;
+export function IzleyenListesi({ z, yazi, onYazi, mesajKapali, onMesaj }: { z: Izleyen; yazi: boolean; onYazi: (v: boolean) => void; /** undefined: veritabanı mesajları bilmiyor */ mesajKapali?: boolean; onMesaj: (n: number | null, dur: boolean) => void }) {
   const b = z.kisiler.filter((k) => k.burada).sort((p, q) => p.geldi - q.geldi), c = z.kisiler.filter((k) => !k.burada).sort((p, q) => q.son - p.son);
   return (
     <section className="iz-liste" aria-label="Kim izliyor">
       <h4>{izleyenSayisi(z)} kişi izliyor</h4>
-      {b.length + c.length > 0 && <ul>{[...b, ...c].map((k) => <Kisi key={k.n} k={k} />)}</ul>}
+      {b.length + c.length > 0 && <ul>{[...b, ...c].map((k) => <Kisi key={k.n} k={k} onSus={mesajKapali === undefined ? undefined : onMesaj} />)}</ul>}
       {z.bakan > 0 && <p>{b.length ? `${z.bakan} kişi daha bakıyor` : `${z.bakan} kişi bakıyor`}, adını yazmadı.</p>}
       {!z.toplam && <p>Henüz kimse açmadı.</p>}
       <label><input type="checkbox" checked={yazi} onChange={(e) => onYazi(e.target.checked)} />Gelen ve çıkanı ekranda yaz</label>
+      {mesajKapali !== undefined && <button type="button" className="iz-mesaj-kapat" aria-pressed={mesajKapali} onClick={() => onMesaj(null, !mesajKapali)}>{mesajKapali ? 'Mesajları aç' : 'Mesajları kapat'}</button>}
     </section>
   );
 }

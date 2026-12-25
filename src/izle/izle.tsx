@@ -1,16 +1,17 @@
 /**
  * İzleyici sayfası (/izle#<davet kodu>): telefonda canlı skor, kutlamalar, küçük harita ve taraf seçimi. Yalnız /izle/bak,
- * /izle/sec ve /izle/cik yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
+ * /izle/sec, /izle/mesaj ve /izle/cik yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ORANLAR, SEMTLER, taraf, type Taraf } from '../ortak/istanbul/kurallar';
 import { MAC_HEDEF, bitisYolu, digerNo, ortalama, type MacDurumu, type No } from '../ortak/istanbul/mac';
-import { KOD, yayinMaci, type Bakis, type Yayin } from '../ortak/istanbul/izleyici';
+import { HAZIR_MESAJ, KOD, MESAJ, yayinMaci, type Bakis, type Mesaj, type MesajEki, type Yayin } from '../ortak/istanbul/izleyici';
 import { adi, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
 import { ekli } from '../istanbul/arayuz/ekler';
 import { Isaret } from '../istanbul/arayuz/parca';
 import { KutlamaKatmani, SURE, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
+import { Baloncuklar, balonSec } from '../istanbul/mac/Baloncuk';
 import harita from './harita.json';
 import BAYRAK from '../istanbul/simge/bayrak.json';
 import '../istanbul/mac/mac.css';
@@ -22,7 +23,7 @@ const rastgele = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
 /** Bu telefonun bu davetteki gizli kimliği; sayfa yenilenince seçim kaybolmasın */
 function kimlikAl(kod: string) { try { const v = JSON.parse(localStorage.getItem('izle') ?? 'null') as { k?: string; b?: string } | null; if (v?.k === kod && KOD.test(v.b ?? '')) return v.b!; const b = rastgele(); localStorage.setItem('izle', JSON.stringify({ k: kod, b })); return b; } catch { return rastgele(); } }
 class Hata extends Error { constructor(readonly kod: number, m: string) { super(m); } }
-async function iste<T>(yol: 'bak' | 'sec', v: unknown): Promise<T> {
+async function iste<T>(yol: 'bak' | 'sec' | 'mesaj', v: unknown): Promise<T> {
   const r = await fetch(`/izle/${yol}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) }), c = (await r.json().catch(() => ({}))) as T & { hata?: string };
   if (!r.ok) throw new Hata(r.status, c.hata || 'Bağlantı kurulamadı.'); return c;
 }
@@ -43,7 +44,26 @@ function NeIcin({ y, leg }: { y: Yayin; leg: number }) {
   const l = [...(y.l ?? [])].sort((p, q) => p[0] - q[0]), bu = l.find((x) => x[0] === leg), sonra = l.filter((x) => x[0] > leg); if (!y.y && !bu && !sonra.length) return null;
   return <div className="iz-nicin">{y.y && <p className="iz-set"><small>Bu set</small><b>{simgeBul(y.y).ad} için</b></p>}{bu && <p><small>Bu leg</small><b>{legSozu(bu)} için</b></p>}{sonra.map((x) => <p key={x[0]} className="is-sonra"><small>{x[0] + 1}. leg</small><span>{legSozu(x)} için</span></p>)}</div>;
 }
-function Harita({ y }: { y: Yayin }) {
+/** Mesajın çıktığı yer: haritada, taraftarının elindeki bir semtin bayrağı */
+function haritaYeri(y: Yayin, m: Mesaj) {
+  const h = m.t === 'ferhat' ? 'f' : 'v', l = (BAYRAK as number[][]).flatMap(([x, z], i) => { const X = (x - harita.x0) / harita.birim / harita.en, Y = (z - harita.z0) / harita.birim / harita.boy; return y.sahip[i] === h && harita.yol[i] && X > 0.03 && X < 0.97 && Y > 0.05 && Y < 0.97 ? [{ x: X, y: Y }] : []; });
+  return balonSec(l, m.no) ?? { x: h === 'f' ? 0.3 : 0.7, y: 0.8 };
+}
+/** Tek satır mesaj ve altı hazır dokunuş */
+function MesajKutusu({ kod, kimlik, kapali }: { kod: string; kimlik: string; kapali: boolean }) {
+  const [y, setY] = useState(''), [not, setNot] = useState<{ iyi: boolean; m: string } | null>(null), [bekle, setBekle] = useState(false), z = useRef(0);
+  useEffect(() => () => clearTimeout(z.current), []);
+  const yolla = async (m: string, yazilan: boolean) => { if (bekle || !m.trim()) return; setBekle(true); setNot(null); try { await iste('mesaj', { k: kod, b: kimlik, y: m }); if (yazilan) setY(''); setNot({ iyi: true, m: 'Gönderildi.' }); z.current = window.setTimeout(() => { setBekle(false); setNot(null); }, MESAJ.ara); } catch (e) { setNot({ iyi: false, m: (e as Error).message }); setBekle(false); } };
+  if (kapali) return <p className="iz-bilgi">Mesajlar şu an kapalı.</p>;
+  return (
+    <form className="iz-mesaj" onSubmit={(e) => { e.preventDefault(); void yolla(y, true); }}>
+      <label className="iz-gizli" htmlFor="iz-mesaj">Mesajın</label><p><input id="iz-mesaj" value={y} maxLength={MESAJ.uzunluk} placeholder="Mesaj yaz" autoComplete="off" enterKeyHint="send" onChange={(e) => setY(e.target.value)} /><button type="submit" disabled={bekle || !y.trim()}>Gönder</button></p>
+      <div>{HAZIR_MESAJ.map((h) => <button key={h} type="button" disabled={bekle} onClick={() => void yolla(h, false)}>{h}</button>)}</div>
+      <p className={not && !not.iyi ? 'iz-hata' : 'iz-bilgi'} role="status">{not?.m ?? 'Mesajın adınla maç ekranında görünür.'}</p>
+    </form>
+  );
+}
+function Harita({ y, mesaj, dur, az }: { y: Yayin; mesaj: MesajEki | null; dur: boolean; az: boolean }) {
   const orta = new Set([...(y.d ?? []), ...(y.l ?? []).flatMap((x) => (x[2] ? [x[1], x[2]] : [x[1]]))]), say = (h: string) => [...y.sahip].filter((x) => x === h).length;
   return (
     <figure className="iz-harita">
@@ -53,6 +73,7 @@ function Harita({ y }: { y: Yayin }) {
         {SEMTLER.map((s, i) => (orta.has(s.id) || y.ev === s.id) && harita.yol[i] && <path key={s.id} d={harita.yol[i]} className="orta" />)}
         {(BAYRAK as number[][]).map(([x, z], i) => { const k = y.sahip[i], X = (x - harita.x0) / harita.birim, Y = (z - harita.z0) / harita.birim; return (k === 'f' || k === 'v') && harita.yol[i] && X > 0 && Y > 0 && X < harita.en && Y < harita.boy && <g key={`b${i}`} className={`bay ${k}`} transform={`translate(${X.toFixed(0)} ${Y.toFixed(0)})`}><path className="direk" d="M0 0V-46" /><path className="bez" d="M0-46h36v24H0z" />{k === 'f' ? <circle cx="18" cy="-34" r="5.5" /> : <path className="im" d="M18-41l7 7-7 7-7-7z" />}</g>; })}
       </svg>
+      {mesaj && <div className="bl-alan iz-balon" style={{ aspectRatio: `${harita.en} / ${harita.boy}` }}><Baloncuklar ek={mesaj} yer={(m) => haritaYeri(y, m)} dur={dur} sutun={2} az={az} /></div>}
       <figcaption><span><Isaret kim="ferhat" />{say('f')} semt</span><span><Isaret kim="volkan" />{say('v')} semt</span>{y.d && <span>Bu sette ortada: <b>{semtBul(y.d[0]).ad}</b> ve <b>{semtBul(y.d[1]).ad}</b></span>}<small>Harita © OpenStreetMap katkıcıları</small></figcaption>
     </figure>
   );
@@ -77,11 +98,11 @@ function Secim({ v, kod, kimlik, onSecti }: { v: Bakis; kod: string; kimlik: str
 }
 
 function Sayfa({ kod }: { kod: string }) {
-  const kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const [mesaj, setMesaj] = useState<MesajEki | null>(null), kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   useEffect(() => {
-    let bitti = false, z = 0, surum = 0, hata = 0, suren = false;
+    let bitti = false, z = 0, surum = 0, hata = 0, sonMesaj = 0, suren = false;
     const tur = async () => { clearTimeout(z); if (bitti || suren) return; suren = true; let ara = 1600;
-      try { const c = await iste<(Bakis | { surum: number; degismedi: true }) & { ara?: number }>('bak', { k: kod, b: kimlik, s: surum }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (sonBitti.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
+      try { const c = await iste<(Bakis | { surum: number; degismedi: true; mesaj?: MesajEki }) & { ara?: number }>('bak', { k: kod, b: kimlik, s: surum, m: sonMesaj }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (c.mesaj) { setMesaj(c.mesaj); sonMesaj = Math.max(sonMesaj, ...c.mesaj.l.map((m) => m.no)); } if (sonBitti.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
       catch (e) { if (e instanceof Hata && e.kod === 404) { bitti = true; setKapandi(true); return; } hata++; if (hata > 1) setKopuk(true); ara = Math.min(15_000, 2000 * hata); } finally { suren = false; }
       if (!bitti && document.visibilityState === 'visible') z = window.setTimeout(() => void tur(), ara); };
     // sayfa kapanınca hemen haber verilir; haber gitmezse sunucu 25 saniye sonra kendisi "çıktı" sayar
@@ -109,7 +130,8 @@ function Sayfa({ kod }: { kod: string }) {
       </> : <p className="iz-bekle">{v.saat && v.saat > Date.now() - 600_000 ? <b>Maç {new Date(v.saat).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}’{saatEki(v.saat)} başlıyor.</b> : null} Maç başlayınca skor kendiliğinden burada belirir.</p>}
       <Secim v={v} kod={kod} kimlik={kimlik} onSecti={() => hemen.current()} />
       {top > 0 && <div className="iz-tribun-cubuk" role="img" aria-label={`Ferhat ${v.sayi.ferhat}, Volkan ${v.sayi.volkan} taraftar`}><span className="ferhat">{v.sayi.ferhat}</span><i><b style={{ width: `${(v.sayi.ferhat / top) * 100}%` }} /></i><span className="volkan">{v.sayi.volkan}</span></div>}
-      {v.yayin && <Harita y={v.yayin} />}
+      {mesaj && d && !v.bitti && v.ben && <MesajKutusu kod={kod} kimlik={kimlik} kapali={mesaj.kapali} />}
+      {v.yayin && <Harita y={v.yayin} mesaj={v.bitti ? null : mesaj} dur={!!ilk} az={az} />}
       <footer className="iz-alt">Bu sayfa yalnız bu seti gösterir. Takma adın set bitince kazanma ekranında görünür.</footer>
       <div className={`mc is-telefon iz-kutlama${ilk ? ' is-acik' : ''}`}><KutlamaKatmani g={ilk ?? null} az={az} onGec={() => setSahne((s) => s.slice(1))} /></div>
     </>

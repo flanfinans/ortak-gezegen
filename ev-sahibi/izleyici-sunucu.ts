@@ -6,18 +6,21 @@
  *   GET  /izle/izle.js    /izle/izle.css
  *   GET  /izle/d/<kod>.jpg               davetiye (yatay, bağlantının önizlemesi) · <kod>-dikey.jpg
  *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
+ *   POST /izle/mesaj {k, b, y}           kısa mesaj; süzgeç ve hız sınırı veritabanında
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
  *   POST /izle/cik  {k, b}               sayfa kapandı
  *
  * Çerez kullanmaz, oturum okumaz. Kurallar src/ortak/istanbul/izleyici.ts'de; depo aynı kuralları uygular ve son söz onundur.
  */
 import { ORANLAR } from '../src/ortak/istanbul/kurallar';
-import { KOD, SEC_METNI, adDenetle, type Bakis, type SecNeden } from '../src/ortak/istanbul/izleyici';
+import { KOD, MESAJ_METNI, SEC_METNI, adDenetle, mesajDenetle, type Bakis, type MesajNeden, type SecNeden } from '../src/ortak/istanbul/izleyici';
 
 export type IzleyiciDeposu = {
   bak(kod: string, kimlik: string | null): Promise<Bakis | null>;
   /** Kim izliyor, kim çıktı; eski veritabanında yoktur */
   nabiz?(kod: string, gelen: string[], cikan: string[]): Promise<unknown>;
+  /** İzleyici mesajı; eski veritabanında yoktur */
+  mesaj?(kod: string, kimlik: string, metin: string): Promise<{ ok: true } | { ok: false; neden: MesajNeden }>;
   /** Davetiye görseli (JPEG, base64); adresindeki gizli kodla */
   gorsel?(kod: string, dikey: boolean): Promise<string | null>;
   sec(kod: string, kimlik: string, ad: string, taraf: string): Promise<{ ok: true } | { ok: false; neden: SecNeden }>;
@@ -28,7 +31,7 @@ export type IzleyiciAyar = {
   dosya: (ad: 'izle.js' | 'izle.css') => Promise<string>;
   saat?: () => number;
 };
-export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik'];
+export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik', '/izle/mesaj'];
 const GOVDE_AZAMI = 1024;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
@@ -48,7 +51,7 @@ export class Sinir {
   /** Saymadan sorar */
   dolu(anahtar: string, n: number, sureMs: number) { const t = this.saat(); return (this.m.get(anahtar) ?? []).filter((x) => t - x < sureMs).length >= n; }
 }
-export const SINIR = { kisi: ORANLAR.izleyici.dakikadaIstek, adres: 1500, yanlisKod: 20, secKisi: 8, secAdres: 40, cikKisi: 6, yeniKisi: 60, dakika: 60_000 };
+export const SINIR = { kisi: ORANLAR.izleyici.dakikadaIstek, adres: 1500, yanlisKod: 20, secKisi: 8, secAdres: 40, cikKisi: 6, mesajKisi: 10, mesajAdres: 120, yeniKisi: 60, dakika: 60_000 };
 
 export function izleyiciSunucusu(a: IzleyiciAyar) {
   const saat = a.saat ?? Date.now, sinir = new Sinir(saat), json = (kod: number, v: unknown) => new Response(JSON.stringify(v), { status: kod, headers: { ...ORTAK, 'Content-Type': 'application/json; charset=utf-8' } });
@@ -72,7 +75,7 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   return async function isle(i: Request, adres: string): Promise<Response | null> {
     const yol = new URL(i.url).pathname.replace(/\/$/, ''); const gy = GORSEL_YOLU.exec(yol); if (!gy && !IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
     if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
-    if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik') {
+    if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik' || yol === '/izle/mesaj') {
       if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
       // Başka bir site izleyicinin tarayıcısından istek atamasın
       const kay = i.headers.get('sec-fetch-site'); if (kay && kay !== 'same-origin') return json(403, { hata: 'yasak' });
@@ -83,10 +86,18 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       if (yol === '/izle/bak') {
         const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
         if (b) nabiz(k, b, false, adres);
-        return json(200, d.surum === v.s ? { surum: d.surum, degismedi: true } : d);
+        const { mesaj, ...skor } = d, m = typeof v.m === 'number' ? v.m : 0, yeni = mesaj?.l.filter((x) => x.no > m) ?? [];   // mesajlar küçük ektir: yalnız görmedikleri
+        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length ? { mesaj: { kapali: false, l: yeni } } : {}) });
+        return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni } } : {}) });
       }
       if (!b) return json(400, { hata: SEC_METNI.gecersiz });
       if (yol === '/izle/cik') { if (!sinir.gec(`c|${b}`, SINIR.cikKisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' }); if (nab.get(k)?.son.has(b)) nabiz(k, b, true, adres); return json(200, { ok: true }); }
+      if (yol === '/izle/mesaj') {
+        if (!a.depo.mesaj) return json(404, { hata: 'yok' }); if (!sinir.gec(`m|${b}`, SINIR.mesajKisi, SINIR.dakika) || !sinir.gec(`n|${adres}`, SINIR.mesajAdres, SINIR.dakika)) return json(429, { hata: MESAJ_METNI.hizli });
+        const m = mesajDenetle(v.y); if ('neden' in m) return json(422, { hata: MESAJ_METNI[m.neden] });
+        const c = await a.depo.mesaj(k, b, m.y); for (const o of sakli.keys()) if (o.startsWith(`${k}|`)) sakli.delete(o); if (c.ok) return json(200, { ok: true });
+        if (c.neden === 'davet-yok') sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(c.neden === 'davet-yok' ? 404 : c.neden === 'hizli' || c.neden === 'kalabalik' ? 429 : 409, { hata: MESAJ_METNI[c.neden] ?? MESAJ_METNI.gecersiz });
+      }
       if (!sinir.gec(`s|${b}`, SINIR.secKisi, SINIR.dakika) || !sinir.gec(`t|${adres}`, SINIR.secAdres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
       const ad = adDenetle(v.ad); if ('neden' in ad) return json(422, { hata: SEC_METNI[ad.neden] }); if (v.taraf !== 'ferhat' && v.taraf !== 'volkan') return json(400, { hata: SEC_METNI.gecersiz });
       const s = await a.depo.sec(k, b, ad.ad, v.taraf); for (const o of sakli.keys()) if (o.startsWith(`${k}|`)) sakli.delete(o);

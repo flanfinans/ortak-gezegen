@@ -1,0 +1,15 @@
+/* İzleyici mesajı baloncukları. Alanı saran kutu konumlandırır; skorun olduğu yere taşmaz (overflow gizli). */
+.bl-alan { position: absolute; container-type: size; overflow: hidden; pointer-events: none; }
+.bl { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.bl li { position: absolute; width: 0; height: 0; animation: bl-yol var(--sure) cubic-bezier(.2, .9, .3, 1) both; }
+.bl .bl-ic { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: grid; gap: 1px; width: max-content; max-width: min(var(--en), 21em); margin: 0; padding: .45em .8em .5em; border: 0; border-radius: 1.1em; background: #f0b437; color: #1b1204; font: 500 clamp(13px, 1.5cqw, 22px)/1.25 "Avenir Next", system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); animation: bl-pat var(--sure) linear both; pointer-events: none; }
+.bl button.bl-ic { pointer-events: auto; cursor: pointer; } .bl .volkan .bl-ic { background: #b92b24; color: #fff; }
+.bl .bl-ic b { font-size: .8em; font-weight: 700; opacity: .82; } .bl .bl-ic::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.bl li > i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; color: #ffc84a; opacity: 0; box-shadow: 46px 0, -46px 0, 0 34px, 0 -34px, 33px 24px, -33px 24px, 33px -24px, -33px -24px; animation: bl-damla var(--sure) linear both; } .bl .volkan > i { color: #ff5a4c; }
+.bl .bl-sus { position: absolute; left: 0; top: 0; transform: translate(-50%, 34px); min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: #0b1117; color: #fff; font: 600 15px/1 "Avenir Next", system-ui, sans-serif; pointer-events: auto; cursor: pointer; }
+.bl .is-secili, .bl .is-secili > * { animation-play-state: paused; } .bl button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes bl-yol { 0% { transform: translate(var(--dx), var(--dy)) scale(.15); opacity: 0; } 4% { opacity: 1; } 16% { transform: none; } 100% { transform: translateY(-12px); opacity: 1; } }
+@keyframes bl-pat { 0%, 91% { opacity: 1; scale: 1; } 95% { opacity: 1; scale: 1.1; } 97%, 100% { opacity: 0; scale: 1.22; } }
+@keyframes bl-damla { 0%, 94% { opacity: 0; scale: .35; } 95% { opacity: 1; } 100% { opacity: 0; scale: 1.35; } }
+@keyframes bl-yol-az { 0%, 100% { opacity: 0; } 8%, 92% { opacity: 1; } }
+.bl.is-az li { animation-name: bl-yol-az; } .bl.is-az .bl-ic, .bl.is-az li > i { animation: none; }

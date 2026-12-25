@@ -65,7 +65,7 @@ test('sunucu: sayfa sıkı politikayla gelir, başka yola karışmaz', async () 
 });
 test('sunucu: izleyici yalnız yayını görür, yazamaz', async () => {
   const { isle, oda } = sunucu(), a = await oda.ac('ferhat'), b = kod(); oda.yay(yayin(0)); assert.equal((await isle(iste('/izle/sec', { k: a.kod, b, ad: 'Ada', taraf: 'ferhat' }), '1'))!.status, 200);
-  const v = await (await isle(iste('/izle/bak', { k: a.kod, b }), '1'))!.json(); assert.deepEqual(Object.keys(v).sort(), ['adlar', 'ben', 'bitti', 'kapanir', 'kilit', 'saat', 'sayi', 'surum', 'yayin']); assert.deepEqual(v.ben, { ad: 'Ada', taraf: 'ferhat' });
+  const v = await (await isle(iste('/izle/bak', { k: a.kod, b }), '1'))!.json(); assert.deepEqual(Object.keys(v).sort(), ['adlar', 'ben', 'bitti', 'kapanir', 'kilit', 'mesaj', 'saat', 'sayi', 'surum', 'yayin']); assert.deepEqual(v.ben, { ad: 'Ada', taraf: 'ferhat' });
   assert.deepEqual(await (await isle(iste('/izle/bak', { k: a.kod, b, s: v.surum }), '1'))!.json(), { surum: v.surum, degismedi: true });
   // izleyici skoru değiştiremez: böyle bir yol yok, fazladan alanlar yok sayılır
   assert.equal((await isle(iste('/izle/yay', yayin(9)), '1'))!.status, 404); await isle(iste('/izle/sec', { k: a.kod, b, ad: 'Ada', taraf: 'ferhat', yayin: yayin(9), kilit: true, i: 99 }), '1'); assert.equal((await oda.bak(a.kod))!.yayin!.e.length, 0);
