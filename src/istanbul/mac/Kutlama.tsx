@@ -5,26 +5,32 @@ import type { KartMetni } from '../arayuz/metin';
 import { adi } from '../arayuz/mantik';
 import { Isaret } from '../arayuz/parca';
 import { Fisek, RENK } from './fisek';
+import { Sahne, buyukBalik, ucHalka } from './gosteri';
 
-export type Gosteri = { no: number; tur: 'yuz' | 'yuzkirk' | 'yuzseksen' | 'bitis' | 'oyun' | 'mac'; kim: Taraf; yazi: string; alt?: string };
+export type Gosteri = { no: number; tur: 'yuz' | 'yuzkirk' | 'yuzseksen' | 'uc-triple' | 'uc-double' | 'big-fish' | 'bitis' | 'oyun' | 'mac'; kim: Taraf; yazi: string; alt?: string; /** aynı turun özel atışı: halka da yanar */ ozel?: 't' | 'd' };
+/** Gösterilerin süresi (ms) */
+export const SURE: Record<Gosteri['tur'], number> = { yuz: 1500, yuzkirk: 2500, yuzseksen: 5600, 'uc-triple': 1900, 'uc-double': 1900, 'big-fish': 5200, bitis: 4000, oyun: 2100, mac: 6200 };
+export const buyukMu = (t: Gosteri['tur'] | undefined) => t === 'yuzseksen' || t === 'mac' || t === 'bitis' || t === 'big-fish';
+/** Özel atış gösterisi: 100 üstünün kutlaması sürüyorsa ona halka eklenir */
+export const ozelGosteri = (kim: Taraf, x: 't' | 'd', su?: Gosteri): Omit<Gosteri, 'no'> => (su?.tur === 'yuz' || su?.tur === 'yuzkirk' ? { ...su, ozel: x, alt: x === 't' ? 'üç triple' : 'üç double' } : { tur: x === 't' ? 'uc-triple' : 'uc-double', kim, yazi: x === 't' ? 'Üç triple' : 'Üç double', ozel: x });
 
 export function KutlamaKatmani({ g, az, onGec }: { g: Gosteri | null; az: boolean; onGec?: () => void }) {
-  const tuval = useRef<HTMLCanvasElement>(null), f = useRef<Fisek | null>(null);
-  useEffect(() => { f.current = new Fisek(tuval.current!); return () => { f.current?.dur(); f.current = null; }; }, []);
+  const tuval = useRef<HTMLCanvasElement>(null), f = useRef<Fisek | null>(null), tuval2 = useRef<HTMLCanvasElement>(null), s2 = useRef<Sahne | null>(null), yazi = useRef<HTMLDivElement>(null);
+  useEffect(() => { f.current = new Fisek(tuval.current!); s2.current = new Sahne(tuval2.current!); return () => { f.current?.dur(); f.current = null; s2.current?.dur(); s2.current = null; }; }, []);
   useEffect(() => {
-    const k = f.current; if (!k) return; if (!g || az) { k.dur(); return; } const r = RENK[g.kim];
+    const k = f.current, s = s2.current; if (!k || !s) return; s.dur(); if (!g || az) { k.dur(); return; } const r = RENK[g.kim], sn = SURE[g.tur] / 1000; if (g.ozel) s.oyna(sn, ucHalka(g.ozel, r, sn), yazi.current); if (g.tur === 'big-fish') { s.oyna(sn, buyukBalik(r, sn)); k.at(6, 1.6, r, { yay: 0.9, guc: 0.8, alt: 0.3 }); }
     if (g.tur === 'yuzseksen') { k.at(3, 0.5, r, { guc: 1.5, alt: 0.4 }); k.at(22, 3.6, r, { yay: 1, guc: 1.15, alt: 0.6, ust: 0.08 }); } else if (g.tur === 'mac') k.at(18, 4.2, r, { yay: 1, guc: 1, alt: 0.42 }); else if (g.tur === 'bitis') k.at(7, 1.4, r, { yay: 0.8, guc: 0.9, alt: 0.34 }); else if (g.tur === 'yuzkirk') k.at(3, 0.45, r, { yay: 0.5, guc: 0.7, alt: 0.3 });
     return () => { if (g.tur === 'yuzseksen' || g.tur === 'mac') k.dur(); };
   }, [g, az]);
-  const alt = g && { yuz: adi(g.kim), yuzkirk: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} leg’i aldı`, mac: 'Seti kazandı' }[g.tur];
+  const alt = g && { yuz: adi(g.kim), yuzkirk: adi(g.kim), yuzseksen: adi(g.kim), bitis: `${adi(g.kim)} · büyük bitiriş`, oyun: `${adi(g.kim)} leg’i aldı`, mac: 'Seti kazandı', 'uc-triple': adi(g.kim), 'uc-double': adi(g.kim), 'big-fish': adi(g.kim) }[g.tur];
   return (
     <div className={`mc-kutla${g ? ` is-acik t-${g.tur} ${g.kim}` : ''}`} onClick={g ? onGec : undefined} role="status">
-      {g && (g.tur === 'yuzseksen' || g.tur === 'mac' || g.tur === 'bitis') && <i className="mc-karart" key={`p${g.no}`} />}
-      <canvas ref={tuval} aria-hidden="true" />
-      {g && <div className="mc-yazi" key={g.no}>
+      {g && buyukMu(g.tur) && <i className="mc-karart" key={`p${g.no}`} />}
+      <canvas ref={tuval2} aria-hidden="true" /><canvas ref={tuval} aria-hidden="true" />
+      {g && <div className="mc-yazi" key={g.no} ref={yazi}>
         <i className="mc-isin" />
         {g.tur === 'mac' ? <><small><Isaret kim={g.kim} buyuk />{alt}</small><b>{adi(g.kim)}</b><em>{g.yazi}</em></>
-          : <><b aria-label={g.yazi}>{[...g.yazi].map((h, i) => <span key={i} style={{ animationDelay: `${i * 0.09}s` }}>{h}</span>)}</b><small><Isaret kim={g.kim} buyuk />{alt}{g.alt && g.tur !== 'yuzseksen' ? <em>{g.alt}</em> : null}</small></>}
+          : <><b aria-label={g.yazi}>{[...g.yazi].map((h, i) => <span key={i} style={{ animationDelay: `${i * (g.yazi.length > 4 ? 0.035 : 0.09)}s` }}>{h === ' ' ? '\u00a0' : h}</span>)}</b><small><Isaret kim={g.kim} buyuk />{alt}{g.alt && g.tur !== 'yuzseksen' ? <em>{g.alt}</em> : null}</small></>}
       </div>}
     </div>
   );

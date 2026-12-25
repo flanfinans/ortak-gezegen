@@ -1,6 +1,6 @@
 /** Arayüzün saf hesapları (tarayıcısız sınanır): olayları sırayla "yansıtır", varlık özeti, adlar, arama. */
 import { ekli } from './ekler';
-import { ORANLAR, SEMTLER, SIMGELER, an, bosOtel, cogunluk, kiraToplami, rakip, sehirDegeri, yapiToplami, type Durum, type Evler, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
+import { ORANLAR, SEMTLER, SIMGELER, an, bosOtel, cogunluk, kiraToplami, rakip, sehirDegeri, yapiToplami, type AtisTuru, type Durum, type Evler, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
 
 export type SemtYer = SemtTanim & { x: number; z: number };
 export type SimgeYer = SimgeTanim & { x: number; z: number };
@@ -9,6 +9,7 @@ export const SIMGE_YER = SIMGELER as SimgeYer[];
 export const SIRA = new Map(YERLER.map((s, i) => [s.id, i]));
 export const semtBul = (id: string) => YERLER[SIRA.get(id) ?? 0];
 export const simgeBul = (id: string) => SIMGE_YER.find((s) => s.id === id) ?? SIMGE_YER[0];
+export const ATIS_ADI: Record<AtisTuru, string> = { double: 'Üç double', triple: 'Üç triple', 'big-fish': 'Big Fish' };
 export const adi = (t: Taraf) => ORANLAR.oyuncular[t];
 /** Ferhat'ın / Volkan'ın */
 export const adinin = (t: Taraf) => `${adi(t)}’ın`;

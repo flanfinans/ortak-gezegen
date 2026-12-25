@@ -1,10 +1,10 @@
 /** Sahnelerin yazıları: sahibi değişen semt, el değiştiren oteller, yapılar, evler, şans kartı, başkanlık töreni, şehir olayı ve küçük haber şeridi. */
 import type { ReactNode } from 'react';
-import { rakip, type AtisTuru, type Olay, type SehirOlayi, type Taraf } from '../../ortak/istanbul/kurallar';
+import { rakip, type Olay, type SehirOlayi, type Taraf } from '../../ortak/istanbul/kurallar';
 import { KartYuzu } from '../mac/Kutlama';
 import '../mac/mac.css';
 import { OLAY_ADI, ayAdi, deger, kartBul, kartSonucu, yuzdeSoz } from './metin';
-import { adi, adinin, para, semtBul, simgeBul } from './mantik';
+import { ATIS_ADI, adi, adinin, para, semtBul, simgeBul } from './mantik';
 import type { Oyun } from './oyun';
 import { Ikon, Isaret } from './parca';
 import type { SahneBilgi } from './yonetmen';
@@ -19,7 +19,6 @@ export function olayYerleri(o: Olay): { semt: string; kim: Taraf; sahibi: boolea
 }
 const YERLI: Olay['tur'][] = ['ozel-leg', 'otel-duello', 'big-fish', 'atis', 'kart', 'ev'];
 export const buyukSahne = (o: Olay) => o.tur === 'simge' || o.tur === 'buyuk-mac' || (o.tur === 'ev-sec' && !!o.evler.ferhat && !!o.evler.volkan) || (o.tur === 'baskan' && (!!o.kim || !!o.onceki)) || (o.tur === 'sehir-olayi' && o.boy === 'buyuk') || (o.tur === 'al' && !!o.s?.length) || (YERLI.includes(o.tur) && olayYerleri(o).length > 0);
-export const ATIS_ADI: Record<AtisTuru, string> = { double: 'Üç double', triple: 'Üç triple', 'big-fish': 'Big Fish' };
 
 const Haber = ({ kim, ikon, baslik, metin }: { kim?: Taraf | null; ikon?: ReactNode; baslik: string; metin?: string }) => <div className={`ist-haber ${kim ?? ''}`} role="status">{ikon ?? <Isaret kim={kim ?? null} buyuk />}<span><b>{baslik}</b>{metin ? <small>{metin}</small> : null}</span></div>;
 export const olayKaynagi = (o: SehirOlayi | undefined) => (o ? `${o.ornek ? 'Örnek · ' : ''}Kaynak: ${o.kaynak}` : '');

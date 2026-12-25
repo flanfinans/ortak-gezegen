@@ -7,7 +7,7 @@ import { SIMGE_YER, YAPILAR, YERLER, adi, adinin, eksikOtel, para, paylar, sade,
 import { Ikon, Isaret, Oteller, Panel } from './parca';
 import { OLAY_ADI, UNVAN, ayAdi, deger, kartBul, kartSonucu, yuzdeSoz } from './metin';
 import { Makam, RozetSirasi, RozetVitrini, kazanilan } from './rozet';
-import { ATIS_ADI } from './sahneler';
+import { ATIS_ADI } from './mantik';
 import type { Rozet } from '../../ortak/istanbul/rozetler';
 
 /** Haritada öne çıkacak semtler: adın yanına yazı; soluk: parası yetmiyor */

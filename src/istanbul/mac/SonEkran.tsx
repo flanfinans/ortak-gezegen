@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ORANLAR, type Taraf } from '../../ortak/istanbul/kurallar';
 import { ortalama, type Istatistik, type MacDurumu, type No } from '../../ortak/istanbul/mac';
 import { adi, adina, adinin, para, semtBul, simgeBul } from '../arayuz/mantik';
-import { ATIS_ADI } from '../arayuz/sahneler';
+import { ATIS_ADI } from '../arayuz/mantik';
 import { ekli } from '../arayuz/ekler';
 import { kartBul, kartSonucu } from '../arayuz/metin';
 import { Isaret } from '../arayuz/parca';

@@ -2,7 +2,7 @@
 import { ORANLAR, SEMTLER, bosOtel, cogunluk, evMi, itirazOlur, otelFiyati, otelleri, rakip, teklifDene, type Baslik, type Durum, type Olay, type OzelLeg, type Taraf } from '../../ortak/istanbul/kurallar';
 import type { MacBasi, Teklif } from '../../ortak/istanbul/dokum';
 import type { Yayin } from '../../ortak/istanbul/izleyici';
-import { adi, adina, adinin, para, semtBul, simgeBul } from '../arayuz/mantik';
+import { ATIS_ADI, adi, adina, adinin, para, semtBul, simgeBul } from '../arayuz/mantik';
 import { ekli } from '../arayuz/ekler';
 
 /** bos: bedava otel · sinir: iki semtten birer otel · duello: teklif edilen otel */
@@ -54,6 +54,7 @@ export const yapiSozu = (d: Pick<Durum, 'simgeler'>, id: string) => `${d.simgele
 export function icSoz(x: Olay): { kim: Taraf; baslik: string; metin: string; semt?: string } | null {
   if (x.tur === 'ozel-leg') return { kim: x.kazanan, semt: x.semt, baslik: `${adi(x.kazanan)} ${x.oyun}. leg’i aldı`, metin: `${ekli(semtBul(x.semt).ad, 'dan')} ${x.adet} otel ${adinin(x.kazanan)}${sahipSozu(x)}` };
   if (x.tur === 'otel-duello') return { kim: x.kazanan, ...(x.semt ? { semt: x.semt } : {}), baslik: `${adi(x.kazanan)} düelloyu kazandı`, metin: x.semt ? `${ekli(semtBul(x.semt).ad, 'dan')} bir otel ${adinin(x.kazanan)}${sahipSozu(x)}` : `${para(x.akce)} ${adina(x.kazanan)}` };
+  if (x.tur === 'atis') return { kim: x.kim, ...(x.semt ? { semt: x.semt } : {}), baslik: `${adi(x.kim)}: ${ATIS_ADI[x.ne]}`, metin: [x.akce ? para(x.akce) : '', x.semt ? `${semtBul(x.semt).ad} semtinde 1 otel` : '', x.ne === 'big-fish' && x.bitirdi && x.akce <= ORANLAR.atisOdul.bigFish ? 'istediği sahipsiz semt' : ''].filter(Boolean).join(' ve ') };
   if (x.tur === 'duello-red') return { kim: x.kim, baslik: `${adi(x.kim)} düelloyu reddetti`, metin: `${semtBul(x.istenen).ad} oteli için kart kullandı` };
   return null;
 }
