@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { izleyiciSunucusu, SINIR } from '../ev-sahibi/izleyici-sunucu';
-import { IzleyiciOdasi, adDenetle, yayinDenetle, yayinMaci, type Yayin } from '../src/ortak/istanbul/izleyici';
+import { GelenGidenIzci, IzleyiciOdasi, adDenetle, gelenGidenYazi, yayinDenetle, yayinMaci, type Izleyen, type IzleyenKisi, type Yayin } from '../src/ortak/istanbul/izleyici';
 import { ORANLAR, SEMTLER } from '../src/ortak/istanbul/kurallar';
 import { qrUret } from '../src/ortak/qr';
 
@@ -84,3 +84,27 @@ test('sunucu: kod deneyen, sık soran ve sık ad değiştiren durdurulur', async
 });
 test('sunucu: kalabalıkta depo yorulmaz', async () => { const { isle, oda, say } = sunucu(), a = await oda.ac('ferhat'); await Promise.all(Array.from({ length: 80 }, () => isle(iste('/izle/bak', { k: a.kod }), 'x'))); assert.equal(say(), 1); });
 test('QR: ölçü ve sabit kareler', () => { const m = qrUret('https://ornek.site/izle#AAAAAAAAAAAAAAAAAAAAAA'); assert.equal(m.length, 17 + 4 * 4); assert.ok(m[0][0] && m[6][6] && !m[1][1] && m[m.length - 8][8]); assert.throws(() => qrUret('x'.repeat(400))); });
+
+// —— kim izliyor (GOREV-5, bölüm 2)
+test('izleyenler: gelme, kapatma, ses kesilmesi, dönüş ve maç sonu özeti', async () => {
+  const { s, oda } = kur(), a = await oda.ac('ferhat'), [ada, mert, adsiz] = [kod(), kod(), kod()], z = () => { const y = oda.yay(); assert.ok(y.acik && 'izleyen' in y); return y.izleyen; }; oda.yay(yayin(0));
+  await oda.sec(a.kod, ada, 'Ada', 'ferhat'); await oda.sec(a.kod, mert, 'Mert', 'volkan'); assert.equal(z().kisiler.length, 0, 'yalnız seçim yapmak izliyor demek değil');
+  await oda.nabiz(a.kod, [ada, mert, adsiz], []); assert.deepEqual([z().toplam, z().enCok, z().bakan, z().kisiler.map((k) => k.burada)], [3, 3, 1, [true, true]]);
+  s.t += 24_000; await oda.nabiz(a.kod, [ada], []); s.t += 2000; assert.deepEqual(z().kisiler.map((k) => k.burada), [true, false], '25 saniye ses çıkmayan çıkmış sayılır'); assert.equal(z().bakan, 0);
+  s.t += 70_000; await oda.nabiz(a.kod, [ada, mert], []); assert.deepEqual(z().kisiler.map((k) => !!k.donus), [true, true]); await oda.nabiz(a.kod, [], [ada]); assert.deepEqual([z().kisiler[0].burada, z().kisiler[0].acik], [false, true]); assert.equal(z().enCok, 3);
+  s.t += 1000; oda.yay(yayin(5)); assert.deepEqual(z().kaldi, ['Mert']); assert.equal(JSON.stringify(await oda.bak(a.kod, ada)).includes('izleyen'), false, 'izleyici listeyi görmez');
+});
+test('gelen giden yazısı: telefonunu kısa süre kilitleyen için çıkmaz, toplu gelen tek satır', () => {
+  const izci = new GelenGidenIzci(), k = (n: number, ek: Partial<IzleyenKisi> = {}): IzleyenKisi => ({ n, ad: `K${n}`, taraf: 'ferhat', geldi: 0, donus: null, son: 0, burada: true, acik: false, ...ek }), z = (simdi: number, ...kisiler: IzleyenKisi[]): Izleyen => ({ simdi, toplam: 9, enCok: 9, bakan: 0, kisiler, kaldi: null }), bos = { geldi: [], dondu: [], cikti: [] };
+  assert.deepEqual(izci.bak(z(0, k(1))), bos, 'ekran açıldığında içeride olan yazılmaz'); assert.deepEqual(izci.bak(z(1, k(1), k(2), k(3))).geldi, ['K2', 'K3']);
+  assert.deepEqual(izci.bak(z(30_000, k(1, { burada: false }))), bos); assert.deepEqual(izci.bak(z(40_000, k(1))), bos, 'kısa kilitlenme'); assert.deepEqual(izci.bak(z(61_000, k(1, { burada: false }))).cikti, ['K1']); assert.deepEqual(izci.bak(z(90_000, k(1, { donus: 90_000 }))).dondu, ['K1']);
+  assert.deepEqual(izci.bak(z(100_000, k(2, { burada: false, acik: true, son: 98_000 }))), bos, 'yenilenen sayfa için bir an beklenir'); assert.deepEqual(izci.bak(z(105_000, k(2, { burada: false, acik: true, son: 98_000 }))).cikti, ['K2']); assert.deepEqual(izci.bak(z(110_000, k(2))), bos, '60 saniyeden kısa ayrılıktan dönüş yazılmaz');
+  assert.equal(gelenGidenYazi('geldi', ['Ada']), 'Ada izlemeye geldi'); assert.equal(gelenGidenYazi('geldi', ['Ada', 'Can', 'Ece']), 'Ada ve 2 kişi geldi'); assert.equal(gelenGidenYazi('cikti', ['Ada']), 'Ada çıktı');
+});
+test('sunucu: görülme seyrek yazılır, sahte çıkış sayılmaz, çıkış sınırı var', async () => {
+  const { s, oda } = kur(), nab: [string[], string[]][] = [], isle = izleyiciSunucusu({ saat: () => s.t, dosya: async () => '', depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t), nabiz: async (k, g, c) => { nab.push([g, c]); return oda.nabiz(k, g, c); } } }), a = await oda.ac('ferhat'), l = Array.from({ length: 50 }, kod);
+  for (let i = 0; i < 60; i++) { for (const [j, b] of l.entries()) if (i % 4 === j % 4) await isle(iste('/izle/bak', { k: a.kod, b }), `ev${j % 5}`); s.t += 1000; }
+  const kez = new Map<string, number>(); for (const [g] of nab) for (const b of g) kez.set(b, (kez.get(b) ?? 0) + 1); assert.equal(kez.size, 50); assert.ok(Math.max(...kez.values()) <= 6, 'kişi başına 10 saniyede en çok bir'); assert.ok(nab.length <= 31, `60 saniyede ${nab.length} yazma`);
+  const n = nab.length; await isle(iste('/izle/cik', { k: a.kod, b: kod() }), 'kotu'); assert.equal(nab.length, n, 'hiç gelmemiş biri çıkamaz'); await isle(iste('/izle/cik', { k: a.kod, b: l[0] }), 'ev0'); assert.deepEqual(nab.at(-1)![1], [l[0]]);
+  let son = 0; for (let i = 0; i < SINIR.cikKisi + 1; i++) son = (await isle(iste('/izle/cik', { k: a.kod, b: l[1] }), 'ev1'))!.status; assert.equal(son, 429); assert.equal((await isle(iste('/izle/cik', { k: a.kod, b: l[2] }, { 'sec-fetch-site': 'cross-site' }), 'ev2'))!.status, 403);
+});

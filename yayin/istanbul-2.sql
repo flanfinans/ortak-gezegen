@@ -1,5 +1,6 @@
 -- İstanbul oyunu · ikinci yayın. GERÇEK VERİTABANINDA ÇALIŞTIRILMADI; yerelde sınandı: node inceleme/sql-dene.mjs
--- Önce yayin/istanbul.sql çalışmış olmalı. İkinci kez çalıştırmak zarar vermez; hiçbir kayıt silinmez.
+-- Önce yayin/istanbul.sql çalışmış olmalı. İkinci kez çalıştırmak zarar vermez; oyun kaydı silinmez.
+-- (Yalnız izleyicilerin takma adı ve izleme saatleri davetten 24 saat sonra silinir; dökümdeki taraftar adları kalır.)
 -- DİKKAT: yayin/istanbul.sql bundan SONRA yeniden çalıştırılırsa eski işlevler geri gelir; ardından bu dosya yine çalıştırılır.
 -- Bu dosya çalışmadan yeni modül yayınlanırsa oyun eskisi gibi çalışır, yalnız yeni düğmeler görünmez.
 -- Geri alma: yayin/istanbul-geri-al.sql (bütün oyunu kapatır, kayıt silinmez).
@@ -485,6 +486,78 @@ begin
   return new;
 end $$;
 
+-- ============================ 5. KİM İZLİYOR (GOREV-5, bölüm 2) ============================
+-- Yalnız davet, gizli kimliğin özeti ve saatler; IP, cihaz, konum yok. Kurallar src/ortak/istanbul/izleyici.ts → nabiz, izleyen ile aynı.
+create table if not exists public.ortak_istanbul_izleme (
+  davet_id bigint      not null references public.ortak_istanbul_davetler(id),
+  kimlik   text        not null,
+  geldi    timestamptz not null default clock_timestamp(),
+  donus    timestamptz,                                               -- en az 60 saniye aradan sonra dönüş
+  son      timestamptz not null default clock_timestamp(),
+  cikti    timestamptz,
+  gidis    int         not null default 0,
+  primary key (davet_id, kimlik)
+);
+alter table public.ortak_istanbul_izleme enable row level security;
+revoke all on public.ortak_istanbul_izleme from public, anon, authenticated;
+alter table public.ortak_istanbul_davetler add column if not exists en_cok int not null default 0, add column if not exists bitis timestamptz;
+
+create or replace function public.ortak_istanbul_izleyen(p bigint) returns jsonb
+  language sql stable security definer set search_path = '' as $$
+  with d as (select * from public.ortak_istanbul_davetler where id = p), t as (select clock_timestamp() as t),
+       z as (select m.*, m.cikti is null and t.t - m.son < interval '25 seconds' as burada from public.ortak_istanbul_izleme m, t where m.davet_id = p),
+       k as (select i.id, i.ad, i.taraf, z.geldi, z.donus, z.son, z.cikti, z.burada from public.ortak_istanbul_izleyiciler i join z on z.kimlik = i.kimlik where i.davet_id = p)
+  select jsonb_build_object('simdi', public.ortak_istanbul_ms((select t from t)), 'toplam', (select count(*) from z), 'enCok', (select en_cok from d),
+    'bakan', (select count(*) from z where z.burada and not exists (select 1 from public.ortak_istanbul_izleyiciler i where i.davet_id = p and i.kimlik = z.kimlik)),
+    'kisiler', coalesce((select jsonb_agg(jsonb_build_object('n', k.id, 'ad', k.ad, 'taraf', k.taraf, 'geldi', public.ortak_istanbul_ms(k.geldi), 'donus', public.ortak_istanbul_ms(k.donus),
+        'son', public.ortak_istanbul_ms(coalesce(k.cikti, k.son)), 'burada', k.burada, 'acik', k.cikti is not null) order by k.id) from k), '[]'::jsonb),
+    'kaldi', (select case when d.bitis is null then null else coalesce((select jsonb_agg(k.ad order by k.id) from k
+        where k.geldi <= d.bitis and coalesce(k.donus, k.geldi) <= d.bitis and coalesce(k.cikti, k.son + interval '25 seconds') >= d.bitis), '[]'::jsonb) end from d)) $$;
+
+-- Sayfa sunucusu biriktirip bildirir (oturumsuz, yalnız davet kodunu bilen): kimler hâlâ izliyor, kimler sayfayı kapattı.
+-- İzleyici başına 9 saniyeden sık yazılmaz; davet satırı ancak kalabalık rekoru artınca değişir, canlı skor beklemez.
+create or replace function public.ortak_istanbul_izle_nabiz(p_kod text, p_gelen text[], p_cikan text[]) returns boolean
+  language plpgsql security definer set search_path = ''
+as $$
+declare d_id bigint; k text; n int; t timestamptz := clock_timestamp();
+begin
+  if p_kod is null or p_kod !~ '^[A-Za-z0-9_-]{22}$' then return false; end if;
+  select id into d_id from public.ortak_istanbul_davetler where ozet = public.ortak_istanbul_ozet(p_kod) and not iptal and kapanir > t;
+  if not found then return false; end if;
+  select count(*) into n from public.ortak_istanbul_izleme where davet_id = d_id;
+  for k in select distinct public.ortak_istanbul_ozet(x) from unnest(p_gelen[1:100]) x where x ~ '^[A-Za-z0-9_-]{22}$' order by 1 loop
+    update public.ortak_istanbul_izleme set donus = case when t - coalesce(cikti, son) >= interval '60 seconds' then t else donus end, cikti = null, son = t
+      where davet_id = d_id and kimlik = k and (cikti is not null or t - son >= interval '9 seconds');
+    if not found and n < 200 then
+      insert into public.ortak_istanbul_izleme (davet_id, kimlik, geldi, son) values (d_id, k, t, t) on conflict do nothing;
+      if found then n := n + 1; end if;
+    end if;
+  end loop;
+  for k in select distinct public.ortak_istanbul_ozet(x) from unnest(p_cikan[1:100]) x where x ~ '^[A-Za-z0-9_-]{22}$' order by 1 loop
+    update public.ortak_istanbul_izleme set cikti = t, gidis = gidis + 1 where davet_id = d_id and kimlik = k and cikti is null and gidis < 40;
+  end loop;
+  select count(*) into n from public.ortak_istanbul_izleme where davet_id = d_id and cikti is null and t - son < interval '25 seconds';
+  update public.ortak_istanbul_davetler set en_cok = n where id = d_id and en_cok < n;
+  return true;
+end $$;
+
+-- İzleyici kayıtları 24 saatten uzun durmaz (dökümdeki taraftar adları ayrıdır). Panel açıkken dakikada bir çağrılır.
+create or replace function public.ortak_istanbul_izleme_temizle() returns void
+  language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from public.ortak_istanbul_izleme where davet_id in (select id from public.ortak_istanbul_davetler where acildi < clock_timestamp() - interval '24 hours');
+  delete from public.ortak_istanbul_izleyiciler where davet_id in (select id from public.ortak_istanbul_davetler where acildi < clock_timestamp() - interval '24 hours');
+end $$;
+-- Panel hiç açılmazsa da silinsin: zamanlayıcı eklentisi kuruluysa saatte bir (kurulu değilse yukarıdaki yeter)
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $c$ select cron.schedule('ortak-istanbul-izleme-temizle', '17 * * * *', 'select public.ortak_istanbul_izleme_temizle()') $c$;
+  end if;
+exception when others then raise notice 'Zamanlayıcı kurulamadı: %', sqlerrm;
+end $$;
+
 -- ============================ 4. CANLI YAYIN: setin ne için oynandığı, çizgili semtler, sıra çevirme ============================
 create or replace function public.ortak_istanbul_davet_yay(p_yayin jsonb default null) returns jsonb
   language plpgsql security definer set search_path = ''
@@ -492,7 +565,10 @@ as $$
 declare d public.ortak_istanbul_davetler; y jsonb; x jsonb; b bigint; sira int; son int := 0; oyun int := 0; skor int[] := array[0, 0]; bitti_ boolean;
 begin
   if public.ortak_istanbul_ben() is null then raise exception 'Bu işlem yalnız iki tarafa açık.'; end if;
-  select * into d from public.ortak_istanbul_davetler order by id desc limit 1 for update;
+  if p_yayin is null or jsonb_typeof(p_yayin) = 'null' then                         -- yalnız soran satırı kilitlemez
+    perform public.ortak_istanbul_izleme_temizle();
+    select * into d from public.ortak_istanbul_davetler order by id desc limit 1;
+  else select * into d from public.ortak_istanbul_davetler order by id desc limit 1 for update; end if;
   if not found or d.iptal or d.kapanir <= clock_timestamp() then return jsonb_build_object('acik', false); end if;
   if p_yayin is not null and jsonb_typeof(p_yayin) <> 'null' then
     if jsonb_typeof(p_yayin) <> 'object' or octet_length(p_yayin::text) > 20000 or p_yayin->>'s' is distinct from '1'
@@ -532,11 +608,11 @@ begin
     if oyun > 0 then d.kilit := true; end if;                                        -- kilit geri açılmaz
     if bitti_ and not d.bitti then d.kapanir := least(d.acildi + interval '12 hours', clock_timestamp() + interval '2 hours');
     elsif not bitti_ and d.bitti then d.kapanir := d.acildi + interval '12 hours'; end if;
-    update public.ortak_istanbul_davetler set mac_baslangic = d.mac_baslangic, kilit = d.kilit, bitti = bitti_, kapanir = d.kapanir, yayin = y,
+    update public.ortak_istanbul_davetler set mac_baslangic = d.mac_baslangic, kilit = d.kilit, bitis = case when not bitti_ then null when bitti then bitis else clock_timestamp() end, bitti = bitti_, kapanir = d.kapanir, yayin = y,
            surum = surum + case when yayin is distinct from y then 1 else 0 end where id = d.id;
   end if;
   return jsonb_build_object('acik', true, 'sayi', public.ortak_istanbul_davet_sayi(d.id), 'adlar', public.ortak_istanbul_davet_adlar(d.id),
-                            'kilit', d.kilit, 'kapanir', public.ortak_istanbul_ms(d.kapanir));
+                            'kilit', d.kilit, 'kapanir', public.ortak_istanbul_ms(d.kapanir), 'b', d.mac_baslangic, 'izleyen', public.ortak_istanbul_izleyen(d.id));
 end $$;
 
 -- ============================ 9. İŞLEV İZİNLERİ ============================
@@ -551,6 +627,6 @@ end $$;
 grant execute on function public.ortak_istanbul_ben(), public.ortak_istanbul_davet_ac(text), public.ortak_istanbul_davet_iptal(),
   public.ortak_istanbul_davet_yay(jsonb), public.ortak_istanbul_hava_yaz(jsonb), public.ortak_istanbul_canli_ac(int, text, int),
   public.ortak_istanbul_canli_bak(int, boolean), public.ortak_istanbul_canli_yaz(bigint, int, text, jsonb) to authenticated;
-grant execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text) to anon, authenticated;
+grant execute on function public.ortak_istanbul_izle_bak(text, text), public.ortak_istanbul_izle_sec(text, text, text, text), public.ortak_istanbul_izle_nabiz(text, text[], text[]) to anon, authenticated;
 
 commit;

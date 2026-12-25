@@ -10,7 +10,7 @@ import type { OrtakDurumTam } from './kose';
 import type { DartDurumDTO } from './dart';
 import type { EskiSonuc, Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/kurallar';
 import type { Dokum } from './istanbul/dokum';
-import type { Adlar, Sayi, Yayin } from './istanbul/izleyici';
+import type { Adlar, Izleyen, Sayi, Yayin } from './istanbul/izleyici';
 import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
@@ -104,7 +104,7 @@ export type IslemCevap = {
   ekran: { tam: boolean; uyanik: boolean };
   'ekran-oku': { durum: 'kapali' | 'seciliyor' | 'calisiyor' };
   'izleyici-davet': { baglanti: string; kapanir: number };
-  'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number } | { acik: false };
+  'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen } | { acik: false };
   'izleyici-kapat': unknown;
   'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean };

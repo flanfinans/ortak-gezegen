@@ -1,6 +1,6 @@
 /**
- * İzleyici sayfası (/izle#<davet kodu>): telefonda canlı skor, kutlamalar, küçük harita ve taraf seçimi. Yalnız /izle/bak ve
- * /izle/sec yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
+ * İzleyici sayfası (/izle#<davet kodu>): telefonda canlı skor, kutlamalar, küçük harita ve taraf seçimi. Yalnız /izle/bak,
+ * /izle/sec ve /izle/cik yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
  */
 import { StrictMode, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -68,6 +68,7 @@ function Secim({ v, kod, kimlik, onSecti }: { v: Bakis; kod: string; kimlik: str
       <h2>Kimi tutuyorsun?</h2>
       <div role="radiogroup" aria-label="Taraf">{TARAF.map((k) => <button key={k} type="button" role="radio" aria-checked={t === k} className={k} onClick={() => setT(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
       <label><span>Takma adın</span><input value={ad} maxLength={ORANLAR.izleyici.adUzunlugu} autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => setAd(e.target.value)} /></label>
+      <p className="iz-bilgi">Adını ve izlediğini Ferhat ile Volkan görür.</p>
       {hata && <p className="iz-hata" role="alert">{hata}</p>}
       <button type="submit" className="iz-ana" disabled={!t || ad.trim().length < 2 || mesgul}>{mesgul ? 'Gönderiliyor' : 'Tribüne geç'}</button>
       <p className="iz-bilgi">İlk leg bitene kadar değiştirebilirsin.</p>
@@ -83,7 +84,9 @@ function Sayfa({ kod }: { kod: string }) {
       try { const c = await iste<(Bakis | { surum: number; degismedi: true }) & { ara?: number }>('bak', { k: kod, b: kimlik, s: surum }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (sonBitti.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
       catch (e) { if (e instanceof Hata && e.kod === 404) { bitti = true; setKapandi(true); return; } hata++; if (hata > 1) setKopuk(true); ara = Math.min(15_000, 2000 * hata); } finally { suren = false; }
       if (!bitti && document.visibilityState === 'visible') z = window.setTimeout(() => void tur(), ara); };
-    const gorun = () => { if (document.visibilityState === 'visible') void tur(); }; hemen.current = () => { surum = 0; void tur(); }; void tur(); document.addEventListener('visibilitychange', gorun); return () => { bitti = true; clearTimeout(z); document.removeEventListener('visibilitychange', gorun); };
+    // sayfa kapanınca hemen haber verilir; haber gitmezse sunucu 25 saniye sonra kendisi "çıktı" sayar
+    const kapan = () => { try { navigator.sendBeacon('/izle/cik', new Blob([JSON.stringify({ k: kod, b: kimlik })], { type: 'application/json' })); } catch { /* sessizlik de çıkış sayılır */ } }, don = (e: PageTransitionEvent) => { if (e.persisted) void tur(); }; addEventListener('pagehide', kapan); addEventListener('pageshow', don);
+    const gorun = () => { if (document.visibilityState === 'visible') void tur(); }; hemen.current = () => { surum = 0; void tur(); }; void tur(); document.addEventListener('visibilitychange', gorun); return () => { bitti = true; clearTimeout(z); document.removeEventListener('visibilitychange', gorun); removeEventListener('pagehide', kapan); removeEventListener('pageshow', don); };
   }, [kod, kimlik]);
   const sonBitti = useRef(false); sonBitti.current = !!v?.bitti;
   const d = useMemo(() => (v?.yayin ? yayinMaci(v.yayin) : null), [v?.yayin]), kim = (n: No) => taraf(d!.oyuncular[n - 1])!;

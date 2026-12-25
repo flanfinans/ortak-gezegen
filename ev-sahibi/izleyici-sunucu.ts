@@ -6,6 +6,7 @@
  *   GET  /izle/izle.js    /izle/izle.css
  *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
+ *   POST /izle/cik  {k, b}               sayfa kapandı
  *
  * Çerez kullanmaz, oturum okumaz. Kurallar src/ortak/istanbul/izleyici.ts'de; depo aynı kuralları uygular ve son söz onundur.
  */
@@ -14,6 +15,8 @@ import { KOD, SEC_METNI, adDenetle, type Bakis, type SecNeden } from '../src/ort
 
 export type IzleyiciDeposu = {
   bak(kod: string, kimlik: string | null): Promise<Bakis | null>;
+  /** Kim izliyor, kim çıktı; eski veritabanında yoktur */
+  nabiz?(kod: string, gelen: string[], cikan: string[]): Promise<unknown>;
   sec(kod: string, kimlik: string, ad: string, taraf: string): Promise<{ ok: true } | { ok: false; neden: SecNeden }>;
 };
 export type IzleyiciAyar = {
@@ -22,7 +25,7 @@ export type IzleyiciAyar = {
   dosya: (ad: 'izle.js' | 'izle.css') => Promise<string>;
   saat?: () => number;
 };
-export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec'];
+export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik'];
 const GOVDE_AZAMI = 1024;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
@@ -39,13 +42,20 @@ export class Sinir {
   /** Saymadan sorar */
   dolu(anahtar: string, n: number, sureMs: number) { const t = this.saat(); return (this.m.get(anahtar) ?? []).filter((x) => t - x < sureMs).length >= n; }
 }
-export const SINIR = { kisi: ORANLAR.izleyici.dakikadaIstek, adres: 1500, yanlisKod: 20, secKisi: 8, secAdres: 40, dakika: 60_000 };
+export const SINIR = { kisi: ORANLAR.izleyici.dakikadaIstek, adres: 1500, yanlisKod: 20, secKisi: 8, secAdres: 40, cikKisi: 6, yeniKisi: 60, dakika: 60_000 };
 
 export function izleyiciSunucusu(a: IzleyiciAyar) {
   const saat = a.saat ?? Date.now, sinir = new Sinir(saat), json = (kod: number, v: unknown) => new Response(JSON.stringify(v), { status: kod, headers: { ...ORTAK, 'Content-Type': 'application/json; charset=utf-8' } });
   // Aynı davetin aynı izleyiciye cevabı 0,8 sn saklanır: çok izleyicide veritabanı yorulmaz
   const sakli = new Map<string, { t: number; v: Promise<Bakis | null> }>();
   const bak = (k: string, b: string | null) => { const o = `${k}|${b ?? ''}`, s = sakli.get(o); if (s && saat() - s.t < 800) return s.v; const v = a.depo.bak(k, b); sakli.set(o, { t: saat(), v }); v.catch(() => sakli.delete(o)); if (sakli.size > 2000) sakli.delete(sakli.keys().next().value!); return v; };
+  // Görülme biriktirilir: izleyici başına 10 sn'de bir, davet başına en sık 2 sn'de bir yazılır; skoru bekletmez
+  const nab = new Map<string, { t: number; son: Map<string, number>; gelen: Set<string>; cikan: Set<string> }>();
+  const nabiz = (k: string, b: string, cik: boolean, adres: string) => {
+    if (!a.depo.nabiz) return; let n = nab.get(k); if (!n) { nab.set(k, (n = { t: -1e9, son: new Map(), gelen: new Set(), cikan: new Set() })); if (nab.size > 50) nab.delete(nab.keys().next().value!); } const t = saat();
+    if (cik) { n.gelen.delete(b); n.son.delete(b); n.cikan.add(b); } else if (t - (n.son.get(b) ?? -1e9) >= 10_000 && (n.son.has(b) || sinir.gec(`z|${adres}`, SINIR.yeniKisi, SINIR.dakika))) { n.son.set(b, t); n.gelen.add(b); n.cikan.delete(b); }
+    if ((!n.gelen.size && !n.cikan.size) || (!cik && t - n.t < 2000)) return; n.t = t; const g = [...n.gelen].slice(0, 100), c = [...n.cikan].slice(0, 100); for (const x of g) n.gelen.delete(x); for (const x of c) n.cikan.delete(x); void a.depo.nabiz(k, g, c).catch(() => null);
+  };
   const govde = async (i: Request): Promise<Record<string, unknown> | null> => {
     if (!/^application\/json\b/i.test(i.headers.get('content-type') ?? '') || Number(i.headers.get('content-length') ?? 0) > GOVDE_AZAMI || !i.body) return null;
     const r = i.body.getReader(), p: Uint8Array[] = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.byteLength; if (n > GOVDE_AZAMI) { void r.cancel(); return null; } p.push(value); }
@@ -56,7 +66,7 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   return async function isle(i: Request, adres: string): Promise<Response | null> {
     const yol = new URL(i.url).pathname.replace(/\/$/, ''); if (!IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
     if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
-    if (yol === '/izle/bak' || yol === '/izle/sec') {
+    if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik') {
       if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
       // Başka bir site izleyicinin tarayıcısından istek atamasın
       const kay = i.headers.get('sec-fetch-site'); if (kay && kay !== 'same-origin') return json(403, { hata: 'yasak' });
@@ -66,9 +76,11 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       if (!sinir.gec(`k|${adres}|${b ?? ''}`, SINIR.kisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
       if (yol === '/izle/bak') {
         const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
+        if (b) nabiz(k, b, false, adres);
         return json(200, d.surum === v.s ? { surum: d.surum, degismedi: true } : d);
       }
       if (!b) return json(400, { hata: SEC_METNI.gecersiz });
+      if (yol === '/izle/cik') { if (!sinir.gec(`c|${b}`, SINIR.cikKisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' }); if (nab.get(k)?.son.has(b)) nabiz(k, b, true, adres); return json(200, { ok: true }); }
       if (!sinir.gec(`s|${b}`, SINIR.secKisi, SINIR.dakika) || !sinir.gec(`t|${adres}`, SINIR.secAdres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
       const ad = adDenetle(v.ad); if ('neden' in ad) return json(422, { hata: SEC_METNI[ad.neden] }); if (v.taraf !== 'ferhat' && v.taraf !== 'volkan') return json(400, { hata: SEC_METNI.gecersiz });
       const s = await a.depo.sec(k, b, ad.ad, v.taraf); for (const o of sakli.keys()) if (o.startsWith(`${k}|`)) sakli.delete(o);

@@ -12,7 +12,7 @@ export const ANAHTAR = randomBytes(24).toString('base64url');
 export const yerelMi = (i: IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(i.socket.remoteAddress ?? '');
 export function izleyiciKur(a: { taban: () => string; dosya: IzleyiciAyar['dosya'] }) {
   const oda = new IzleyiciOdasi({ saat: Date.now, rastgele: () => randomBytes(16).toString('base64url'), ozet: async (s) => createHash('sha256').update(s).digest('hex') });
-  const isle = izleyiciSunucusu({ depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t) }, dosya: a.dosya });
+  const isle = izleyiciSunucusu({ depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t), nabiz: (k, g, c) => oda.nabiz(k, g, c) }, dosya: a.dosya });
   const ortak = odalarKur(), anahtarli = (v: unknown) => { const x = Buffer.from(String(v ?? '')), y = Buffer.from(ANAHTAR); return x.length === y.length && timingSafeEqual(x, y); };
   return {
     /** Node isteğini Request'e çevirip açık yola verir */
