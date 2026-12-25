@@ -43,7 +43,7 @@ void fetch('/deneme/hava').then((r) => (r.status === 200 ? r.json() : null)).the
 let komutNo = 0, komut: { no: number; ad: string } | null = null;
 const sifirla = () => {
   alan = denemeVerisi(); surum++; yapilar = []; mesajlar = []; sahne = {}; sahneBilgi = []; oyuncular = [AD.ferhat, AD.volkan]; gece = undefined; kay = 0;
-  yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1'); if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
+  yerel.clear(); if (odaVerildi) try { for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('deneme-yerel') ?? '{}'))) yerel.set(k, String(v)); } catch { /* yok */ } if (sorgu.get('istanbul') === '1') yerel.set('ist-ac', '1'); if (sorgu.get('yok')) { const k = hesapla({ ...alan, simdi: Date.now() }).olaylar.filter((o) => o.tur === 'kira').at(-1 - Number(sorgu.get('yok'))); if (k?.tur === 'kira') yerel.set('ist-gorulen', `kira|${k.zaman}|${k.gun}`); } if (sorgu.get('denetim') === '1') yerel.set('ist-denetim', '1');
 };
 
 const durum = (): DurumDTO => ({

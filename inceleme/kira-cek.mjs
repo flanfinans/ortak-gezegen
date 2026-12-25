@@ -1,0 +1,8 @@
+/** Şahsi kartlar ve günlük kira: şehre dönüş, birikenin akması, ayrıntı.  node inceleme/kira-cek.mjs [klasör] [telefon]   (önce npm run derle) */
+import { bekle, pencereKur } from './pencere.mjs';
+const KL = process.argv[2] ?? '.yerel-arac/kira', tel = process.argv[3] === 'telefon', { cihaz, kapat, say, olc } = await pencereKur({ klasor: KL, port: 3301, ileri: 4 }), F = await cihaz('ferhat', '&yok=3', ...(tel ? [390, 844] : [1280, 720])), oku = (k) => F.yazi(`.ist-kart.${k}`);
+try {
+  await F.ac(0); await F.f.waitForFunction(() => document.querySelector('.ist-birikim')); await bekle(1200); const a = await oku('ferhat'); await F.cek('1-giris'); console.log(a, '|', await oku('volkan')); await bekle(6500); const b = await oku('ferhat'); await F.cek('2-akti'); console.log(b); olc('biriken kasaya aktı', !/Sen yokken/.test(b) && +b.match(/Kasa ([\d.]+)/)[1].replace('.', '') > +a.match(/Kasa ([\d.]+)/)[1].replace('.', ''), true);
+  olc('günün geliri', /(Bugün|Bu gece) \+[\d.]+/.test(b), true); await F.f.evaluate(() => document.querySelector('.ist-kart.ferhat').click()); await bekle(900); await F.cek('3-ayrinti'); const p = await F.yazi('.ist-panel'); console.log(p.slice(0, 420)); olc('çubuklar', await F.f.evaluate(() => document.querySelectorAll('.ist-gunler button').length), (n) => n >= 2 && n <= 7); olc('en çok kazandıran beş', await F.f.evaluate(() => document.querySelector('.ist-yarin').nextElementSibling.nextElementSibling.children.length), 5);
+  await F.f.evaluate(() => document.querySelector('.ist-kart.volkan').click()); await bekle(600); olc('rakibin kartı', await F.yazi('.ist-panel h2'), /Volkan/); await F.cek('4-rakip');
+} catch (e) { say.yanlis++; console.log('HATA', e.message); } await kapat();

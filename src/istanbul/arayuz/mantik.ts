@@ -1,6 +1,6 @@
 /** Arayüzün saf hesapları (tarayıcısız sınanır): olayları sırayla "yansıtır", varlık özeti, adlar, arama. */
 import { ekli } from './ekler';
-import { ORANLAR, SEMTLER, SIMGELER, bosOtel, cogunluk, kiraToplami, rakip, sehirDegeri, yapiToplami, type Durum, type Evler, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
+import { ORANLAR, SEMTLER, SIMGELER, an, bosOtel, cogunluk, kiraToplami, rakip, sehirDegeri, yapiToplami, type Durum, type Evler, type Hak, type Olay, type SemtTanim, type SimgeTanim, type Taraf } from '../../ortak/istanbul/kurallar';
 
 export type SemtYer = SemtTanim & { x: number; z: number };
 export type SimgeYer = SimgeTanim & { x: number; z: number };
@@ -70,3 +70,20 @@ export const eksikOtel = (d: Pick<Durum, 'semtler'>, s: SemtTanim, t: Taraf): nu
 /** Türkçe aramada büyük/küçük harf ve şapka farkı aranmaz */
 export const sade = (s: string) => s.toLocaleLowerCase('tr-TR').replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[âî]/g, (c) => (c === 'â' ? 'a' : 'i')).replace(/[^a-z0-9 ]/g, ' ');
 export const tarihSaat = (iso: string) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+
+export type KiraOlayi = Extract<Olay, { tur: 'kira' }>;
+/** Bir günün geliri: oteller, yapılar, başkanın vergisi (alan artı, veren eksi) ve kasaya giren net */
+export const gunGeliri = (o: Pick<KiraOlayi, 'otel' | 'yapi' | 'vergi'>, t: Taraf) => { const vergi = o.vergi ? (o.vergi.kim === t ? 1 : -1) * o.vergi.tutar : 0; return { otel: o.otel[t], yapi: o.yapi[t], vergi, net: o.otel[t] + o.yapi[t] + vergi }; };
+const istGun = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+/** Son 7 gün (en yenisi bugün); oyunun başlamadığı günler yer almaz */
+export function sonGunler(olaylar: Olay[], simdi: number): { gun: string; o: KiraOlayi | null }[] {
+  const kira = new Map<string, KiraOlayi>(); for (const o of olaylar) if (o.tur === 'kira') kira.set(o.gun, o);
+  const ilk = [...kira.keys()].sort()[0]; return Array.from({ length: 7 }, (_, i) => istGun(simdi - (6 - i) * 86_400_000)).filter((g) => ilk && g >= ilk).map((gun) => ({ gun, o: kira.get(gun) ?? null }));
+}
+/** Harita böyle kalırsa bu gece yarısı kasaya girecek olan */
+export function yarinGeliri(d: Durum, simdi: number, t: Taraf) {
+  const gece = an(`${istGun(simdi + 86_400_000)}T00:00:00+03:00`), otel = { ferhat: kiraToplami(d, 'ferhat', undefined, undefined, gece), volkan: kiraToplami(d, 'volkan', undefined, undefined, gece) }, yapi = { ferhat: yapiToplami(d, 'ferhat'), volkan: yapiToplami(d, 'volkan') }, r = d.baskan && rakip(d.baskan);
+  return gunGeliri({ otel, yapi, vergi: d.baskan && r ? { kim: d.baskan, tutar: Math.floor(((otel[r] + yapi[r]) * ORANLAR.baskanlik.vergi) / 100) } : null }, t);
+}
+/** Aralıktaki gecelerin kasaya giren toplamı */
+export const kiraAraligi = (l: Olay[], a: number, b: number, t: Taraf) => { let n = 0; for (let i = Math.max(0, a); i < b; i++) { const o = l[i]; if (o?.tur === 'kira') n += gunGeliri(o, t).net; } return n; };

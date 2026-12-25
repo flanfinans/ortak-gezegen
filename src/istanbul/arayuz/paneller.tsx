@@ -1,4 +1,5 @@
 /** Oyun ekranları: tapu kartı, ev seçimi, Genişle, Big Fish ve yapı seçimi, varlıklar, başkanlık, geçmiş, arama. */
+import { GelirAyrinti } from './kart';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GECISLER, ORANLAR, alimDene, alimTutari, alinabilir, bigFishSemtleri, bosOtel, cogunluk, evMi, otelFiyati, otelKirasi, otelSayisi, otelleri, rakip, semtKirasi, yapiGeliri, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
 import type { Oyun } from './oyun';
@@ -140,13 +141,14 @@ export function SimgeSecimi({ oyun, hak, onKapat, onBak, onAl, mesgul, hata }: {
   );
 }
 
-export function VarlikPaneli({ oyun, ozet, bakiye, rozetler, baskan, onBaskan, onKapat, onSemt, onSimge }: { oyun: Oyun; ozet: Record<Taraf, Varlik>; bakiye: Record<Taraf, number>; rozetler: Record<Taraf, Rozet[]>; baskan: Taraf | null; onBaskan: () => void; onKapat: () => void; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
-  const [t, setT] = useState<Taraf>(oyun.ben), d = oyun.durum, hepsi = YERLER.filter((s) => d.semtler[s.id][t]).map((s) => ({ s, kira: semtKirasi(d, s, t) })).sort((a, b) => b.kira - a.kira), semtler = hepsi.filter((x) => d.semtler[x.s.id].sahip === t), oteli = hepsi.filter((x) => d.semtler[x.s.id].sahip !== t), simge = YAPILAR.filter((s) => d.simgeler[s.id] === t), o = ozet[t], ek = d.ekler[t], haklar = [ek.yarim ? 'Sıradaki satın alması yarı fiyatına' : '', ek.duelloRed ? 'Rakibin bir otel düellosunu reddetme hakkı' : ''].filter(Boolean);
+export function VarlikPaneli({ oyun, ozet, bakiye, rozetler, baskan, onBaskan, onKapat, onSemt, onSimge, ilk, onTaraf }: { ilk: Taraf; onTaraf: (t: Taraf) => void; oyun: Oyun; ozet: Record<Taraf, Varlik>; bakiye: Record<Taraf, number>; rozetler: Record<Taraf, Rozet[]>; baskan: Taraf | null; onBaskan: () => void; onKapat: () => void; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
+  const t = ilk, d = oyun.durum, hepsi = YERLER.filter((s) => d.semtler[s.id][t]).map((s) => ({ s, kira: semtKirasi(d, s, t) })).sort((a, b) => b.kira - a.kira), semtler = hepsi.filter((x) => d.semtler[x.s.id].sahip === t), oteli = hepsi.filter((x) => d.semtler[x.s.id].sahip !== t), simge = YAPILAR.filter((s) => d.simgeler[s.id] === t), o = ozet[t], ek = d.ekler[t], haklar = [ek.yarim ? 'Sıradaki satın alması yarı fiyatına' : '', ek.duelloRed ? 'Rakibin bir otel düellosunu reddetme hakkı' : ''].filter(Boolean);
   const liste = (l: typeof hepsi) => <ul className="ist-liste">{l.map(({ s, kira }) => <SemtSatir key={s.id} s={s} kim={d.semtler[s.id].sahip} onSec={() => onSemt(s.id)} sag={<span className="ist-sag">{para(kira)}<small>{d.semtler[s.id][t]} / {otelSayisi(s)} otel</small></span>} />)}</ul>;
   return (
-    <Panel ust="Mal varlığı" baslik={<span className="ist-adli">{adi(t)}{baskan === t && <Makam />}</span>} onKapat={onKapat}>
-      <div className="ist-sekmeler" role="tablist">{(['ferhat', 'volkan'] as Taraf[]).map((k) => <button key={k} type="button" role="tab" aria-selected={t === k} onClick={() => setT(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
-      <dl className="ist-ozet"><div><dt>Kasa</dt><dd>{para(bakiye[t])}</dd></div><div><dt>Günlük gelir</dt><dd>{para(o.kira + o.yapiKira)}</dd></div><div><dt>Semt</dt><dd>{o.semt}</dd></div><div><dt>Otel</dt><dd>{o.otel}</dd></div><div><dt>Şehir değeri</dt><dd>{o.deger.toLocaleString('tr-TR')}</dd></div><div><dt>Ev</dt><dd>{o.ev}</dd></div></dl>
+    <Panel ust="Günlük gelir ve mal varlığı" baslik={<span className="ist-adli">{adi(t)}{baskan === t && <Makam />}</span>} onKapat={onKapat}>
+      <div className="ist-sekmeler" role="tablist">{(['ferhat', 'volkan'] as Taraf[]).map((k) => <button key={k} type="button" role="tab" aria-selected={t === k} onClick={() => onTaraf(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
+      <GelirAyrinti oyun={oyun} t={t} onSemt={onSemt} onSimge={onSimge} />
+      <h3>Mal varlığı</h3><dl className="ist-ozet"><div><dt>Kasa</dt><dd>{para(bakiye[t])}</dd></div><div><dt>Günlük gelir</dt><dd>{para(o.kira + o.yapiKira)}</dd></div><div><dt>Semt</dt><dd>{o.semt}</dd></div><div><dt>Otel</dt><dd>{o.otel}</dd></div><div><dt>Şehir değeri</dt><dd>{o.deger.toLocaleString('tr-TR')}</dd></div><div><dt>Ev</dt><dd>{o.ev}</dd></div></dl>
       <button type="button" className="ist-satir ist-baskan-satir" onClick={onBaskan}><Makam /><span className="ist-satir-ad"><b>{baskan ? `Belediye başkanı ${adi(baskan)}` : 'Belediye başkanı yok'}</b><small>Ay sonunda en değerli şehrin sahibi başkan olur</small></span><Ikon ad="ok" /></button>
       {haklar.length > 0 && <><h3>Kartlardan kalan haklar</h3><ul className="ist-etki">{haklar.map((h) => <li key={h}><Ikon ad="olay" /><span>{h}</span></li>)}</ul></>}
       {simge.length > 0 && <><h3>Yapıları, günde {para(o.yapiKira)}</h3><ul className="ist-liste">{simge.map((s) => <li key={s.id}><button type="button" className="ist-satir" onClick={() => onSimge(s.id)}><Isaret kim={t} /><span className="ist-satir-ad"><b>{s.ad}</b></span><span className="ist-sag">{para(yapiGeliri(s))}</span></button></li>)}</ul></>}

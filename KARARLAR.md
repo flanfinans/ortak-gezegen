@@ -178,3 +178,13 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - **Ortak gezegende tek değişiklik:** gece yıldızları artık dünyaların arkasında çiziliyor; yoksa İstanbul'un denizine noktalanıyordu.
 - **Ayar:** sahne ayarlarında `istanbul_dunyasi`. Satır eklemek gerekmez; `goster: false` dünyayı kapatır, eski düğme geri gelir.
 - **Harita kaynağı** yazısı sağ altta küçük durur (lisans şartı).
+
+# Beşinci görev (25.12.2026)
+
+## Günlük kira (oranlar.json, sürüm 3)
+- Bir otelin günlük kirası değer grubuna göre 12, 18, 28, 45, 71 akçe; fiyatı 500, 750, 1.200, 1.900, 3.000. Otel, semtin sahibi değilken parasını 42 günde, semtin sahibiyken (%50 fazla) 28 günde çıkarır. Görevdeki "25–30 gün" semtin sahibi için tutturuldu.
+- Yapıların günlük geliri: köprü 1.500, müze 1.000, otel yapısı 800, öbürleri 600; bir tarafın yapılardan aldığı günde 4.000'i geçmez. Camiler ve anıtlar sahiplenilmez.
+- Kira gece 00:00'da (İstanbul) o an sahip olunanlarla hesaplanır, saklanmaz. Kimse rakibine kira ödemez; yalnız başkan rakibinin günlük gelirinden %10 vergi alır.
+- "Bu maç kira iki kat" gibi kartlar o geceki kiraya çevrildi.
+- Kartta "Bugün" bu sabah kasaya giren tutardır (vergi düşülmüş). İlk kiradan önce yerine "Bu gece" beklenen tutar yazar.
+- "Sen yokken" toplamı cihaz başınadır: o cihazın son gördüğü olaydan sonrası.
