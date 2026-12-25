@@ -75,7 +75,7 @@ export type IslemVeri = {
   /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
   ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
   /** Skoru ekrandan okuma; bütünüyle ev sahibinde biter (ev-sahibi/ekran-oku.ts), sunucuya gitmez. ac: pencere seçtirir · ref: oyunun bildiği skor (ara: elle giriş vardı) · kapat */
-  'ekran-oku': { is: 'ac'; ref: OtoRef } | { is: 'ref'; ref: OtoRef; ara?: boolean } | { is: 'ayar' } | { is: 'kapat' };
+  'ekran-oku': { is: 'ac'; ref: OtoRef } | { is: 'ref'; ref: OtoRef; ara?: boolean } | { is: 'ayar' } | { is: 'kapat' } | { /** davet açıkken dart tahtasının izleyicilere gitmesi */ is: 'tahta'; ac: boolean; resim: boolean };
   /** Canlı maça izleyici daveti: kodu ve bağlantıyı sunucu üretir; yeni davet eskisini kapatır */
   'izleyici-davet': Record<string, never>;
   /** Canlı skoru izleyicilere yazar; yayin yoksa yalnız izleyici sayısını sorar. Sunucu yayını yeniden denetler */
@@ -83,6 +83,8 @@ export type IslemVeri = {
   'izleyici-kapat': Record<string, never>;
   /** n: o izleyiciyi sustur ya da sesini aç · null: bütün mesajlar */
   'izleyici-mesaj': { n: number | null; dur: boolean };
+  /** Dart tahtasının izleyicilere gitmesini durdurur ya da açar (görüntüyü ev sahibi kendisi yollar, modülden geçmez) */
+  'izleyici-tahta': { dur: boolean };
   /** Son davetin bağlantısını paylaşır ya da panoya koyar; ev sahibinin içinde biter (modül metin veremez) */
   'izleyici-paylas': Record<string, never>;
   /** Açık davete davetiye görseli (JPEG, base64) ve başlama saati (ms; 0: saatsiz) ekler */
@@ -113,14 +115,16 @@ export type IslemCevap = {
   'ekran-oku': { durum: 'kapali' | 'seciliyor' | 'calisiyor' };
   'izleyici-davet': { baglanti: string; kapanir: number; /** davetiye görseli eklenebilir (istanbul-2.sql) */ davetiye?: boolean };
   'izleyici-davetiye': unknown; 'davetiye-liste': { ad: GorselAd; an: number }[]; 'davetiye-oku': { veri: string | null }; 'davetiye-yaz': { ad: GorselAd; an: number }[]; 'davetiye-indir': { indi: boolean };
-  'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen; mesaj?: MesajEki } | { acik: false };
-  'izleyici-kapat': unknown; 'izleyici-mesaj': unknown;
+  'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen; mesaj?: MesajEki; tahta?: { kapali: boolean; var: boolean; resim: boolean } } | { acik: false };
+  'izleyici-kapat': unknown; 'izleyici-mesaj': unknown; 'izleyici-tahta': unknown;
   'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean };
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
+/** Tahta görüntüsünün genel kapatma satırı: false ise izleyicilere hiç görüntü gitmez, düğmesi de görünmez */
+export const TAHTA_YAYINI_ACIK = true;
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
 
 // ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
 /** 1 Ferhat, 2 Volkan */

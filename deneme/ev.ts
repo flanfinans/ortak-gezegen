@@ -105,7 +105,7 @@ function volkanSimge() {
   for (const s of SIMGE_SECIMI) if (!hamleEkle(alan, 'simge', 'volkan', saat() + 8, { hedef: hak.seriId, semt: s })) return;
 }
 
-const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'tazele']);
+const OKUYAN = new Set(['dart-durum', 'istanbul-durum', 'sahne-gecmis', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'tahta-yaz', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'tazele']);
 async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
   if (eskiPanel && (ad.startsWith('istanbul-') || ad.startsWith('canli-'))) throw new Error('Bu işleme izin yok.');
   if (kopuk) throw new Error('Bağlantı yok.');
@@ -161,6 +161,8 @@ async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown
     case 'izleyici-yay': return izleyiciIste({ ne: 'yay', ...(v.yayin ? { yayin: v.yayin } : {}) });
     case 'izleyici-kapat': sonDavet = null; return izleyiciIste({ ne: 'kapat' });
     case 'izleyici-mesaj': return izleyiciIste({ ne: 'mesaj', n: v.n, dur: v.dur });
+    case 'izleyici-tahta': return izleyiciIste({ ne: 'tahta', dur: v.dur });
+    case 'tahta-yaz': return izleyiciIste({ ne: 'tahta-yaz', veri: v.veri, ok: v.ok, sil: v.sil, ...(paylasim ? { oda } : {}) });
     case 'izleyici-davetiye': return izleyiciIste({ ne: 'ek', yatay: v.yatay, dikey: v.dikey, saat: v.saat });
     case 'davetiye-liste': return izleyiciIste({ ne: 'gorsel-liste' });
     case 'davetiye-oku': return izleyiciIste({ ne: 'gorsel-oku', ad: v.ad });

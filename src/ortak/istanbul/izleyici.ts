@@ -20,6 +20,17 @@ export type GorselAd = (typeof GORSELLER)[number];
 export const GORSEL_KALIBI = /^\/9j\/[A-Za-z0-9+/]{100,500000}={0,2}$/, GORSEL_AZAMI = { yatay: 400_000, diger: 490_000 };
 export const gorselMi = (v: unknown, azami = GORSEL_AZAMI.diger): v is string => typeof v === 'string' && v.length <= azami && GORSEL_KALIBI.test(v);
 
+/** Dart tahtasının görüntüsü: davet başına tek kare, üstüne yazılır. azami base64 (60 KB) · sure: yeni kare gelmezse silinir · ara: iki kare arası en az (ms) */
+export const TAHTA = { azami: 81_920, sure: 120_000, ara: 800 };
+export const TAHTA_KALIBI = /^(UklGR|\/9j\/)[A-Za-z0-9+/]{100,}={0,2}$/, OK_KALIBI = /^(25|BULL|[DT]?([1-9]|1\d|20))$/;
+/** WebP ya da JPEG mi: ilk harfler, WebP'de 8. bayttan sonraki "WEBP" */
+export const tahtaMi = (v: unknown): v is string => typeof v === 'string' && v.length <= TAHTA.azami && v.length % 4 === 0 && TAHTA_KALIBI.test(v) && (v[0] === '/' || atob(v.slice(0, 16)).slice(8) === 'WEBP');
+/** Süren turda okunan oklar: adı okunamayan null */
+export const okListesi = (v: unknown): (string | null)[] | null => (Array.isArray(v) && v.length <= 3 && v.every((x) => x === null || (typeof x === 'string' && OK_KALIBI.test(x))) ? (v as (string | null)[]) : null);
+/** Skor cevabındaki küçük ek: no değişince görüntü ayrı istekle alınır */
+export type TahtaEki = { no: number; /** görüntü var; yoksa yalnız oklar bilinir */ resim: boolean; ok: (string | null)[] };
+export type TahtaNeden = 'mac-yok' | 'yetki' | 'hizli';
+
 /** İzleyicinin gördüğü her şey */
 export type Yayin = {
   s: 1; /** maçın başlangıcı ve son oyunun bitişi (ms) */ b: number; z: number; ad: [string, string]; ba: No; p: number;
@@ -36,7 +47,7 @@ export type IzleyenKisi = { n: number; ad: string; taraf: Taraf; geldi: number; 
 export type Mesaj = { no: number; ad: string; t: Taraf; y: string; yas: number; n?: number };
 export type MesajEki = { /** oyuncular mesajları kapattı */ kapali: boolean; l: Mesaj[] };
 export type Izleyen = { simdi: number; toplam: number; enCok: number; /** adını yazmamış, şu an bakan */ bakan: number; kisiler: IzleyenKisi[]; /** yalnız maç bitince: sonuna kadar kalanlar */ kaldi: string[] | null };
-export type Bakis = { surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; /** söylenen başlama saati (ms); eski veritabanında gelmez */ saat?: number | null; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null; /** son 15 saniyenin mesajları; eski veritabanında gelmez */ mesaj?: MesajEki };
+export type Bakis = { surum: number; yayin: Yayin | null; kilit: boolean; bitti: boolean; kapanir: number; /** söylenen başlama saati (ms); eski veritabanında gelmez */ saat?: number | null; sayi: Sayi; /** yalnız maç bitince */ adlar: Adlar | null; ben: { ad: string; taraf: Taraf } | null; /** son 15 saniyenin mesajları; eski veritabanında gelmez */ mesaj?: MesajEki; /** dart tahtası; yoksa null */ tahta?: TahtaEki | null };
 
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
 const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v), YAPI_VAR = new Set(SIMGELER.filter((s) => s.tur !== 'ibadet').map((s) => s.id));
@@ -120,7 +131,7 @@ export function mesajDenetle(v: unknown): { y: string } | { neden: MesajNeden } 
 // ---------------------------------------------------------------- oda
 type Izleyici = { n: number; kimlik: string; ad: string; anahtar: string; taraf: Taraf; sus?: boolean };
 type Izleme = { kimlik: string; geldi: number; donus: number | null; son: number; cikti: number | null; gidis: number };
-type Davet = { mesaj: { no: number; n: number; y: string; an: number }[]; mesajKapali: boolean; saat: number | null; gorsel: { ozet: string; yatay: string | null; dikey: string | null } | null; izleme: Izleme[]; enCok: number; bitis: number | null; ozet: string; acan: Taraf; acildi: number; kapanir: number; b: number | null; yayin: Yayin | null; kilit: boolean; bitti: boolean; iptal: boolean; surum: number; izleyici: Izleyici[] };
+type Davet = { tahta: { no: number; veri: string | null; ok: (string | null)[]; an: number } | null; tahtaKapali: boolean; mesaj: { no: number; n: number; y: string; an: number }[]; mesajKapali: boolean; saat: number | null; gorsel: { ozet: string; yatay: string | null; dikey: string | null } | null; izleme: Izleme[]; enCok: number; bitis: number | null; ozet: string; acan: Taraf; acildi: number; kapanir: number; b: number | null; yayin: Yayin | null; kilit: boolean; bitti: boolean; iptal: boolean; surum: number; izleyici: Izleyici[] };
 export type OdaAyar = { saat: () => number; rastgele: () => string; ozet: (s: string) => Promise<string> };
 /** Bellekte duran oda (deneme sunucusu ve testler) */
 export class IzleyiciOdasi {
@@ -140,12 +151,12 @@ export class IzleyiciOdasi {
   async ac(acan: Taraf) {
     for (const d of this.l) d.iptal = true; this.l = this.l.filter((d) => this.a.saat() - d.kapanir < IZLEYICI.silinme);
     const kod = this.a.rastgele(); if (!KOD.test(kod)) throw new Error('kod üretilemedi'); const t = this.a.saat();
-    this.l.push({ mesaj: [], mesajKapali: false, saat: null, gorsel: null, izleme: [], enCok: 0, bitis: null, ozet: await this.a.ozet(kod), acan, acildi: t, kapanir: t + IZLEYICI.azamiSaat * 3_600_000, b: null, yayin: null, kilit: false, bitti: false, iptal: false, surum: 1, izleyici: [] }); if (this.l.length > 20) this.l.shift();
+    this.l.push({ tahta: null, tahtaKapali: false, mesaj: [], mesajKapali: false, saat: null, gorsel: null, izleme: [], enCok: 0, bitis: null, ozet: await this.a.ozet(kod), acan, acildi: t, kapanir: t + IZLEYICI.azamiSaat * 3_600_000, b: null, yayin: null, kilit: false, bitti: false, iptal: false, surum: 1, izleyici: [] }); if (this.l.length > 20) this.l.shift();
     return { kod, kapanir: this.l.at(-1)!.kapanir };
   }
   iptal() { const d = this.son(); if (d) d.iptal = true; return !!d; }
   /** Canlı skoru yazar (yayin yoksa yalnız sorar) */
-  yay(v?: unknown): { acik: boolean; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; b: number | null; izleyen: Izleyen; mesaj: MesajEki } | { acik: false } {
+  yay(v?: unknown): { acik: boolean; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; b: number | null; izleyen: Izleyen; mesaj: MesajEki; tahta: { kapali: boolean; /** izleyiciye şu an giden var mı */ var: boolean; resim: boolean } } | { acik: false } {
     const d = this.son(); if (!d) return { acik: false };
     if (v !== undefined && v !== null) {
       const y = yayinDenetle(v); if (!y) throw new Error('Yayın geçersiz.');
@@ -154,8 +165,17 @@ export class IzleyiciOdasi {
       const bitti = !!y.mac.kazanan, t = this.a.saat(); if (bitti && !d.bitti) d.kapanir = Math.min(this.azami(d), t + ORANLAR.izleyici.sureSaat * 3_600_000); else if (!bitti && d.bitti) d.kapanir = this.azami(d);
       if (bitti !== d.bitti) d.bitis = bitti ? t : null; d.bitti = bitti; if (JSON.stringify(d.yayin) !== JSON.stringify(y.yayin)) { d.yayin = y.yayin; d.surum++; }
     }
-    return { acik: true, sayi: this.sayi(d), adlar: this.adlar(d), kilit: d.kilit, kapanir: d.kapanir, b: d.b, izleyen: this.izleyen(d), mesaj: this.mesajlar(d, true) };
+    return { acik: true, sayi: this.sayi(d), adlar: this.adlar(d), kilit: d.kilit, kapanir: d.kapanir, b: d.b, izleyen: this.izleyen(d), mesaj: this.mesajlar(d, true), tahta: { kapali: d.tahtaKapali, var: !!this.tahtaSu(d), resim: !!this.tahtaSu(d)?.veri } };
   }
+  private tahtaSu(d: Davet) { if (d.tahta && (d.bitti || this.a.saat() - d.tahta.an >= TAHTA.sure)) d.tahta = null; return d.tahta; }
+  /** Ekrandan okuyan panel yazar. yoneten: süren ortak maçı okuyan taraf (null: kimse okumuyor); ortak maç yoksa verilmez, daveti açan yazar */
+  tahtaYaz(kim: Taraf, v: { veri?: unknown; ok?: unknown; sil?: unknown }, yoneten?: Taraf | null): { ok: true } | { ok: false; neden: TahtaNeden } {
+    const d = this.son(), ok = okListesi(v.ok ?? []); let veri = (v.veri ?? null) as string | null; if (!ok || (veri !== null && !tahtaMi(veri))) throw new Error('Görüntü geçersiz.'); if (!d || !d.yayin || d.bitti) return { ok: false, neden: 'mac-yok' }; if ((yoneten === undefined ? d.acan : yoneten) !== kim) return { ok: false, neden: 'yetki' };
+    if (d.tahtaKapali) veri = null; /* okların adı yine gider */ const e = this.tahtaSu(d), t = this.a.saat(); if (v.sil === true || (veri === null && !ok.length)) { d.tahta = null; return { ok: true }; } if (e && e.veri === veri && JSON.stringify(e.ok) === JSON.stringify(ok)) { e.an = t; return { ok: true }; } if (e && t - e.an < TAHTA.ara) return { ok: false, neden: 'hizli' };
+    d.tahta = { no: ++this.n, veri, ok, an: t }; return { ok: true };
+  }
+  /** İki oyuncu da kapatıp açabilir */
+  tahtaAyar(dur: unknown) { const d = this.son(); if (!d || typeof dur !== 'boolean') return false; d.tahtaKapali = dur; const e = this.tahtaSu(d); if (dur && e?.veri) d.tahta = e.ok.length ? { ...e, no: ++this.n, veri: null } : null; return true; }
   private mesajlar(d: Davet, oyuncu: boolean): MesajEki {
     const t = this.a.saat(); d.mesaj = d.mesaj.filter((m) => t - m.an < MESAJ.saklama); if (d.mesajKapali) return { kapali: true, l: [] };
     return { kapali: false, l: d.mesaj.flatMap((m) => { const i = d.izleyici.find((x) => x.n === m.n); return i && !i.sus && t - m.an < MESAJ.bekleme ? [{ no: m.no, ad: i.ad, t: i.taraf, y: m.y, yas: t - m.an, ...(oyuncu ? { n: i.n } : {}) }] : []; }).slice(-20) };
@@ -201,8 +221,10 @@ export class IzleyiciOdasi {
   }
   async bak(kod: unknown, kimlik?: unknown): Promise<Bakis | null> {
     const d = await this.bul(kod); if (!d) return null; const o = typeof kimlik === 'string' && KOD.test(kimlik) ? await this.a.ozet(kimlik) : null, i = o ? d.izleyici.find((x) => x.kimlik === o) : null;
-    return { surum: d.surum, yayin: d.yayin, kilit: d.kilit, bitti: d.bitti, kapanir: d.kapanir, saat: d.saat, sayi: this.sayi(d), adlar: d.bitti ? this.adlar(d) : null, ben: i ? { ad: i.ad, taraf: i.taraf } : null, mesaj: this.mesajlar(d, false) };
+    return { surum: d.surum, yayin: d.yayin, kilit: d.kilit, bitti: d.bitti, kapanir: d.kapanir, saat: d.saat, sayi: this.sayi(d), adlar: d.bitti ? this.adlar(d) : null, ben: i ? { ad: i.ad, taraf: i.taraf } : null, mesaj: this.mesajlar(d, false), tahta: ((t) => t && { no: t.no, resim: !!t.veri, ok: t.ok })(this.tahtaSu(d)) };
   }
+  /** Görüntünün kendisi: yalnız geçerli izleme kodu olan */
+  async tahta(kod: unknown): Promise<{ no: number; veri: string } | null> { const d = await this.bul(kod), t = d && this.tahtaSu(d); return t?.veri ? { no: t.no, veri: t.veri } : null; }
   async mesaj(kod: unknown, kimlik: unknown, metin: unknown): Promise<{ ok: true } | { ok: false; neden: MesajNeden }> {
     const red = (neden: MesajNeden) => ({ ok: false as const, neden }), d = await this.bul(kod); if (!d) return red('davet-yok'); if (typeof kimlik !== 'string' || !KOD.test(kimlik)) return red('gecersiz');
     const o = await this.a.ozet(kimlik), t = this.a.saat(), i = d.izleyici.find((x) => x.kimlik === o); if (!d.yayin || d.bitti) return red('mac-yok'); if (d.mesajKapali) return red('kapali'); if (!i) return red('secilmedi');

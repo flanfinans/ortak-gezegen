@@ -2,7 +2,7 @@
  * Bir panel deposundaki kopyaları bu depodan yeniler (panelde TypeScript derleyicisi yok):
  *   node scripts/panel-esitle.mjs <panel klasörü>            → yazar
  *   node scripts/panel-esitle.mjs <panel klasörü> --denetle  → yalnız karşılaştırır (farklıysa hata)
- * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, ekran-oku.js, kopruTipleri.js} (ve static/ eşleri),
+ * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, ekran-oku.js, tahta.js, tahta-yayin.js, kopruTipleri.js} (ve static/ eşleri),
  * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json, komsular.json}, izle/{izle.js, izle.css} (dist/ klasöründen: önce npm run derle).
  * İzleyici sayfası panelin adresinde çalıştığı için kodu dışarıdan indirilmez, panele bu kopyayla girer. Başka hiçbir dosyaya dokunmaz.
  */
@@ -29,11 +29,12 @@ async function yaz(yol, icerik) {
 }
 const js = async (kaynak) => stripTypeScriptTypes(await readFile(kaynak, 'utf8'), { mode: 'strip' })
   .replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n')
-  .replace(/from '\.\/(kopruTipleri|cerceve|ekran-oku)'/g, "from './$1.js'");
+  .replace(/from '\.\/(kopruTipleri|cerceve|ekran-oku|tahta|tahta-yayin)'/g, "from './$1.js'");
 
 const kopyalar = [
   ['kopru-ev.js', `// ortak-gezegen deposundan (ev-sahibi/kopru-ev.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('ev-sahibi/kopru-ev.ts')}`],
   ['ekran-oku.js', `// ortak-gezegen deposundan (ev-sahibi/ekran-oku.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('ev-sahibi/ekran-oku.ts')}`],
+  ...(await Promise.all(['tahta', 'tahta-yayin'].map(async (ad) => [`${ad}.js`, `// ortak-gezegen deposundan (ev-sahibi/${ad}.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js(`ev-sahibi/${ad}.ts`)}`]))),
   ['kopruTipleri.js', `// ortak-gezegen deposundan (src/ortak/kopruTipleri.ts, ${ozet}) düz JS kopyası: node stripTypeScriptTypes ile yalnızca tipler çıkarıldı.\n${await js('src/ortak/kopruTipleri.ts')}`],
 ];
 for (const [ad, icerik] of kopyalar) for (const kok of ['ek', 'static']) await yaz(`${panel}/${kok}/ortak-gezegen/${ad}`, icerik);

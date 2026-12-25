@@ -4,13 +4,15 @@
  *
  *  - Ferhat'ın kendi seçtiği pencerenin yalnız GÖRÜNTÜSÜ okunur (tarayıcının pencere paylaşması). Hiçbir siteye istek
  *    gitmez, başka bir sayfanın koduna bakılmaz, hiçbir yere tıklanmaz.
- *  - Görüntü bellekte kalır: diske yazılmaz, sunucuya ve oyuna gitmez. Oyuna yalnız olay gider ("tur bitti, 85").
+ *  - Görüntü diske yazılmaz ve oyuna gitmez; oyuna yalnız olay gider ("tur bitti, 85"). Tek istisna: davet açıkken, oyuncular
+ *    kapatmadıkça, yalnız dart tahtasının dairesi izleyicilere gider (tahta-yayin.ts).
  *  - Yalnız canlı maç sürerken çalışır; maç bitince ya da oyun kapanınca paylaşım durur.
  *
  * Akış: kare → bölgeler → parçalar → küçük sinir ağı (rakam) → Gozlem → Izci (aynı kare kaç kez, hesap tutuyor mu) → OtoOlay.
  * Izci tahmin yazmaz: önceki kalan − tur toplamı = yeni kalan tutmuyorsa olay değil soru üretir.
  * Ağı scripts/rakam-egit.py bu Mac'in yazı tipleriyle eğitir, scripts/rakam-yerlestir.mjs buraya koyar.
  */
+import { tahtaYayini, type TahtaKaresi } from './tahta-yayin';
 import type { OtoNo, OtoOlay, OtoOlayIcerik, OtoOneri, OtoRef } from './kopruTipleri';
 
 export const EKRAN_OKU_ACIK = true;
@@ -152,13 +154,16 @@ function turBir(I: Isik): TurOkuma | null {
   const hepsi: { x0: number; x1: number; h: Harf | null }[] = [...h.flat().filter((x) => yuk(x) >= H * 0.72 && yuk(x) <= H * 1.3).map((x) => ({ x0: x.x0, x1: x.x1, h: x })), ...I.p.filter((q) => en(q) >= H * 0.6 && en(q) < H * 5 && yuk(q) >= 4 && yuk(q) >= H * 0.35 && yuk(q) < H * 1.4 && Math.abs((q.y0 + q.y1) / 2 - orta) < H * 0.45 && q.x1 < sagda && ok(q)).map((q) => ({ x0: q.x0, x1: q.x1, h: null }))].sort((a, b) => a.x0 - b.x0), obek: (typeof hepsi)[] = [];
   for (const x of hepsi) { const s = obek.at(-1), o = s?.at(-1); if (s && o && x.h && o.h && x.x0 - o.x1 < H * 0.75) s.push(x); else obek.push([x]); }
   const son = obek.at(-1)!; if (!son[0].h) return { toplam: null, atilan: null, oklar: [], g: 0 }; const l = son.map((x) => x.h!), t = artik(I, l, H, 0.35, 0.72, H * 0.6) ? null : sayi(l), gv = Math.min(...l.map((x) => x.g)), on = obek.slice(0, -1), etiket = on.filter((o) => o[0].h), simge = on.length - etiket.length;
-  return { toplam: t !== null && t <= 180 ? (gv >= GUVEN ? t : null) : l.length > 1 ? 'yazi' : null, atilan: simge <= 3 && on.length <= 3 ? 3 - simge : null, oklar: etiket.map((o) => okAdi(o.map((x) => x.h!))), g: gv };
+  // ok adı ancak her harfi güvenle okunduysa; hepsi okunup toplamı tutmuyorsa hiçbirine güvenilmez
+  let adlar = etiket.map((o) => { const h = o.map((x) => x.h!); return Math.min(...h.map((x) => x.g)) >= 0.8 ? okAdi(h) : null; }); if (t !== null && gv >= GUVEN && adlar.length && adlar.every((x) => x !== null) && adlar.reduce((a, x) => a + adPuani(x!), 0) !== t) adlar = adlar.map(() => null);
+  return { toplam: t !== null && t <= 180 ? (gv >= GUVEN ? t : null) : l.length > 1 ? 'yazi' : null, atilan: simge <= 3 && on.length <= 3 ? 3 - simge : null, oklar: adlar, g: gv };
 }
 /** Sayının hemen yanında okunmamış iri bir parça kaldıysa sayı eksik olabilir: okunmadı say. sagda: sağdaki küçük sayı (oyun) için en çok boy */
 function artik(I: Isik, l: Harf[], H: number, az: number, sagda: number, uzak: number): boolean {
   const x0 = Math.min(...l.map((x) => x.x0)), x1 = Math.max(...l.map((x) => x.x1)), y0 = Math.min(...l.map((x) => x.y0)), y1 = Math.max(...l.map((x) => x.y1));
   return I.p.some((q) => { const m = (q.x0 + q.x1) / 2, sag = m > x1, sol = m < x0; if (yuk(q) < H * (sag ? sagda : az) || yuk(q) > H * 2 || Math.min(q.y1, y1) - Math.max(q.y0, y0) < H * 0.3 || en(q) < yuk(q) * 0.12 /* ayırıcı çizgi */ || kutuBicimli(I, q)) return false; if (sag || sol) return (sag ? q.x0 - x1 : x0 - q.x1) < uzak && en(q) > 1; return !l.some((x) => x.no === q.no || (x.x0 >= q.x0 - 1 && x.x1 <= q.x1 + 1)); });
 }
+const adPuani = (o: string) => (o === 'BULL' ? 50 : o[0] === 'T' ? 3 * +o.slice(1) : o[0] === 'D' ? 2 * +o.slice(1) : +o);
 function okAdi(l: Harf[]): string | null { const m = l.map((x) => x.c).join(''); if (/^[STD]\d{1,2}$/.test(m)) { const n = Number(m.slice(1)); return (n >= 1 && n <= 20) || (n === 25 && m[0] !== 'T') ? (m === 'D25' ? 'BULL' : m[0] === 'S' ? String(n) : m) : null; } return m === '25' ? '25' : m === '50' ? 'BULL' : null; }
 
 // ---------------------------------------------------------------- gözlem
@@ -283,7 +288,8 @@ button.a{background:#f1ede4;color:#101820}button.a:hover{background:#fff}button.
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-variant-numeric:tabular-nums}dt{color:#93a1ac}dd{margin:0;font-weight:650}dd.x{color:#ffb27a}.u{color:#ffb27a}`;
 
 /** Bir paneldeki okuyucu. olay: oyuna gidecek olay */
-export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void }) {
+export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void; /** tahtanın karesini sunucuya yazar (izleyiciler için) */ tahta?: (v: TahtaKaresi) => Promise<unknown> }) {
+  const yayin = a.tahta ? tahtaYayini({ yaz: a.tahta }) : null;
   let akis: MediaStream | null = null, video: HTMLVideoElement | null = null, izci: Izci | null = null, ref: OtoRef | null = null, zaman: ReturnType<typeof setInterval> | undefined, katman: HTMLElement | null = null, ayar: Ayar = ayarOku() ?? { oran: 0, alan: VARSAYILAN, solda: 1 }, no = 0, sayac = 0, ters = 0;
   /** Adların izi yalnız bellekte durur; sol ile sağ yer değiştirirse anlaşılır */
   let izler: [Float32Array, Float32Array] | null = null;
@@ -291,7 +297,7 @@ export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void }
   const al = (k: Kutu): Goruntu => { const W = video!.videoWidth, H = video!.videoHeight, o = Math.min(1, 520 / Math.max(1, k.w * W)), w = Math.max(8, Math.round(k.w * W * o)), h = Math.max(8, Math.round(k.h * H * o)); if (tuval.width < w || tuval.height < h) { tuval.width = Math.max(tuval.width, w); tuval.height = Math.max(tuval.height, h); } cx.drawImage(video!, k.x * W, k.y * H, k.w * W, k.h * H, 0, 0, w, h); return { w, h, d: cx.getImageData(0, 0, w, h).data }; };
   const bak = () => (video && video.videoWidth && video.readyState >= 2 ? gozlemle(al, ayar.alan, ayar.solda) : null);
   const kapaKatman = () => { katman?.remove(); katman = null; };
-  const durdur = () => { clearInterval(zaman); zaman = undefined; for (const t of akis?.getTracks() ?? []) { t.onended = null; t.stop(); } akis = null; if (video) { video.srcObject = null; video = null; } izci = null; izler = null; tuval.width = tuval.height = 1; };
+  const durdur = () => { yayin?.birak(); clearInterval(zaman); zaman = undefined; for (const t of akis?.getTracks() ?? []) { t.onended = null; t.stop(); } akis = null; if (video) { video.srcObject = null; video = null; } izci = null; izler = null; tuval.width = tuval.height = 1; };
   const vazgec = () => { kapaKatman(); durdur(); yay({ t: 'koptu', neden: 'vazgecti' }); };
   /** Okuma sürerken yeniden ayar açıldıysa vazgeçince eski ayarla sürer */
   const birakGec = () => { if (izci && akis) { ayar = ayarOku() ?? ayar; kapaKatman(); dongu(); } else vazgec(); };
@@ -307,7 +313,7 @@ export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void }
   /** İlk kart: ne olacağını söyler, tarayıcının pencere seçimini açar */
   const basla = (uyari = '') => {
     const p = kart(), y = oge('div', '', 'y'), d = oge('div', '', 'd'), b = dugme('Pencereyi seç', () => void sec(), 'a'); d.append(b, dugme('Vazgeç', vazgec));
-    y.append(oge('h2', 'Skoru ekrandan oku'), oge('p', 'Autodarts’ın açık olduğu pencereyi seç. Telefondaysa önce ekranını Mac’e yansıt.'), oge('p', 'Pencerenin yalnız görüntüsüne bakılır. Görüntü bu bilgisayardan çıkmaz, kaydedilmez. Maç bitince okuma durur.')); if (uyari) y.append(oge('p', uyari, 'u')); y.append(d); p.append(y); b.focus();
+    y.append(oge('h2', 'Skoru ekrandan oku'), oge('p', 'Autodarts’ın açık olduğu pencereyi seç. Telefondaysa önce ekranını Mac’e yansıt.'), oge('p', 'Pencerenin yalnız görüntüsüne bakılır. Görüntü kaydedilmez. İzleyici davet ettiysen onlara yalnız dart tahtası gider; maç ekranından kapatabilirsin. Maç bitince okuma durur.')); if (uyari) y.append(oge('p', uyari, 'u')); y.append(d); p.append(y); b.focus();
   };
   /** İkinci kart: üç kutu, okunan değerler, solda kim var */
   const isaretle = () => {
@@ -332,7 +338,7 @@ export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void }
   const oku = () => {
     ayarYaz(ayar); kapaKatman(); a.kap.querySelector('iframe')?.focus(); const g = bak(); izler = g?.ad[0] && g.ad[1] ? [g.ad[0], g.ad[1]] : null; ters = 0; izci ??= new Izci(yay, performance.now()); if (ref) izci.refKoy(ref, true); dongu();
   };
-  const dongu = () => { clearInterval(zaman); zaman = setInterval(() => { if (!izci || !video) return; const k = bak(); izci.kare(k && yerDegisti(k) ? null : k, performance.now()); }, ARALIK); };
+  const dongu = () => { clearInterval(zaman); zaman = setInterval(() => { if (!izci || !video) return; const k = bak(); izci.kare(k && yerDegisti(k) ? null : k, performance.now()); yayin?.kare(video, k && k.toplam !== null ? k.oklar : null, performance.now()); }, ARALIK); };
   /** Sol ile sağ yer değiştirdiyse (oyun arasında sıra değişince olabilir) rakamlar doğru kişiye yazılsın */
   const yerDegisti = (k: Gozlem): boolean => {
     const [s, g] = k.ad; if (!s || !g) return false; if (!izler) { izler = [s, g]; return false; } const ayni = adBenzer(izler[0], s) + adBenzer(izler[1], g), capraz = adBenzer(izler[0], g) + adBenzer(izler[1], s); if (capraz - ayni <= 0.25) { ters = 0; return false; }
@@ -343,10 +349,10 @@ export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void }
     /** Modülün isteği ('ekran-oku') */
     istek(v: Record<string, unknown>) {
       const r = v.ref as OtoRef | undefined, tamam = !!r && Array.isArray(r.kalan) && Array.isArray(r.oyun) && (r.sira === 1 || r.sira === 2) && Array.isArray(r.onceki);
-      if (v.is === 'kapat') { ref = null; kapaKatman(); durdur(); } else if (v.is === 'ayar') { if (ref && akis) isaretle(); else if (ref) basla(); } else if (v.is === 'ac' && tamam) { ref = r; izci = null; basla(); if (navigator.userActivation?.isActive) void sec(); }
+      if (v.is === 'tahta') yayin?.ayar(v.ac === true, v.resim === true); else if (v.is === 'kapat') { yayin?.ayar(false, false); ref = null; kapaKatman(); durdur(); } else if (v.is === 'ayar') { if (ref && akis) isaretle(); else if (ref) basla(); } else if (v.is === 'ac' && tamam) { ref = r; izci = null; basla(); if (navigator.userActivation?.isActive) void sec(); }
       else if (v.is === 'ref' && tamam) { ref = r; izci?.refKoy(r, v.ara === true); if (r.bitti) { kapaKatman(); durdur(); } } else if (v.is !== 'kapat') throw new Error('İstek geçersiz.');
       return { durum: izci && !katman ? 'calisiyor' : katman || akis ? 'seciliyor' : 'kapali' };
     },
-    birak() { ref = null; kapaKatman(); durdur(); },
+    birak() { yayin?.ayar(false, false); ref = null; kapaKatman(); durdur(); },
   };
 }

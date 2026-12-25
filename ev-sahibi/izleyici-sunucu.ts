@@ -7,13 +7,14 @@
  *   GET  /izle/d/<kod>.jpg               davetiye (yatay, bağlantının önizlemesi) · <kod>-dikey.jpg
  *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
  *   POST /izle/mesaj {k, b, y}           kısa mesaj; süzgeç ve hız sınırı veritabanında
+ *   POST /izle/tahta {k, no}             dart tahtasının son karesi (no: elindeki; değişmediyse 204)
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
  *   POST /izle/cik  {k, b}               sayfa kapandı
  *
  * Çerez kullanmaz, oturum okumaz. Kurallar src/ortak/istanbul/izleyici.ts'de; depo aynı kuralları uygular ve son söz onundur.
  */
 import { ORANLAR } from '../src/ortak/istanbul/kurallar';
-import { KOD, MESAJ_METNI, SEC_METNI, adDenetle, mesajDenetle, type Bakis, type MesajNeden, type SecNeden } from '../src/ortak/istanbul/izleyici';
+import { KOD, MESAJ_METNI, SEC_METNI, adDenetle, mesajDenetle, tahtaMi, type Bakis, type MesajNeden, type SecNeden } from '../src/ortak/istanbul/izleyici';
 
 export type IzleyiciDeposu = {
   bak(kod: string, kimlik: string | null): Promise<Bakis | null>;
@@ -21,6 +22,8 @@ export type IzleyiciDeposu = {
   nabiz?(kod: string, gelen: string[], cikan: string[]): Promise<unknown>;
   /** İzleyici mesajı; eski veritabanında yoktur */
   mesaj?(kod: string, kimlik: string, metin: string): Promise<{ ok: true } | { ok: false; neden: MesajNeden }>;
+  /** Dart tahtasının son karesi; eski veritabanında yoktur */
+  tahta?(kod: string): Promise<{ no: number; veri: string } | null>;
   /** Davetiye görseli (JPEG, base64); adresindeki gizli kodla */
   gorsel?(kod: string, dikey: boolean): Promise<string | null>;
   sec(kod: string, kimlik: string, ad: string, taraf: string): Promise<{ ok: true } | { ok: false; neden: SecNeden }>;
@@ -31,7 +34,7 @@ export type IzleyiciAyar = {
   dosya: (ad: 'izle.js' | 'izle.css') => Promise<string>;
   saat?: () => number;
 };
-export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik', '/izle/mesaj'];
+export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik', '/izle/mesaj', '/izle/tahta'];
 const GOVDE_AZAMI = 1024;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
@@ -58,6 +61,8 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   // Aynı davetin aynı izleyiciye cevabı 0,8 sn saklanır: çok izleyicide veritabanı yorulmaz
   const sakli = new Map<string, { t: number; v: Promise<Bakis | null> }>();
   const bak = (k: string, b: string | null) => { const o = `${k}|${b ?? ''}`, s = sakli.get(o); if (s && saat() - s.t < 800) return s.v; const v = a.depo.bak(k, b); sakli.set(o, { t: saat(), v }); v.catch(() => sakli.delete(o)); if (sakli.size > 2000) sakli.delete(sakli.keys().next().value!); return v; };
+  /** Davet başına tek kare: 50 izleyici aynı kareyi veritabanından bir kez okutur */
+  const kareler = new Map<string, { no: number; veri: string }>();
   // Görülme biriktirilir: izleyici başına 10 sn'de bir, davet başına en sık 2 sn'de bir yazılır; skoru bekletmez
   const nab = new Map<string, { t: number; son: Map<string, number>; gelen: Set<string>; cikan: Set<string> }>();
   const nabiz = (k: string, b: string, cik: boolean, adres: string) => {
@@ -75,7 +80,7 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   return async function isle(i: Request, adres: string): Promise<Response | null> {
     const yol = new URL(i.url).pathname.replace(/\/$/, ''); const gy = GORSEL_YOLU.exec(yol); if (!gy && !IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
     if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
-    if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik' || yol === '/izle/mesaj') {
+    if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik' || yol === '/izle/mesaj' || yol === '/izle/tahta') {
       if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
       // Başka bir site izleyicinin tarayıcısından istek atamasın
       const kay = i.headers.get('sec-fetch-site'); if (kay && kay !== 'same-origin') return json(403, { hata: 'yasak' });
@@ -86,9 +91,16 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       if (yol === '/izle/bak') {
         const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
         if (b) nabiz(k, b, false, adres);
-        const { mesaj, ...skor } = d, m = typeof v.m === 'number' ? v.m : 0, yeni = mesaj?.l.filter((x) => x.no > m) ?? [];   // mesajlar küçük ektir: yalnız görmedikleri
-        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length ? { mesaj: { kapali: false, l: yeni } } : {}) });
-        return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni } } : {}) });
+        const { mesaj, tahta, ...skor } = d, tn = typeof v.t === 'number' ? v.t : 0, tv = tahta !== undefined && (tahta?.no ?? 0) !== tn ? { tahta } : {}, m = typeof v.m === 'number' ? v.m : 0, yeni = mesaj?.l.filter((x) => x.no > m) ?? [];   // mesajlar küçük ektir: yalnız görmedikleri
+        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length ? { mesaj: { kapali: false, l: yeni } } : {}), ...tv });
+        return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni } } : {}), ...tv });
+      }
+      if (yol === '/izle/tahta') {
+        if (!sinir.gec(`h|${adres}|${b ?? ''}`, SINIR.kisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+        const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
+        if (!d.tahta?.resim || d.tahta.no === v.no) return new Response(null, { status: 204, headers: ORTAK });
+        const e = kareler.get(k), g = e?.no === d.tahta.no ? e : await a.depo.tahta?.(k); if (!g || !tahtaMi(g.veri)) return new Response(null, { status: 204, headers: ORTAK }); kareler.delete(k); kareler.set(k, g); if (kareler.size > 5) kareler.delete(kareler.keys().next().value!);
+        return new Response(Uint8Array.from(atob(g.veri), (c) => c.charCodeAt(0)), { headers: { ...ORTAK, 'Content-Type': g.veri[0] === '/' ? 'image/jpeg' : 'image/webp' } });
       }
       if (!b) return json(400, { hata: SEC_METNI.gecersiz });
       if (yol === '/izle/cik') { if (!sinir.gec(`c|${b}`, SINIR.cikKisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' }); if (nab.get(k)?.son.has(b)) nabiz(k, b, true, adres); return json(200, { ok: true }); }

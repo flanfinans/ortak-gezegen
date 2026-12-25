@@ -48,7 +48,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: 'tahta-yaz' | Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -251,7 +251,7 @@ export function ortakGezegenAc(a: EvAyar) {
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
 
   /** skoru ekrandan okuma: yalnız olayları modüle geçirir (ekran-oku.ts) */
-  const okuyucu = ekranOkunabilir() ? ekranOkuyucu({ kap: a.kap, olay: (o) => gonder({ tip: 'ekran-olay', veri: o }) }) : null;
+  const okuyucu = ekranOkunabilir() ? ekranOkuyucu({ kap: a.kap, olay: (o) => gonder({ tip: 'ekran-olay', veri: o }), tahta: (v) => a.islem('tahta-yaz', v) }) : null;
 
   const kaldir = () => { okuyucu?.birak(); if (zaman) clearTimeout(zaman); zaman = null; cerceve?.remove(); cerceve = null; hazir = false; basladi = false; };
   // --- varlık yolu: sürümün listesi bir kez okunur; aynı anda en çok VARLIK.esZamanli indirme, oturum toplamı sınırlı

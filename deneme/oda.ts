@@ -7,7 +7,7 @@ import { CanliOda, canliHesap, type CanliOlay } from '../src/ortak/istanbul/canl
 import type { Taraf } from '../src/ortak/istanbul/kurallar';
 
 /** Denemede "Özel leg" düğmesi için: maçın atışlarını doğrudan koyar (gerçekte böyle bir yol yoktur) */
-class DenemeOdasi extends CanliOda { koy(e: CanliOlay[]) { const m = this.acikKayit(); if (!m || !canliHesap(m.ba, e)) return false; m.e = e; m.g = []; m.bek = null; m.surum++; return true; } }
+class DenemeOdasi extends CanliOda { /** süren ortak maçı ekrandan okuyan; ortak maç yoksa undefined */ okuyan() { const m = this.acikKayit(); return m ? (m.kip === 'ekran' ? m.yazan : null) : undefined; } koy(e: CanliOlay[]) { const m = this.acikKayit(); if (!m || !canliHesap(m.ba, e)) return false; m.e = e; m.g = []; m.bek = null; m.surum++; return true; } }
 type Oda = { canli: DenemeOdasi; kayitlar: Set<number>; no: number; alan: unknown };
 export function odalarKur() {
   const odalar = new Map<string, Oda>();
@@ -19,6 +19,7 @@ export function odalarKur() {
   return (v: Record<string, unknown>): unknown => {
     const o = al(v.oda), ben: Taraf = v.ben === 'volkan' ? 'volkan' : 'ferhat';
     switch (v.ne) {
+      case 'okuyan': return o.canli.okuyan();
       case 'canli-ac': return o.canli.ac(ben, v);
       case 'canli-bak': return o.canli.bak(ben, v as { surum?: number; gor?: boolean });
       case 'canli-yaz': { const x = v.o as { t?: string; e?: CanliOlay[] } | null; if (x?.t === 'koy') { o.canli.koy(x.e ?? []); return o.canli.bak(ben); } return o.canli.yaz(ben, v); }

@@ -66,7 +66,18 @@ export function skorCiz(c: CanvasRenderingContext2D | OffscreenCanvasRenderingCo
   const ty = h * 0.361, sx = (i: number) => w * (0.055 + i * 0.18); kutu(w * 0.035, h * 0.328, w * 0.93, h * 0.066, 10 * u, R.kart);
   for (let i = 0; i < 3; i++) { const o = d.oklar[i]; if (o === undefined) { const x = sx(i), e = 9.5 * u; c.fillStyle = R.yazi; c.beginPath(); for (const [a, b] of [[0, 0], [5, -1], [13, -1], [21, -0.1], [21, 0.1], [13, 1], [5, 1]]) c.lineTo(x + a * u, ty + b * e); c.fill(); c.fillRect(x + 21 * u, ty - 0.8 * u, 14 * u, 1.6 * u); c.fillRect(x + 35 * u, ty - 2 * u, 28 * u, 4 * u); c.fillRect(x + 63 * u, ty - 0.6 * u, 12 * u, 1.2 * u); } else { const m = o === 'BULL' ? 'D25' : /^\d+$/.test(o) ? (o === '0' ? 'MISS' : `S${o}`) : o; yaz(m, sx(i), ty, (m === 'MISS' ? 19 : 29) * u, R.yazi, 'left', 700); } }
   c.fillStyle = R.soluk; c.fillRect(w * 0.68, h * 0.341, Math.max(1, 1.5 * u), h * 0.04); yaz(String(d.toplam), w * 0.92, ty, (typeof d.toplam === 'string' ? 25 : 38) * u, R.yazi, 'right', g.kalinlik);
-  // altta tahta yerine sade daireler: okuyucunun bakmadığı yer
-  c.strokeStyle = R.soluk; c.lineWidth = u; for (const r of [0.38, 0.24, 0.05]) { c.beginPath(); c.arc(w / 2, h * 0.66, w * r, 0, 7); c.stroke(); }
+  tahtaCiz(c, w / 2, h * 0.665, w * 0.34, d.oklar as readonly (string | null | undefined)[]);
   if (d.perde) { c.fillStyle = g.acik ? 'rgba(240,243,248,.96)' : 'rgba(8,10,16,.96)'; c.fillRect(0, h * 0.08, w, h * 0.4); yaz(d.perde, w / 2, h * 0.27, 40 * u, R.yazi, 'center', 800); }
+}
+
+/** Uydurma tahta: gerçek tahtanın oranları, marka yok. Oklar okunan dilimin ortasında (her seferinde biraz kaymış) */
+const DILIM = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+export function tahtaCiz(c: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, r: number, oklar: readonly (string | null | undefined)[]) {
+  const A = Math.PI / 10, dolu = (r1: number, renk: string, a0 = 0, a1 = 7) => { c.fillStyle = renk; c.beginPath(); if (a1 < 7) c.moveTo(x, y); c.arc(x, y, r1, a0, a1); c.fill(); }; c.save(); dolu(r * 1.33, '#15171a');
+  for (const [r1, r0k, r0a] of [[1, '#c8372b', '#3d9a5e'], [0.953, '#1b1c1e', '#e6decb'], [0.629, '#c8372b', '#3d9a5e'], [0.582, '#1b1c1e', '#e6decb']] as const) for (let i = 0; i < 20; i++) dolu(r * r1, i % 2 ? r0a : r0k, (i - 0.5) * A - Math.PI / 2, (i + 0.5) * A - Math.PI / 2);
+  dolu(r * 0.094, '#3d9a5e'); dolu(r * 0.037, '#c8372b'); c.strokeStyle = '#8d9296'; c.lineWidth = Math.max(0.5, r * 0.006); for (const k of [1, 0.953, 0.629, 0.582, 0.094]) { c.beginPath(); c.arc(x, y, r * k, 0, 7); c.stroke(); } for (let i = 0; i < 20; i++) { const a = (i + 0.5) * A; c.beginPath(); c.moveTo(x + Math.sin(a) * r * 0.094, y - Math.cos(a) * r * 0.094); c.lineTo(x + Math.sin(a) * r, y - Math.cos(a) * r); c.stroke(); }
+  c.fillStyle = '#e8e8e4'; c.font = `600 ${r * 0.15}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; DILIM.forEach((n, i) => c.fillText(String(n), x + Math.sin(i * A) * r * 1.17, y - Math.cos(i * A) * r * 1.17));
+  oklar.forEach((o, i) => { const m = /^([STD]?)(\d+)$/.exec(o ?? ''), bull = o === 'BULL' || m?.[2] === '25', n = m ? DILIM.indexOf(+m[2]) : -1; if (!bull && n < 0) return; const a = n * A + (((i * 7 + 3) % 5) - 2) * 0.045, k = bull ? 0.03 * i : m![1] === 'T' ? 0.606 : m![1] === 'D' ? 0.976 : 0.78 - i * 0.02, X = x + Math.sin(a) * r * k, Y = y - Math.cos(a) * r * k, u = r * 0.01;
+    c.lineCap = 'round'; for (const [en, boy0, boy1, renk] of [[2.2, 0, 14, '#d5d9dc'], [4.5, 12, 30, '#6d757b'], [2.5, 30, 40, '#23282c']] as const) { c.strokeStyle = renk; c.lineWidth = en * u; c.beginPath(); c.moveTo(X - boy0 * u * 0.75, Y - boy0 * u * 0.5); c.lineTo(X - boy1 * u * 0.75, Y - boy1 * u * 0.5); c.stroke(); } c.fillStyle = ['#e2b23c', '#d8dde0', '#5fa8d8'][i % 3]; c.beginPath(); for (const [p, q] of [[36, 0], [42, 7], [56, 8], [52, 0], [56, -8], [42, -7]]) c.lineTo(X - (p * 0.83 - q * 0.55) * u, Y - (p * 0.55 + q * 0.83) * u); c.fill(); });
+  c.restore();
 }
