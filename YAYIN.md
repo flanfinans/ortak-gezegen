@@ -1,6 +1,30 @@
 # İstanbul oyununu yayına alma
 
-**Durum: hiçbir adım yapılmadı.** Ferhat "yayına al" deyince bu sırayla uygulanır.
+## İKİNCİ YAYIN (GOREV-5) · hiçbir adımı yapılmadı
+İlk yayın 24.12.2026'da yapıldı (modül 1.0.7, panel e5c8907). Aşağıdaki sıra Ferhat "yayına al" deyince uygulanır. İkinci yayın üç parçadır: veritabanı, panel, modül.
+
+1. **Bu Mac'te son kontrol:** `npm run denetle`, `npm test`, `npm run derle`, `node inceleme/sql-dene.mjs`, `node scripts/panel-esitle.mjs ../bulut-panel-istanbul --denetle`,
+   `node inceleme/panel-api.mjs` ve `node inceleme/panel-api.mjs ../bulut-panel-istanbul ilk`. Hepsi "tamam" demeli.
+2. **Maç oynanmazken yapılır.** Yarım kalmış canlı maç varsa önce bitirilir ya da bırakılır.
+3. **Supabase (giriş Ferhat'ta):** yedeğin tarihine bak, SQL Editor'de `yayin/istanbul-2.sql` dosyasının tamamını çalıştır. İki kez çalıştırmak zarar vermez.
+   Bir hata çıkarsa hiçbir şey değişmeden durur. Sonraki adımları beklet, eski oyun çalışmaya devam eder.
+   - **`yayin/istanbul.sql` ileride yeniden çalıştırılırsa ardından `yayin/istanbul-2.sql` de çalıştırılmalı.** Yoksa eski işlevler geri gelir.
+   - Bu dosya çalışınca yayındaki eski panelden otel ve semt seçilemez ("Oyunun kuralları değişti"). Bu yüzden 4 ve 5 hemen arkasından yapılır.
+4. **Panel:** `bulut-panel-istanbul` (dal `istanbul-oyunu`) panelin main dalına alınır, Render yayınlar.
+5. **Modül:** `package.json` sürümü yükseltilir, `istanbul-oyunu` dalı main'e gönderilir. **main'e gönderme kendiliğinden yayınlar.**
+6. **Yayından sonra:** Ferhat İstanbul'u açar, iki evi seçer. Sonra eski maçlar Defter'deki "Eski maç ekle" ile girilir (liste depoda yoktur, `istanbul-oyunu-ornek/eski-maclar.md`).
+   Davetiye görselleri panelden yüklenir.
+7. **Kısa deneme:** izleyici daveti aç, bağlantıyı kendine at (WhatsApp önizlemesi ancak burada denenebilir), taraf seç, mesaj yaz, daveti iptal et.
+8. **Volkan'ın paneli:** aşağıdaki 4. bölümdeki dosyalara `ev-sahibi/tahta.ts` ve `ev-sahibi/tahta-yayin.ts` eklendi (`ekran-oku.ts` bunları ister). Güncelleyene kadar yeni düğmeler onda görünmez.
+
+**SQL çalışmadan panel ve modül yayınlanırsa:** gezegen, dart, canlı maç ve izleyici skoru çalışır; ev seçme, satın alma, eski maç, davetiye, mesaj ve tahta görünmez (yerelde sınandı).
+**Temizlik:** izleme kayıtları, mesajlar, davetiye ve tahta karesi panel çalıştıkça ve veritabanında `pg_cron` varsa saat başı silinir. İkisi de yoksa silinmeleri gecikir; kimseye gösterilmezler.
+**Yalnız bir parçayı kapatmak:** tahta görüntüsü `TAHTA_YAYINI_ACIK = false` (`kopruTipleri.ts`), mesajlar maç ekranındaki "Mesajları kapat".
+
+---
+# İlk yayının adımları (24.12.2026, yapıldı)
+
+Kayıt olarak durur; ikinci yayında yukarıdaki sıra geçerlidir.
 SQL bu Mac'te boş bir yerel Postgres'te sınandı (`node inceleme/sql-dene.mjs`), gerçek veritabanında denenmedi. Dart ve taraf
 tablolarının sütun adlarının bir bölümü tahmindir (1. adımdaki kontrol bunun içindir).
 
@@ -74,10 +98,10 @@ Volkan güncelleyene kadar onun panelinden girilen maçlar sayılır, ama düell
 ## 5. Geri alma
 - Modül: GitHub'daki `geri-al` işiyle önceki sürüme dön.
 - Panel: Render'da önceki yayına dön.
-- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, altı tablo yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
+- Yalnız İstanbul'u kapatmak: `yayin/istanbul-geri-al.sql`. Kayıt silinmez, bütün İstanbul tabloları yeniden adlandırılır; gezegen ve dart çalışmaya devam eder.
 - Yalnız sahnedeki İstanbul dünyasını kapatmak: Sahne ayarları → `istanbul_dunyasi` → `"goster": false`. Oyun sürer, eski düğme geri gelir.
 - Yalnız izleyici sayfasını kapatmak: aynı dosyanın başındaki iki satır. Oyun sürer, açık davetler hemen kapanır.
 - Yalnız ortak canlı maçı kapatmak: yine aynı yerdeki tek satır, ya da panelin `canli` yeteneğini bildirmemesi. Tek ekranlı maç sürer.
 - Ekrandan okumayı kaldırmak: `ev-sahibi/ekran-oku.ts` içinde `EKRAN_OKU_ACIK = false`. Seçenek kaybolur, tuşla giriş sürer. Bütünüyle silmek için o dosya ve `kopru-ev.ts` içindeki üç satır yeter.
-- Yeniden açmak: tablo adlarındaki `_kapali_...` ekini kaldır, `yayin/istanbul.sql`'i çalıştır. Kayıtlar yerinde durur (yerelde sınandı).
+- Yeniden açmak: tablo adlarındaki `_kapali_...` ekini kaldır, `yayin/istanbul.sql`'i, ardından `yayin/istanbul-2.sql`'i çalıştır. Kayıtlar yerinde durur (yerelde sınandı).
 Sıra: önce SQL (İstanbul hemen kapanır), gerekirse panel, en son modül.

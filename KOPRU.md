@@ -83,7 +83,7 @@ modül yalnızca `window.parent`'tan gelenleri dikkate alır.
 | `sahne-geri-al` | `gecmisId` | `rpc/ortak_sahne_geri_al` |
 | `yerel-yaz` | `anahtar, deger` | ev sahibi kendi tarayıcı belleğinde saklar (yarım kalan dart maçı, gece seçimi) |
 | `varlik` | `ad` | **sunucuya gitmez**: ev sahibi köprüsü yayın adresindeki dosyayı `ArrayBuffer` olarak verir (aşağıda) |
-| `istanbul-durum` | `surum?` | `{ surum, hamleler: Hamle[], ben: 'ferhat'\|'volkan' }` ya da `{ surum, degismedi: true }` (`ortak_istanbul_hamleler`) |
+| `istanbul-durum` | `surum?` | `{ surum, hamleler: Hamle[], ben: 'ferhat'\|'volkan', s: 1\|2 }` ya da `{ surum, degismedi: true }` (`ortak_istanbul_hamleler`) |
 | `istanbul-hamle` | `tur, hedef?, semt?, konan?, baslangic?` | doğrular, `ortak_istanbul_hamleler`'e ekler; `{ id }` (aşağıda) |
 
 Başarısız işlemde `cevap.hata` kullanıcıya gösterilecek kısa bir Türkçe metindir.
@@ -122,6 +122,11 @@ kayıtlarından her cihazda yeniden hesaplanır. Panel sunucusunun yapacakları:
 6. `tur: 'dokum'`: canlı maçın tur puanları (`veri`). İzleyici seçimleri (`veri.i`, `veri.a`) istekten **okunmaz**, sunucu kendi
    davet kaydından ekler.
 
+7. **İkinci yayın (`yayin/istanbul-2.sql`).** `istanbul-durum` cevabındaki `s` veritabanının düzenidir: 2 ise yeni işler açılır, yoksa
+   ya da 1 ise yeni düğmeler hiç görünmez. Yeni türler: `ev-sec` (`semt` = Ferhat'ın evi, `konan` = Volkan'ınki) · `al` (`semt`, `hedef` = kaç otel) ·
+   `al-geri` (`hedef` = alımın kimliği, 10 dakika) · `big-fish` (`hedef` = maç, `semt`) · `eski-sonuc` (`veri`: `n` seri numarası, `f` ve `v` skor, `d` set değeri, `o` ödendi, `s?` süren seri) ·
+   `eski-sonuc-sil` ve `eski-odendi` (`hedef` = kayıt). `semt`, `otel`, `duello*` artık yeni kayıt olarak kabul edilmez; eski kayıtlar okunur.
+
 ### Ortak canlı maç (yetenek: `canli`)
 
 Bir maç, iki panel. Kurallar `src/ortak/istanbul/canli.ts`'te ve aynısı `yayin/istanbul.sql`'de; panel sunucusu kural bilmez, yalnız
@@ -135,6 +140,8 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
 
 - Modül maçta 0,9 saniyede bir, maç açık değilken 5 saniyede bir `canli-bak` sorar. Sunucu cevabı önbelleğe almamalı, isteği bekletmemeli (en çok 7 saniye).
 - `ok: false` hata değildir, `neden` ile döner; HTTP 200 verilmeli. Yalnız gerçek hatada (ağ, oturum) 4xx/5xx: modül aynı isteği aynı anahtarla yeniden dener.
+- İkinci yayınla cevaba eklenenler (sunucu olduğu gibi aktarır): `davet` (öbür panel gezegendeyken de görünen çağrı), `duz` (son düzeltme; öbür ekranda haber ve "Geri al"),
+  maçın içinde `m` (maç başı: Büyük Maç, düellolar, özel leg), `panel` (kimin paneli açık). Yeni işler: `sira`, `son-diger`, `duzelt-geri`, `bas-oy`, `teklif`, `teklif-sil`, `itiraz`, `ozel`. Eski panel bilmediği alanı yok sayar.
 - Tablo ve işlevler kurulu değilse ya da sunucu bu üç işlemi bilmiyorsa `canli` bildirilmez; maç hazırlığında yalnız "Tek ekrandan" kalır.
 
 ### Skoru ekrandan okuma (yetenek: `ekran-oku`, `kopru-ev.ts` kendisi bildirir)
@@ -147,9 +154,10 @@ güvenli adres) yetenek bildirilir; telefonda ve eski panelde bildirilmez, seçe
 | `{ is: 'ac', ref }` | kullanıcıya pencere seçtirir, yerleri doğrulatır, okumaya başlar |
 | `{ is: 'ref', ref, ara? }` | oyunun bildiği skor; okuyucu her turu buna göre denetler. `ara`: arada tuşla giriş vardı |
 | `{ is: 'ayar' }` · `{ is: 'kapat' }` | yeniden ayarla · paylaşımı bitir |
+| `{ is: 'tahta', ac, resim }` | izleyicilere tahta: açık mı, görüntü de gitsin mi (kapalıyken yalnız ok adları) |
 
-Ev sahibi modüle yalnız `ekran-olay` gönderir (`OtoOlay`: ok, tur, düzeltme, geri alma, oyun, koptu, döndü, soru). Görüntü modüle hiç gelmez,
-diske yazılmaz, ağa çıkmaz. Kutuların yeri `localStorage`'da `ortak-gezegen:ekran-oku` adıyla durur.
+Ev sahibi modüle yalnız `ekran-olay` gönderir (`OtoOlay`: ok, tur, düzeltme, geri alma, oyun, koptu, döndü, soru, sıra). Görüntü modüle hiç gelmez,
+diske yazılmaz. Ağa yalnız izleyici daveti varken ve düğmesi açıkken **tahtanın kesilmiş karesi** çıkar (aşağıda, `tahta-yaz`); tahta güvenle bulunamazsa o da çıkmaz. Kutuların yeri `localStorage`'da `ortak-gezegen:ekran-oku` adıyla durur.
 Panelin `Permissions-Policy` başlığı `display-capture` iznini kapatmamalı. Kapatmak: `EKRAN_OKU_ACIK = false`.
 
 ### İzleyici sayfası (yetenek: `izleyici`)
@@ -158,6 +166,20 @@ Panel `ev-sahibi/izleyici-sunucu.ts` işlevini `/izle` altında sunar; sayfa dos
 `izleyici-davet` → `{ baglanti, kapanir }`, `izleyici-yay` → canlı skoru yazar ve sayıları döner, `izleyici-kapat` → iptal.
 Bağlantı `https://<panel>/izle#<22 harflik kod>` biçimindedir; kod sunucuda yalnız SHA-256 özetiyle durur. Yetenek bildirilmezse
 davet düğmesi hiç görünmez.
+
+İkinci yayın (`istanbul-2.sql` ister; yoksa hepsi sessizce kapalıdır, davet ve skor sürer):
+
+| İşlem | İstek | Ne yapar |
+|---|---|---|
+| `izleyici-yay` | `yayin?` | cevaba `b`, `izleyen` (kim izliyor), `mesaj`, `tahta: { kapali, var, resim }` eklenir |
+| `izleyici-davetiye` | `yatay`, `dikey`, `saat?` | davetiye görselleri (JPEG, base64); bağlantı `/izle?d=<görsel kodu>#<davet kodu>` olur |
+| `davetiye-liste` · `davetiye-oku` · `davetiye-yaz` | | Ferhat'ın yüklediği arka plan görselleri |
+| `izleyici-mesaj` | `{ n?, dur }` | `n`: o izleyiciyi sustur · `n` yok: bütün mesajları kapat |
+| `izleyici-tahta` | `{ dur }` | tahta görüntüsünü kapat ya da aç (iki oyuncu da) |
+| `tahta-yaz` | `{ veri, ok, sil? }` | **modül çağıramaz**; ekranı okuyan ev sahibi yollar. WebP ya da JPEG, en çok 60 KB; başka biçim reddedilir |
+
+Açık sayfanın yolları: `/izle/bak` (`s` bildiği sürüm, `m` son mesaj, `t` elindeki kare; yalnız yenileri gelir) · `/izle/sec` · `/izle/mesaj` · `/izle/cik` ·
+`/izle/tahta` (son kare ya da 204) · `/izle/d/<görsel kodu>[-dikey].jpg`. Skor ve kare her davet için tek kez okunur, izleyici sayısı veritabanını yormaz.
 
 ### Sokak görüntüsü (yetenek: `sokak`, `kopru-ev.ts` kendisi bildirir)
 

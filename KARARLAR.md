@@ -188,3 +188,25 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - "Bu maç kira iki kat" gibi kartlar o geceki kiraya çevrildi.
 - Kartta "Bugün" bu sabah kasaya giren tutardır (vergi düşülmüş). İlk kiradan önce yerine "Bu gece" beklenen tutar yazar.
 - "Sen yokken" toplamı cihaz başınadır: o cihazın son gördüğü olaydan sonrası.
+
+## İzleyici davetiyesi ve mesajlar
+- **Davetiyenin adresi ayrı bir kod taşır:** bağlantıda `?d=` görsel kodu, `#` sonrasında davet kodu var. WhatsApp önizlemesi yalnız görseli alır, maça giremez.
+- **Televizyondaki karekod davetiyesizdir:** okutan doğrudan maça gelir, karekod da seyrek ve kolay okunur kalır.
+- **Mesajı yalnız taraf seçen izleyici yazar.** 60 harf, 8 saniyede bir, dakikada 5. Bağlantı, telefon, e-posta, küfür ve emoji geçmez. Reddedilen mesajın nedeni kısa söylenir, küfürde yalnız "Gönderilemedi." yazar.
+- Baloncuklar skora, tahtaya ve tuşlara hiç girmez; kutlama ya da kart çıkınca bekler.
+
+## İzleyicilere tahta görüntüsü
+- **Karar Ferhat'ın.** Şartların içeriği üçüncü kişilere dağıtmayı kısıtladığı ve hesabın kapatılabileceği kendisine söylendi; "yap, bir şey olmaz" dedi. Karar onundur.
+- Kaynak yalnız ekran okumanın pencere görüntüsüdür. Autodarts'ın sunucusuna, adresine ya da hesabına bağlanılmaz.
+- **Rakam çemberi gönderilmez:** çemberin üstüne binen koyu bir bildirim tahtadan güvenle ayrılamadı. Görüntü çift halkasının dışından kesilir, rakamları sayfa kendisi yazar.
+- Tahta her karede denetlenir. Üstüne bir şey binmişse o kare atlanır, eskisi kalır; bulunamazsa hiçbir şey gitmez.
+- Okunan ok adı ancak bütün harfleri güvenle okunduysa ve üç okun toplamı tur puanını tutuyorsa yazılır. Yoksa boş çizgi kalır.
+- Kapatılınca görüntü silinir, okların adı gitmeye devam eder; izleyici sade tahta görür.
+- Genel kapatma: `src/ortak/kopruTipleri.ts` içinde `TAHTA_YAYINI_ACIK = false`.
+
+## Kademeli kutlamalar
+- 180'in altındaki kademeler yalnız ekranın üst bölümünde (şehir alanı) olur; skor hep okunur. Bütün ekranı yalnız 180 kaplar.
+- Kademe başlarken şehir hafifçe kararır; yoksa gece ışıkları gösteriyi bastırıyordu.
+- 170 atılınca kendi gösterisi (Big Fish) sürer, 160–179 kademesi onun yerine geçmez.
+- Üç çeşit sırayla döner; ikisi art arda aynı olmaz.
+
