@@ -22,6 +22,7 @@ import { SahneAyarlari } from './arayuz/SahneAyarlari';
 import { Bulutlar, bulutHazirla } from './arayuz/Bulutlar';
 import { DunyaDurumu, type DunyaDurum } from './arayuz/DunyaDurumu';
 import { Istanbul } from './istanbul/arayuz/Istanbul';
+import { girisIzi, kartiBosalt, telefonMu } from './ortak/telefon';
 import { useOrtak } from './istanbul/mac/useOrtak';
 import { DavetKarti, DavetListesi, useDavetler } from './istanbul/mac/Davetler';
 import './stiller.css';
@@ -119,7 +120,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
   kontrol.minDistance = gezegen.R * 1.2;
   kontrol.addEventListener('start', () => { dokundu = true; });
 
-  const boyut = () => { const w = kap.clientWidth || 1, y = kap.clientHeight || 1; renderer.setSize(w, y, false); kamera.aspect = w / y; kamera.updateProjectionMatrix(); if (genis && !dokundu && !ucus && kontrol.enabled) genisPlan(); };
+  const boyut = () => { if (duruyor && telefonMu()) return; const w = kap.clientWidth || 1, y = kap.clientHeight || 1; renderer.setSize(w, y, false); kamera.aspect = w / y; kamera.updateProjectionMatrix(); if (genis && !dokundu && !ucus && kontrol.enabled) genisPlan(); };
   boyut(); if (!genis) gezegeneDon();
   const ro = new ResizeObserver(boyut); ro.observe(kap);
 
@@ -150,7 +151,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
     },
     gezegeneDon,
     yakinda: (id) => gezegen.yakinda(id),
-    duraklat(v) { if (duruyor === v) return; duruyor = v; renderer.domElement.style.visibility = v ? 'hidden' : ''; if (!v) { once = performance.now(); requestAnimationFrame(dongu); } },
+    duraklat(v) { if (duruyor === v) return; duruyor = v; renderer.domElement.style.visibility = v ? 'hidden' : ''; if (telefonMu()) { if (v) { kartiBosalt(sahne); renderer.setSize(2, 2, false); } else boyut(); } if (!v) { once = performance.now(); requestAnimationFrame(dongu); } },
     ayarla(yeni) { sahne.remove(gezegen.kok, ates.kok); const gece = gezegen.gece(); gezegen.birak(); ates.birak(); A = yeni; kur(); gezegen.geceAyarla(gece > 0.5, true); },
     olay: {},
     birak() { bitti = true; ro.disconnect(); kontrol.dispose(); gezegen.birak(); ates.birak(); dunya?.birak(); renderer.dispose(); renderer.domElement.remove(); },
@@ -231,7 +232,9 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
   // Ortak canlı maç burada yoklanır: davet gezegendeyken, İstanbul kapalıyken de görünür
   const ben = ev.ben.trim().toLocaleLowerCase('tr') === 'volkan' ? 'volkan' as const : 'ferhat' as const, ortak = useOrtak(ben, istVar), [macta, setMacta] = useState(false), davetler = useDavetler(ortak, ben, macta), [davetAcik, setDavetAcik] = useState(false), [giris, setGiris] = useState<{ id: number; izle: boolean } | null>(null);
   const istanbul = asama === 'yukle' || asama === 'sehir' || asama === 'kapan', kisayol = useRef<HTMLButtonElement>(null), odakla = useRef(false);
+  // Telefonda giriş izi şehir kurulmadan önce yazılır (çocuk bileşenin etkisi bundan önce çalıştığı için kapandi içinde)
   useEffect(() => { motor.current?.duraklat(istanbul); }, [istanbul]);
+  useEffect(() => { if (!telefonMu()) return; if (asama === 'kapan') { girisIzi.bitir(); return; } if (asama !== 'sehir') return; const z = setTimeout(() => girisIzi.bitir(), 25_000); return () => clearTimeout(z); }, [asama]);
   // Dünya sahne açıldıktan sonra yüklenir; ilk açılışı yavaşlatmaz
   useEffect(() => {
     if (!istVar || asama !== 'yok') return; let birakildi = false;
@@ -244,7 +247,7 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
     // bulutlar uçuşun ikinci yarısında kapanır; şehir, perde tamamen kapanınca kurulur
     setTimeout(() => setBulut({ kapali: true, gece }), dunyaVar ? (UCUS_SN - 1.25) * 1000 : 0); void m.uc('git', false);
   }, [asama, az, dunyaVar]);
-  const kapandi = () => { if (asama === 'git') { setIlerleme(null); setAsama('yukle'); } else if (asama === 'kapan') { const m = motor.current!; setAsama('don'); odakla.current = true; const bitis = m.uc('don', az); requestAnimationFrame(() => requestAnimationFrame(() => setBulut((b) => b && { ...b, kapali: false }))); void bitis.then(() => setAsama('yok')); } };
+  const kapandi = () => { if (asama === 'git') { if (telefonMu()) { girisIzi.basla(); motor.current?.duraklat(true); } setIlerleme(null); setAsama('yukle'); } else if (asama === 'kapan') { const m = motor.current!; setAsama('don'); odakla.current = true; const bitis = m.uc('don', az); requestAnimationFrame(() => requestAnimationFrame(() => setBulut((b) => b && { ...b, kapali: false }))); void bitis.then(() => setAsama('yok')); } };
   const acilis = useCallback((d: number | 'bitti') => { if (d !== 'bitti') { setIlerleme((i) => (i === null && d === 0 ? null : d)); return; } setIlerleme(null); setAsama((a) => (a === 'yukle' ? 'sehir' : a)); setBulut((b) => b && { ...b, kapali: false }); }, []);
   const sehirdenDon = () => { if (asama !== 'sehir') return; setAsama('kapan'); setBulut({ kapali: true, gece: motor.current!.gece() }); };
   const davetGir = (izle: boolean) => { const id = ortak?.mac?.id; if (!id) return; setDavetAcik(false); setGiris({ id, izle }); istanbulaUc(); };
