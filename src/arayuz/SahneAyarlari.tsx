@@ -6,10 +6,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { kopru } from '../kopru';
 import { SAHNE_ANAHTARLARI, VARSAYILAN, type SahneAnahtar } from '../ortak/sahne';
-import type { DurumDTO, SahneGecmis } from '../ortak/kopruTipleri';
+import { PANEL_DUZENI, type DurumDTO, type IslemCevap, type SahneGecmis } from '../ortak/kopruTipleri';
 
 const zaman = (iso: string) => { try { return new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }); } catch { return iso; } };
 const ISLEM: Record<string, string> = { ekle: 'ilk kayıt', degistir: 'değiştirdi', geri_al: 'geri aldı' };
+
+/** Oyunun sürümü ve "Sürümü güncelle" */
+function Surum() {
+  const [s, setS] = useState<IslemCevap['surum-bak'] | 'eski' | null>(null), [not, setNot] = useState(''), [mesgul, setMesgul] = useState(false);
+  useEffect(() => { void kopru.istek('surum-bak', {}).then(setS).catch(() => setS('eski')); }, []);
+  const guncelle = async () => {
+    setMesgul(true); setNot('');
+    try { const c = await kopru.istek('surum-gec', {}); if (c.yeni) { setNot('Yeni sürüm açılıyor…'); return; } const b = await kopru.istek('surum-bak', {}); setS(b); setNot(b.guncel ? 'En yeni sürümdesin.' : 'Yayın adresine ulaşılamadı, biraz sonra yeniden dene.'); } catch (e) { setNot((e as Error).message || 'Olmadı, tekrar dene.'); }
+    setMesgul(false);
+  };
+  if (!s) return null; const eskiPanel = s === 'eski' || s.panel < PANEL_DUZENI;
+  return (
+    <section className="og-surum" aria-label="Oyunun sürümü">
+      {s !== 'eski' && <p><span>Oyun sürümü {s.calisan}{s.guncel && s.guncel !== s.calisan && !s.sabit ? <b> · yeni sürüm var: {s.guncel}</b> : null}</span><button type="button" className="ok-dugme ok-kucuk" disabled={mesgul || s.sabit} onClick={() => void guncelle()}>Sürümü güncelle</button></p>}
+      {eskiPanel && <p className="og-hata">Panelinin kendi parçası eski, yeni özelliklerin bir kısmı görünmez. Panelin bir kez güncellenmesi gerekiyor.</p>}
+      {not && <p className="og-bilgi" role="status">{not}</p>}
+    </section>
+  );
+}
 
 export function SahneAyarlari({ onKapat }: { onKapat: () => void }) {
   const [anahtar, setAnahtar] = useState<SahneAnahtar>('gezegen');
@@ -59,6 +78,7 @@ export function SahneAyarlari({ onKapat }: { onKapat: () => void }) {
         <h2>🎨 Sahne ayarları</h2>
         <button type="button" className="ok-dugme ok-kucuk" onClick={onKapat}>Kapat</button>
       </header>
+      <Surum />
       <select value={anahtar} onChange={(e) => setAnahtar(e.target.value as SahneAnahtar)} aria-label="Ayar">
         {SAHNE_ANAHTARLARI.map((a) => <option key={a} value={a}>{a}</option>)}
       </select>

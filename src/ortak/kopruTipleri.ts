@@ -67,6 +67,8 @@ export type IslemVeri = {
   'sahne-gecmis': { anahtar?: string };
   'sahne-geri-al': { gecmisId: number };
   'yerel-yaz': { anahtar: string; deger: string | null };
+  /** Ev sahibi yanıtlar, sunucuya gitmez. bak: çalışan ve yayındaki sürüm · gec: yayındaki sürümle yeniden açar */
+  'surum-bak': Record<string, never>; 'surum-gec': Record<string, never>;
   /** Yayın adresindeki sürümün varlık listesinde (varliklar.json) adı geçen dosya; ev sahibinin içinde biter, sunucuya gitmez */
   varlik: { ad: string };
   'istanbul-durum': { surum?: string };
@@ -110,6 +112,7 @@ export type IslemCevap = {
   'dart-oyuncu': unknown; 'dart-mac': unknown; 'dart-odendi': unknown; 'dart-seri-odendi': unknown; 'dart-sil': unknown;
   'sahne-degistir': SahneBilgi; 'sahne-gecmis': SahneGecmis[]; 'sahne-geri-al': SahneBilgi;
   'yerel-yaz': unknown;
+  'surum-bak': { calisan: string; /** yayın adresine ulaşılamadıysa null */ guncel: string | null; sabit: boolean; /** panelin kendi parçasının düzeni (PANEL_DUZENI) */ panel: number }; 'surum-gec': { yeni: boolean };
   varlik: ArrayBuffer;
   'istanbul-durum': { surum: string; hamleler: Hamle[]; ben: Taraf; /** veritabanı düzeni: 2 = istanbul-2.sql çalıştırılmış; yoksa 1 ve yeni hamle düğmeleri görünmez */ s?: number; olaylar?: SehirOlayi[]; /** sunucunun saati (ms): ay sonu ve süreli etkiler iki tarafta aynı anda işler */ simdi?: number; /** gerçek hava (saatlik); yalnız görüntü, kurallara girmez */ hava?: HavaDTO | null } | { surum: string; degismedi: true };
   'istanbul-hamle': { id: number };
@@ -127,7 +130,9 @@ export type IslemCevap = {
 /** Tahta görüntüsünün genel kapatma satırı: false ise izleyicilere hiç görüntü gitmez, düğmesi de görünmez */
 export const TAHTA_YAYINI_ACIK = true;
 export type Islem = keyof IslemVeri;
-export const ISLEMLER: Islem[] = ['yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 'plan-basla', 'plan-beklet', 'plan-paylas', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
+/** Panelin kendi parçasının (kopru-ev.ts ve sunucu işlemleri) düzeni. Oyun yeni bir panel işlemi isteyince bir artırılır; eski panelde ayarlar bunu söyler. 3: ileri tarihli davetiye */
+export const PANEL_DUZENI = 3;
+export const ISLEMLER: Islem[] = ['surum-bak', 'surum-gec', 'yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 'plan-basla', 'plan-beklet', 'plan-paylas', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'canli-ac', 'canli-bak', 'canli-yaz'];
 
 // ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
 /** 1 Ferhat, 2 Volkan */

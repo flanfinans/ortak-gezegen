@@ -190,6 +190,10 @@ Python karşılığı değişince `testler/istanbul_vektor_testi.py` geçmelidir
 
 ## Sürüm seçimi ve geri dönüş
 
+Ayarlardaki "Sürümü güncelle" düğmesi `surum-bak` ve `surum-gec` işlemlerini kullanır; ikisini de `kopru-ev.ts` yanıtlar, sunucuya gitmez.
+Düğme oyunun kendisini yeniler. Panelin kendi parçasını (bu klasördeki dosyalar ve sunucu işlemleri) uzaktan **değiştirmez**: dışarıdan gelen kod panelin
+sunucusunda kendiliğinden çalışmamalı. Oyun yeni bir panel işlemi isteyince `PANEL_DUZENI` artar ve ayarlarda "panelin bir kez güncellenmeli" yazar.
+
 1. Panelin sunucusu sürüm sabitlediyse yalnızca o açılır.
 2. Değilse `kanal.json`'daki `guncel` → bu tarayıcıda en son çalışan → `gecmis` sırasıyla denenir.
 3. Bekleme iki aşamalıdır: çerçeve 15 sn içinde `yuklendi` demeli; sonra sahnenin kurulması için 90 sn beklenir (telefon,

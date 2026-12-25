@@ -17,6 +17,7 @@ html, body { margin: 0; height: 100%; background: #03050f; overflow: hidden; fon
 .og-gecmis { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 220px; border-top: 1px solid rgba(160, 170, 255, 0.16); }
 .og-gecmis li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(160, 170, 255, 0.08); }
 .og-gecmis small { color: #8b93b8; }
+.og-surum { border-bottom: 1px solid rgba(160, 170, 255, 0.2); padding-bottom: 10px; } .og-surum p { margin: 0; } .og-surum p + p { margin-top: 6px; } .og-surum p:first-child:not(.og-hata) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .og-ayar-ac { position: absolute; z-index: 4; right: 10px; top: 10px; }
 .ok-telsiz, .ok-arac, .ok-kart, .ok-durum, .ok-telsiz-ac { position: absolute; z-index: 4; background: rgba(14, 16, 32, 0.84); border: 1px solid rgba(160, 170, 255, 0.2); border-radius: 12px; color: #eef0ff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-family: var(--font-anthropic-sans); }
 .ok-telsiz { left: 10px; top: 54px; width: min(280px, calc(100% - 20px)); max-height: calc(100% - 230px); min-height: 150px; display: flex; flex-direction: column; }

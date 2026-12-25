@@ -27,7 +27,7 @@
  *
  * Çerçeveden bağımsızdır (React gerekmez). Kullanım: KOPRU.md.
  */
-import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
+import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, PANEL_DUZENI, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
 import { CERCEVE_CSP as CSP } from './cerceve';
 import { ekranOkunabilir, ekranOkuyucu } from './ekran-oku';
 
@@ -48,7 +48,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: 'tahta-yaz' | Exclude<Islem, 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: 'tahta-yaz' | Exclude<Islem, 'surum-bak' | 'surum-gec' | 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -108,6 +108,14 @@ g({tip:'yuklendi'})})();`;
 const sonCalisanOku = () => { try { return localStorage.getItem(SON_CALISAN); } catch { return null; } };
 const sonCalisanYaz = (s: string) => { try { localStorage.setItem(SON_CALISAN, s); } catch { /* özel mod */ } };
 
+/** Yayındaki sürüm (panel sabitlediyse o); ulaşılamazsa null */
+async function guncelSurum(a: EvAyar): Promise<string | null> {
+  if (a.sabitSurum) return a.sabitSurum;
+  try {
+    const r = await fetch(`${a.adres}kanal.json?t=${Date.now()}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), k = r.ok ? ((await r.json()) as { guncel?: unknown }) : null;
+    return typeof k?.guncel === 'string' && SURUM_KALIBI.test(k.guncel) ? k.guncel : null;
+  } catch { return null; }
+}
 async function adaylar(a: EvAyar): Promise<string[]> {
   if (a.sabitSurum) return [a.sabitSurum];
   const liste: string[] = [];
@@ -377,6 +385,12 @@ export function ortakGezegenAc(a: EvAyar) {
     const id = m.id, islem = m.islem as Islem;
     if (!ISLEMLER.includes(islem)) { cevap(id, false, 'Bu işleme izin yok.'); return; }
     if (!veriGecerli(m.veri, GORSELLI.has(islem) ? GORSEL_AZAMI : VERI_AZAMI)) { cevap(id, false, 'İstek geçersiz ya da çok büyük.'); return; }
+    if (islem === 'surum-bak' || islem === 'surum-gec') {
+      const calisan = surum, guncel = await guncelSurum(a), yeni = !!guncel && guncel !== calisan;
+      if (islem === 'surum-bak') { cevap(id, true, { calisan, guncel, sabit: !!a.sabitSurum, panel: PANEL_DUZENI }); return; }
+      cevap(id, true, { yeni }); if (yeni) setTimeout(() => { if (!bitti && surum === calisan) yeniden(); }, 250); // önce cevap gitsin
+      return;
+    }
     if (islem === 'yerel-yaz') {
       const { anahtar, deger } = m.veri as { anahtar?: unknown; deger?: unknown };
       if (typeof anahtar !== 'string' || !/^[a-z0-9_:-]{1,40}$/i.test(anahtar) || (deger !== null && (typeof deger !== 'string' || deger.length > YEREL_AZAMI.deger))) { cevap(id, false, 'Geçersiz değer.'); return; }
@@ -411,6 +425,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   addEventListener('message', dinle);
 
+  const yeniden = () => { surum = ''; void adaylar(a).then((l) => { sira = l; sonraki('yeniden'); }); };
   void adaylar(a).then((l) => { if (bitti) return; sira = l; if (!l.length) a.durum?.('hata', 'Ortak gezegenin yayın adresine ulaşılamadı.'); else sonraki('başlangıç'); });
 
   return {
@@ -419,7 +434,7 @@ export function ortakGezegenAc(a: EvAyar) {
     /** Çalışan sürüm ('' : henüz yok) */
     surum: () => (hazir ? surum : ''),
     /** Yeniden dene (hata ekranından) */
-    yeniden() { surum = ''; void adaylar(a).then((l) => { sira = l; sonraki('yeniden'); }); },
+    yeniden,
     birak() { bitti = true; removeEventListener('message', dinle); document.removeEventListener('visibilitychange', gorunum); sokakKarti?.remove(); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
   };
 }
