@@ -3,7 +3,7 @@
  *   node scripts/panel-esitle.mjs <panel klasörü>            → yazar
  *   node scripts/panel-esitle.mjs <panel klasörü> --denetle  → yalnız karşılaştırır (farklıysa hata)
  * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, ekran-oku.js, kopruTipleri.js} (ve static/ eşleri),
- * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json}, izle/{izle.js, izle.css} (dist/ klasöründen: önce npm run derle).
+ * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json, komsular.json}, izle/{izle.js, izle.css} (dist/ klasöründen: önce npm run derle).
  * İzleyici sayfası panelin adresinde çalıştığı için kodu dışarıdan indirilmez, panele bu kopyayla girer. Başka hiçbir dosyaya dokunmaz.
  */
 import { execFileSync } from 'node:child_process';
@@ -41,6 +41,6 @@ if (!existsSync('dist/izle.js') || !existsSync('dist/izle.css')) { console.error
 if (!denetle) for (const k of ['istanbul_veri', 'ek/izle', 'static/izle']) await mkdir(`${panel}/${k}`, { recursive: true });
 for (const ad of ['izle.js', 'izle.css']) for (const kok of ['ek', 'static']) await yaz(`${panel}/${kok}/izle/${ad}`, await readFile(`dist/${ad}`, 'utf8'));
 await yaz(`${panel}/istanbul_kurallar.py`, await readFile('ev-sahibi/istanbul_kurallar.py', 'utf8'));
-for (const ad of ['oranlar.json', 'semtler.json']) await yaz(`${panel}/istanbul_veri/${ad}`, await readFile(`src/ortak/istanbul/${ad}`, 'utf8'));
+for (const ad of ['oranlar.json', 'semtler.json', 'komsular.json']) await yaz(`${panel}/istanbul_veri/${ad}`, await readFile(`src/ortak/istanbul/${ad}`, 'utf8'));
 if (denetle && farkli) process.exit(1);
 console.log(farkli ? `${farkli} dosya ${denetle ? 'farklı' : 'yenilendi'}.` : 'Panel kopyaları güncel.');
