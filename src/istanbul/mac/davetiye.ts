@@ -8,6 +8,8 @@ import { GORSEL_AZAMI, gunYazi, saatYazi, type GorselAd } from '../../ortak/ista
 import type { Taraf } from '../../ortak/istanbul/kurallar';
 
 export type Davetiye = { yatay: string; dikey: string };
+/** Çizim değişince artar: önceden hazırlanmış ileri tarihli davetiyelerin görseli bir kez yenilenir */
+export const CIZIM = 2;
 /** Altın şeridin yeri: hazır görseller de aynı düzendedir, ileri tarihli davetiyede üstüne iki satır yazılır: maçın günü ve saati, altında "Tıkla ve izle" */
 const SERIT = { yatay: [366, 519, 468, 72], dikey: [240, 1192, 600, 84] } as const, TARIHLI_SERIT = { yatay: [366, 508, 468, 94], dikey: [240, 1184, 600, 112] } as const;
 export const BOY = { yatay: [1200, 630], dikey: [1080, 1350] } as const;
@@ -59,6 +61,23 @@ function oyuncu(x: CanvasRenderingContext2D, k: Taraf, r: ImageBitmap | null, X:
   }
   x.drawImage(c, X, Y);
 }
+/** Renkler fotoğraftaki oklarla aynı: Ferhat'ın kanadı siyah, Volkan'ınki kırmızı; gövde pirinç, sap siyah. Yandan uçan dart oku: ucu (X, Y) noktasında, sağa bakar; yon −1 sola çevirir. boy: uçtan kanada */
+function ok(x: CanvasRenderingContext2D, X: number, Y: number, boy: number, yon: 1 | -1, egim: number, kanat: string, koyu: string, kenar: string) {
+  x.save(); x.translate(X, Y); x.scale(yon * boy, boy); x.rotate(egim); x.shadowBlur = 0; const yol = (...n: [number, number][]) => { x.beginPath(); n.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); };
+  // hız izi
+  for (const [y, u, s] of [[-0.075, 0.22, 0.34], [0.004, 0.3, 0.46], [0.085, 0.18, 0.3]] as const) { const g = x.createLinearGradient(-1.02, 0, -1.02 - u, 0); g.addColorStop(0, `rgba(212,175,106,${s})`); g.addColorStop(1, 'rgba(212,175,106,0)'); x.fillStyle = g; x.fillRect(-1.02 - u, y - 0.006, u, 0.012); }
+  const metal = (y: number, a: string, b: string, c: string) => { const g = x.createLinearGradient(0, -y, 0, y); g.addColorStop(0, a); g.addColorStop(0.42, b); g.addColorStop(1, c); return g; };
+  yol([0, 0], [-0.21, -0.014], [-0.21, 0.014]); x.fillStyle = metal(0.012, '#fbfbf7', '#d8dad8', '#7d8280'); x.fill();
+  yol([-0.2, -0.018], [-0.25, -0.044], [-0.5, -0.044], [-0.55, -0.02], [-0.55, 0.02], [-0.5, 0.044], [-0.25, 0.044], [-0.2, 0.018]); x.fillStyle = metal(0.044, '#8d744c', '#f0dcb4', '#5a4526'); x.fill(); x.fillStyle = 'rgba(16,24,22,.62)'; for (let i = 0; i < 9; i++) x.fillRect(-0.275 - i * 0.026, -0.044, 0.01, 0.088);
+  yol([-0.55, -0.017], [-0.8, -0.015], [-0.8, 0.015], [-0.55, 0.017]); x.fillStyle = metal(0.017, '#59615f', '#8b9391', '#14191a'); x.fill();
+  for (const s of [-1, 1]) { yol([-0.72, 0], [-0.8, s * 0.13], [-0.97, s * 0.15], [-1.02, s * 0.1], [-0.98, 0]); const g = x.createLinearGradient(0, 0, 0, s * 0.15); g.addColorStop(0, koyu); g.addColorStop(1, kanat); x.fillStyle = g; x.fill(); x.lineWidth = 0.011; x.strokeStyle = kenar; x.stroke(); }
+  x.fillStyle = 'rgba(10,14,13,.75)'; x.fillRect(-0.99, -0.007, 0.27, 0.014); x.restore();
+}
+/** Dikey davetiyede adların arasındaki iki ok; hazır görselde oradaki "karşı" yazısının üstü kendi zemin rengiyle kapanır (zemin düz değilse dokunulmaz) */
+export function oklar(x: CanvasRenderingContext2D, hazir: boolean) {
+  if (hazir) { const r = [[455, 1100], [625, 1100], [455, 1178], [625, 1178], [540, 1092]].map(([a, b]) => x.getImageData(a, b, 1, 1).data); if (r.some((q) => [0, 1, 2].some((i) => Math.abs(q[i] - r[0][i]) > 14))) return; x.fillStyle = `rgb(${r[0][0]},${r[0][1]},${r[0][2]})`; x.fillRect(458, 1098, 164, 83); }
+  ok(x, 531, 1137, 132, 1, -0.05, '#1b1e20', '#050607', 'rgba(226,226,218,.8)'); ok(x, 549, 1137, 132, -1, -0.05, '#c3172c', '#7c0c1a', 'rgba(255,196,196,.55)');
+}
 function serit(x: CanvasRenderingContext2D, yon: Yon, gun: string | null) {
   const dik = yon === 'dikey', orta = BOY[yon][0] / 2; x.shadowBlur = 0; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   const yaz = (s: string, y: number, font: string, w: number) => { x.font = `${font} ${DUZ}`; x.fillStyle = YESIL; x.fillText(s, orta, y, w - 32); };
@@ -79,7 +98,7 @@ export function davetiyeCiz(yon: Yon, final: boolean, f: ImageBitmap | null, v: 
   if (dik) { x.letterSpacing = '7px'; yaz('DAVETLİSİNİZ', W / 2 + 3, 113, `500 28px ${DUZ}`, ALTIN); x.letterSpacing = '0px'; yaz('İstanbul Dart', W / 2, 212, `600 94px ${SERIF}`, KREM, 900); yaz('Şampiyonası', W / 2, 310, `600 94px ${SERIF}`, KREM, 900); if (final) yaz('Final Maçı', W / 2, 402, `italic 600 58px ${SERIF}`, ALTIN); }
   else { yaz('İstanbul Dart Şampiyonası', W / 2, 88, `600 66px ${SERIF}`, KREM, 900); if (final) yaz('Final Maçı', W / 2, 136, `italic 600 42px ${SERIF}`, ALTIN); }
   serit(x, yon, saat === null ? null : tarihli(saat));
-  if (dik) { yaz('Ferhat', 226, 1160, `600 80px ${SERIF}`, KREM, 300); yaz('Volkan', W - 230, 1160, `600 80px ${SERIF}`, KREM, 300); yaz('karşı', W / 2, 1160, `italic 500 50px ${SERIF}`, ALTIN); } else { yaz('Ferhat', 190, 579, `600 66px ${SERIF}`, KREM, 300); yaz('Volkan', W - 190, 579, `600 66px ${SERIF}`, KREM, 300); }
+  if (dik) { yaz('Ferhat', 226, 1160, `600 80px ${SERIF}`, KREM, 300); yaz('Volkan', W - 230, 1160, `600 80px ${SERIF}`, KREM, 300); oklar(x, false); } else { yaz('Ferhat', 190, 579, `600 66px ${SERIF}`, KREM, 300); yaz('Volkan', W - 190, 579, `600 66px ${SERIF}`, KREM, 300); }
   return c;
 }
 
@@ -89,7 +108,7 @@ export async function davetiyeHazirla(final: boolean, saat: number | null = null
   const l = await kopru.istek('davetiye-liste', {}), imza = JSON.stringify([l, final, saat]); if (sakli?.imza === imza) return sakli.v;
   const v = (async () => {
     const an = (ad: GorselAd) => l.find((g) => g.ad === ad)?.an ?? 0, foto = Math.max(an('ferhat'), an('volkan')), oku = async (ad: GorselAd) => (an(ad) ? (await kopru.istek('davetiye-oku', { ad })).veri : null); let r: Promise<(ImageBitmap | null)[]> | null = null;
-    const yap = async (yon: Yon) => { const ad = `${yon}${final ? '-final' : ''}` as GorselAd, h = an(ad) > foto ? await oku(ad) : null; if (h) { if (saat === null) return h; const [w, b] = BOY[yon], [c, x] = tuval(w, b); x.drawImage(await bitmap(h), 0, 0, w, b); serit(x, yon, tarihli(saat)); return jpeg(c, yon === 'yatay' ? GORSEL_AZAMI.yatay : GORSEL_AZAMI.diger); } r ??= Promise.all((['ferhat', 'volkan'] as const).map(async (k) => { const b = await oku(k); return b ? bitmap(b) : null; })); const [f, v2] = await r; return jpeg(davetiyeCiz(yon, final, f, v2, saat), yon === 'yatay' ? GORSEL_AZAMI.yatay : GORSEL_AZAMI.diger); };
+    const yap = async (yon: Yon) => { const ad = `${yon}${final ? '-final' : ''}` as GorselAd, h = an(ad) > foto ? await oku(ad) : null; if (h) { if (saat === null && yon === 'yatay') return h; const [w, b] = BOY[yon], [c, x] = tuval(w, b); x.drawImage(await bitmap(h), 0, 0, w, b); if (yon === 'dikey') oklar(x, true); if (saat !== null) serit(x, yon, tarihli(saat)); return jpeg(c, yon === 'yatay' ? GORSEL_AZAMI.yatay : GORSEL_AZAMI.diger); } r ??= Promise.all((['ferhat', 'volkan'] as const).map(async (k) => { const b = await oku(k); return b ? bitmap(b) : null; })); const [f, v2] = await r; return jpeg(davetiyeCiz(yon, final, f, v2, saat), yon === 'yatay' ? GORSEL_AZAMI.yatay : GORSEL_AZAMI.diger); };
     return { yatay: await yap('yatay'), dikey: await yap('dikey') };
   })(); sakli = { imza, v }; v.catch(() => { sakli = null; }); return v;
 }

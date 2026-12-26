@@ -1,12 +1,13 @@
 /** İleri tarihli davetiyeler: gün ve saat seçilir, davetiye hazırlanır, bağlantısı şimdiden gönderilir. Maç başlayınca aynı bağlantı o maçı gösterir. */
 import { kopyala, paylasNotu } from './kopyala';
-import { useCallback, useEffect, useState } from 'react';
-import { kopru } from '../../kopru';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { kopru, yerelBellek } from '../../kopru';
 import { ayniGun, gunYazi, PLAN, planAni, saatYazi, type Plan } from '../../ortak/istanbul/izleyici';
 import type { Taraf } from '../../ortak/istanbul/kurallar';
-import { davetiyeHazirla } from './davetiye';
+import { CIZIM, davetiyeHazirla } from './davetiye';
 import { GorselAyari } from './Izleyici';
 
+const YENI = 'ist-plan-cizim';
 /** Tarih kutusu için İstanbul günü: "2026-12-27" */
 const gunKutusu = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(ms);
 const neZaman = (ms: number) => { const t = Date.now(); return `${ayniGun(ms, t) ? 'Bugün' : ayniGun(ms, t + 86_400_000) ? 'Yarın' : gunYazi(ms)}, ${saatYazi(ms)}`; };
@@ -15,6 +16,12 @@ export function Planlar({ ben }: { ben: Taraf }) {
   const [l, setL] = useState<Plan[] | null>(null), [form, setForm] = useState(false), [gun, setGun] = useState(''), [saat, setSaat] = useState('21:00'), [final, setFinal] = useState(false), [mesgul, setMesgul] = useState(''), [not, setNot] = useState(''), [emin, setEmin] = useState(0), [resim, setResim] = useState<{ id: number; veri: string } | null>(null);
   const oku = useCallback(() => kopru.istek('plan-liste', {}).then(setL).catch(() => null), []); // panel ya da veritabanı eskiyse bölüm hiç görünmez
   useEffect(() => { void oku(); const z = setInterval(() => { if (document.visibilityState === 'visible') void oku(); }, 30_000); return () => clearInterval(z); }, [oku]);
+  // Eski çizimle hazırlanmış davetiyelerin görseli bir kez yenilenir; bağlantı aynı kalır
+  const yenilenen = useRef(false);
+  useEffect(() => {
+    if (!l || yenilenen.current) return; const oku2 = (): string[] => { try { const v = JSON.parse(yerelBellek.oku(YENI) ?? '[]') as unknown; return Array.isArray(v) ? v.map(String) : []; } catch { return []; } }, eski = l.filter((p) => !oku2().includes(`${CIZIM}:${p.id}`)); if (!eski.length) return; yenilenen.current = true;
+    void (async () => { for (const p of eski) { const g = await davetiyeHazirla(p.final, p.saat); await kopru.istek('plan-gorsel', { id: p.id, yatay: g.yatay }); await kopru.istek('plan-gorsel', { id: p.id, dikey: g.dikey }); yerelBellek.yaz(YENI, JSON.stringify([...oku2(), `${CIZIM}:${p.id}`].slice(-20))); } })().catch(() => null).finally(() => { yenilenen.current = false; });
+  }, [l]);
   if (!l) return null;
   const is = async (yazi: string, f: () => Promise<string | void>) => { if (mesgul) return; setMesgul(yazi); setNot(''); try { setNot((await f()) || ''); } catch (e) { setNot((e as Error).message || 'Olmadı, tekrar dene.'); } finally { setMesgul(''); } };
   const an = planAni(gun, saat), hazirla = () => is('Davetiye hazırlanıyor', async () => {

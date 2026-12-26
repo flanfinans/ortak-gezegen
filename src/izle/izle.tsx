@@ -144,7 +144,7 @@ function Sayfa({ kod }: { kod: string }) {
 const saatEki = (ms: number) => { const d = new Date(ms), n = d.getUTCMinutes() || (d.getUTCHours() + 3) % 24, S = ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'], O: Record<number, string> = { 0: 'da', 10: 'da', 20: 'de', 30: 'da', 40: 'ta', 50: 'de' }; return n % 10 ? S[n % 10] : O[n]; };
 /** Önce davetiye, üstünde büyük "Canlı izle"; davetiyeyi bir kez geçen aynı davette doğrudan skora gelir */
 function Davetiye({ d, onGec }: { d: string; onGec: () => void }) {
-  return <main className="iz-davetiye" onClick={onGec}><picture><source media="(min-aspect-ratio: 1/1)" srcSet={`/izle/d/${d}.jpg`} /><img src={`/izle/d/${d}-dikey.jpg`} alt="İstanbul Dart Şampiyonası, Ferhat karşı Volkan" onError={onGec} /></picture><button type="button" autoFocus onClick={onGec}>Canlı izle</button></main>;
+  return <main className="iz-davetiye" onClick={onGec}><picture><source media="(min-aspect-ratio: 1/1)" srcSet={`/izle/d/${d}.jpg`} /><img src={`/izle/d/${d}-dikey.jpg`} alt="İstanbul Dart Şampiyonası, Ferhat ve Volkan" onError={onGec} /></picture><button type="button" autoFocus onClick={onGec}>Canlı izle</button></main>;
 }
 function Giris({ kod }: { kod: string }) {
   const d = new URLSearchParams(location.search).get('d') ?? '', [gecti, setGecti] = useState(() => { try { return !KOD.test(d) || sessionStorage.getItem('davetiye') === d; } catch { return !KOD.test(d); } });

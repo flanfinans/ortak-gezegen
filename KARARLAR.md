@@ -251,3 +251,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Volkan'ın gezegeninden gelen alev topunu her seferinde Ferhat'ın gezegeninden kalkan füze havada vurur; top hiç varmaz.
 - 26 Aralık 2026: tuş artık panelin kendi sayfasında bir paylaşma menüsü açar (WhatsApp, fotoğrafla gönder, diğer uygulamalar, kopyala). Eski panel ev sahibinde bağlantı kopyalanır.
 - WhatsApp gibi önizleyicilere yalnız başlık etiketleri olan sade bir sayfa verilir (`izle_sunucu.py` ONIZLEYICI); kayda "önizleyici" yazılır.
+- "Fotoğrafla gönder" fotoğrafı paylaşırken bağlantıyı da kopyalar: AirDrop ve WhatsApp fotoğrafın yanındaki yazıyı düşürüyor.
+- Dikey davetiyede "karşı" yerine birbirine uçan iki dart oku var (Ferhat, 26 Aralık 2026). Hazır görselde yazının üstü kapanıp oklar çizilir; ileri tarihli davetiyelerin görseli bir kez kendiliğinden yenilenir (`CIZIM`).
+- Okların renkleri fotoğraftakilerle aynıdır: Ferhat siyah, Volkan kırmızı, gövdeler pirinç.
+- Planlı maç varsa İstanbul'un üstünde "Sıradaki maç" ilanı durur (`Siradaki.tsx`); saatinden bir saat sonra ya da maç başlayınca kalkar. Eski panelde çıkmaz.
+- Davet bağlantılarının adresi istanbuldarts.com (Natro, Render). `IZLE_ADRESI` ortam değişkeniyle değişir, boş bırakılırsa panelin adresi kullanılır. O adresten yalnız `/izle` açılır.
+- WhatsApp'ta görselin çıkmaması Ferhat'ın telefonundaki "bağlantı önizlemelerini kapat" ayarındandı (26 Aralık 2026).

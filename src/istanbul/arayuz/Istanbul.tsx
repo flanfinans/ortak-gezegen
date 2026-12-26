@@ -26,6 +26,7 @@ import { macAc, macHesapla, macPaketle, type MacOlayi } from '../../ortak/istanb
 import { legeGetir } from '../mac/esitlik';
 import { kaynakBul } from '../mac/kaynak';
 import type { OrtakIstemci } from '../mac/ortak';
+import { SiradakiMac } from '../mac/Siradaki';
 import { DavetListesi, KART as DAVET_KART, type Davetler } from '../mac/Davetler';
 import { ortakOlaylar } from '../mac/ortak';
 import { canliHesap } from '../../ortak/istanbul/canli';
@@ -203,6 +204,7 @@ export function Istanbul({ ev, ortak: ortakGelen, davetler, giris, onMacta, gece
               : ben === 'ferhat' && evDegisir && evHazir && !panel ? <div className="ist-cam ist-cagri"><span><b>{semtBul(durum.evler.ferhat!).ad} ve {semtBul(durum.evler.volkan!).ad}</b><small>Başlangıç semtleri, ilk set oynanana kadar değişebilir</small></span><button type="button" className="ist-dugme" onClick={() => { if (harita) haritaDegis(); setPanel({ tur: 'ev-sec' }); }}>Değiştir</button></div>
               : rakipHak ? <p className="ist-cam ist-cagri"><span><small>{adi(rakip(ben))} ödülünü henüz seçmedi</small></span></p> : null)}
         </div>
+        {davetler && ortak && !ortakMac && !mac && !harita && !sokak && <SiradakiMac yenile={davetAcik} onAc={() => { setPanel(null); setDavetAcik(true); }} />}
         {davetAcik && davetler && !panel && <div className="ist-davetler"><DavetListesi d={davetler} onKapat={() => setDavetAcik(false)} onGir={(v) => { setDavetAcik(false); ortagaGir(v); }} /></div>}
         {yerSemt && !harita && <button type="button" className="ist-yer" onClick={() => semtAc(yerSemt.id, false)}><Isaret kim={durum.semtler[yerSemt.id].sahip} /><b>{yerSemt.ad}</b><span>{yerSemt.ilce}</span></button>}
         {!harita && !panel && <HaberBandi hava={gorunenHava} acik={havaAcik} onHava={() => { setHavaAcik(!havaAcik); yerelBellek.yaz(HAVA, havaAcik ? '0' : null); }} olaylar={suren} an={oyun.simdi} azHareket={az} onOlay={olayaGit} />}
