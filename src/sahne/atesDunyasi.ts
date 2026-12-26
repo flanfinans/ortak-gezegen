@@ -2,12 +2,14 @@
  * Ateş dünyaları: ortak gezegenin sağında ve solunda, onun biçiminde (üstü düzlenmiş küre, platform, LED kenar) iki dünya.
  * Yüzeyde akan kor çatlakları (tek shader), platformda ve yamaçlarda titreyen alevler, yükselen kıvılcımlar, hafif duman.
  * Performans: ışık eklenmez, gölge yok; her dünya ~9 çizim çağrısı. Alevler/kıvılcım/duman nokta (Points) shader'ıdır.
- * Sağdaki dünyadan (Volkan) soldakine (Ferhat) arada bir kuyruklu yıldız gibi alev topu uçar (3 çizim çağrısı, yalnız uniform güncellenir).
+ * Sağdaki dünyadan (Volkan) soldakine (Ferhat) arada bir kuyruklu yıldız gibi alev topu uçar; soldaki dünyadan kalkan füze onu havada vurur, top hiç varamaz.
+ * İki dünyanın yörüngesinde süren serinin set sayısı biçiminde birer kaya döner (skorKayasi.ts).
  * Ayarlar "ortak_sahne" tablosunun "ates_dunyalari" satırından gelir (iki panelde de aynı).
  */
 import * as THREE from 'three';
 import type { SahneAyar } from '../ortak/sahne';
-import { adEtiketi, type Kalite } from './yardimci';
+import { skorKayasiKur } from './skorKayasi';
+import { adEtiketi, birlestir, type Kalite, type Parca } from './yardimci';
 
 // Kor yüzeyi: koyu kabuk, aralarında parlayan, yavaşça nabız atan çatlaklar; kenarda kor parıltısı
 const KOR_VS = /* glsl */`
@@ -82,7 +84,9 @@ const DUMAN_FS = /* glsl */`
 uniform vec3 uRenk; uniform float uOpak; varying float vF;
 void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.6) * uOpak * sin(vF * 3.14159); if (a < 0.004) discard; gl_FragColor = vec4(uRenk, a); }`;
 
-type Dunya = { kok: THREE.Object3D; guncelle(s: number, dt: number): void };
+type Dunya = { kok: THREE.Object3D; guncelle(s: number, dt: number, kamera: THREE.Camera): void; skor?(n: number): void };
+/** Süren serideki set sayıları */
+export type SeriSkor = { ferhat: number; volkan: number };
 
 // Alev topu: kuyruklu yıldız gibi yay çizerek uçan kor. Baş + kuyruk tek Points; konumlar shader'da ikinci derece
 // Bezier eğrisinden hesaplanır (her karede yalnız birkaç uniform değişir, tampon güncellemesi yok).
@@ -139,8 +143,17 @@ uniform vec3 uSari; uniform vec3 uTuruncu; varying float vA; varying float vF;
 void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 1.8) * vA; if (a < 0.004) discard; gl_FragColor = vec4(mix(uSari, uTuruncu, smoothstep(0.15, 0.85, d + vF * 0.35)), min(1.0, a * 1.2)); }`;
 
 type Uc = { kok: THREE.Vector3; taban: number; r: number };
-/** Kaynak dünyanın platformundan hedef dünyanın platformuna arada bir alev topu (iç birimler). */
-function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: SahneAyar['ates_dunyalari']['liste'][number], ayar: SahneAyar['ates_dunyalari']) {
+/** Top yolun bu kadarını alınca vurulur; füze bundan önce kalkar */
+const VURUS = 0.64, FUZE_KALKIS = 0.2;
+const bezier = (o: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, f: number) => { const u = 1 - f; return o.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * f).addScaledVector(c, f * f); };
+/** Füze: burnu +y; boyu 1 */
+function fuzeAgi(govde: string, serit: string) {
+  const p: Parca[] = [[new THREE.CylinderGeometry(0.075, 0.085, 0.62, 16).translate(0, 0, 0), govde], [new THREE.ConeGeometry(0.075, 0.24, 16).translate(0, 0.43, 0), serit], [new THREE.CylinderGeometry(0.079, 0.079, 0.05, 16).translate(0, 0.2, 0), '#20262e'], [new THREE.CylinderGeometry(0.085, 0.087, 0.06, 16).translate(0, -0.18, 0), serit], [new THREE.CylinderGeometry(0.05, 0.075, 0.1, 12).translate(0, -0.35, 0), '#2a2f36']];
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; p.push([new THREE.BoxGeometry(0.13, 0.2, 0.014).translate(0.13, -0.24, 0).rotateY(a), serit]); p.push([new THREE.BoxGeometry(0.06, 0.07, 0.012).translate(0.095, 0.11, 0).rotateY(a), '#20262e']); }
+  return birlestir(p);
+}
+/** Kaynak dünyanın platformundan hedef dünyaya arada bir alev topu; hedef dünyadan kalkan füze onu havada vurur (iç birimler). */
+function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: SahneAyar['ates_dunyalari']['liste'][number], h: SahneAyar['ates_dunyalari']['liste'][number], ayar: SahneAyar['ates_dunyalari']) {
   const dusuk = kalite === 'dusuk', c = (h: string) => new THREE.Color(h);
   const grup = new THREE.Group(); grup.name = 'AlevTopu';
   const zaman = { value: 0 }, ekran = { value: 800 }, v2 = new THREE.Vector2();
@@ -167,21 +180,29 @@ function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: Sahne
     uniforms: { ...ortak, uKuyruk: { value: 0.42 }, uBoyut: { value: 1.6 * OL }, uYay: { value: 16 }, uRenk: { value: c(d.duman) } },
     vertexShader: TOP_VS, fragmentShader: TOP_DUMAN_FS, transparent: true, depthWrite: false,
   }));
-  // Çarpma patlaması
-  const NC = dusuk ? 36 : 72, cp: number[] = [0, 0, 0], cf: number[] = [0], cb: number[] = [95];
+  // Havadaki patlama: her yöne saçılan korlar, eğik bir düzlemde genişleyen halka ve parlama
+  const VUR = new THREE.Vector3(), NC = dusuk ? 60 : 150, cp: number[] = [0, 0, 0], cf: number[] = [0], cb: number[] = [105];
   for (let i = 0; i < NC; i++) {
     const a = Math.random() * Math.PI * 2;
-    if (i % 3 === 0) { cp.push(Math.cos(a), 0.05, Math.sin(a)); cb.push(4.6); } // yerde genişleyen halka
-    else { const el = 0.25 + Math.random() * 1.1; cp.push(Math.cos(a) * Math.cos(el), Math.sin(el) * 1.3, Math.sin(a) * Math.cos(el)); cb.push(2 + Math.random() * 3); }
-    cf.push(Math.random());
+    if (i % 3 === 0) { cp.push(Math.cos(a) * 1.25, Math.sin(a) * 0.42, Math.sin(a) * 1.1); cb.push(3.4); cf.push(1); }
+    else { const v = new THREE.Vector3().randomDirection(); cp.push(v.x, v.y, v.z); cb.push(2.4 + Math.random() * 4.6); cf.push(Math.random()); }
   }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('aFaz', new THREE.Float32BufferAttribute(cf, 1)); cg.setAttribute('aBoy', new THREE.Float32BufferAttribute(cb, 1));
-  const carpU = { uV: { value: 0 }, uMerkez: { value: P2 }, uEkran: ekran, uBoyut: { value: 1.25 * OL }, uMenzil: { value: 30 }, uSari: { value: c('#fff1b0') }, uTuruncu: { value: c(d.alevAlt) } };
+  const carpU = { uV: { value: 0 }, uMerkez: { value: VUR }, uEkran: ekran, uBoyut: { value: 1.25 * OL }, uMenzil: { value: 38 }, uSari: { value: c('#fff1b0') }, uTuruncu: { value: c(d.alevAlt) } };
   // Normal karışım: kırmızı-turuncu saçılma sarı zeminde de seçilsin
   const carp = new THREE.Points(cg, new THREE.ShaderMaterial({ uniforms: carpU, vertexShader: CARP_VS, fragmentShader: CARP_FS, transparent: true, depthWrite: false }));
   carp.onBeforeRender = (r) => { ekran.value = r.getDrawingBufferSize(v2).y; };
   for (const o of [top, duman, carp]) { o.frustumCulled = false; o.renderOrder = 11; o.visible = false; grup.add(o); }
   duman.renderOrder = 10;
+  // Füze ve ardındaki iz
+  const F0 = new THREE.Vector3(), F1 = new THREE.Vector3(), fuze = new THREE.Mesh(fuzeAgi('#f2efe6', h.led), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, emissive: '#ffffff', emissiveIntensity: 0.16 })), FB = 15;
+  const NF = dusuk ? 40 : 90, fg: number[] = [0, 0], ff: number[] = [0, 0.5], fb: number[] = [7, 30]; for (let i = 0; i < NF; i++) { const k = Math.pow((i + 1) / NF, 1.15); fg.push(k); ff.push(Math.random()); fb.push(2.6 + Math.random() * 2.6 * (1 - k * 0.4)); }
+  const izU = { ...ortak, uF: { value: 0 }, uP0: { value: F0 }, uP1: { value: F1 }, uP2: { value: VUR } };
+  const alevIz = new THREE.Points(nokta(fg, ff, fb), new THREE.ShaderMaterial({ uniforms: { ...izU, uKuyruk: { value: 0.3 }, uBoyut: { value: 1.05 * OL }, uYay: { value: 3 }, uBeyaz: { value: c('#ffffff') }, uSari: { value: c('#fff0b8') }, uTuruncu: { value: c(h.alevUst) }, uKirmizi: { value: c(h.alevAlt) } }, vertexShader: TOP_VS, fragmentShader: TOP_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ig: number[] = [], jf: number[] = [], ib: number[] = [], NI = dusuk ? 22 : 48; for (let i = 0; i < NI; i++) { ig.push(0.04 + 0.96 * (i / NI)); jf.push(Math.random()); ib.push(4.5 + Math.random() * 3.5); }
+  const dumanIz = new THREE.Points(nokta(ig, jf, ib), new THREE.ShaderMaterial({ uniforms: { ...izU, uKuyruk: { value: 0.75 }, uBoyut: { value: 1.3 * OL }, uYay: { value: 5 }, uRenk: { value: c('#d9d4c8') } }, vertexShader: TOP_VS, fragmentShader: TOP_DUMAN_FS, transparent: true, depthWrite: false }));
+  for (const o of [fuze, alevIz, dumanIz]) { o.frustumCulled = false; o.visible = false; grup.add(o); } alevIz.renderOrder = 11; dumanIz.renderOrder = 10; fuze.scale.setScalar(FB);
+  const YUKARI = new THREE.Vector3(0, 1, 0), ta = new THREE.Vector3(), tb = new THREE.Vector3();
 
   const CARPMA = 1.8;
   let basla = -1, sonraki = -1;
@@ -193,6 +214,8 @@ function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: Sahne
     P2.copy(hedef.kok).add(new THREE.Vector3(Math.cos(b) * rr, hedef.taban + 0.6, Math.sin(b) * rr));
     const yuk = Math.max(P0.y, P2.y) + P0.distanceTo(P2) * (0.32 + Math.random() * 0.14);
     P1.set((P0.x + P2.x) / 2 + (Math.random() - 0.3) * 40, yuk, (P0.z + P2.z) / 2 + (Math.random() - 0.5) * 140);
+    // Vuruş noktası bellidir; füze platformdan dik kalkıp oraya kıvrılır
+    bezier(VUR, P0, P1, P2, VURUS); const q = Math.random() * Math.PI * 2; F0.copy(hedef.kok).add(ta.set(Math.cos(q) * hedef.r * 0.35, hedef.taban + 1, Math.sin(q) * hedef.r * 0.35)); F1.set(F0.x + (VUR.x - F0.x) * 0.12, Math.max(VUR.y, F0.y) + 6, F0.z + (VUR.z - F0.z) * 0.12);
     basla = s;
   };
   return {
@@ -201,13 +224,14 @@ function alevTopuKur(kalite: Kalite, OL: number, kaynak: Uc, hedef: Uc, d: Sahne
       zaman.value = s;
       if (sonraki < 0) sonraki = s + 2 + Math.random() * 2;
       if (basla < 0) { if (s >= sonraki) firlat(s); else return; }
-      const sure = ayar.topSure, gecen = s - basla;
-      if (gecen < sure) {
-        const u = gecen / sure;
-        ortak.uF.value = Math.pow(u, 1.3); top.visible = duman.visible = true; carp.visible = false;
-      } else if (gecen < sure + CARPMA) {
-        top.visible = duman.visible = false; carp.visible = true; carpU.uV.value = (gecen - sure) / CARPMA;
-      } else { carp.visible = false; basla = -1; sonraki = s + bekle(); }
+      const sure = ayar.topSure, gecen = s - basla, vurus = Math.pow(VURUS, 1 / 1.3) * sure, kalkis = FUZE_KALKIS * vurus;
+      if (gecen < vurus) {
+        ortak.uF.value = Math.pow(gecen / sure, 1.3); top.visible = duman.visible = true; carp.visible = false;
+        const k = (gecen - kalkis) / (vurus - kalkis); fuze.visible = alevIz.visible = dumanIz.visible = k > 0;
+        if (k > 0) { const f = Math.pow(k, 1.55); izU.uF.value = f; bezier(fuze.position, F0, F1, VUR, f); bezier(ta, F0, F1, VUR, Math.min(1, f + 0.01)); bezier(tb, F0, F1, VUR, Math.max(0, f - 0.01)); fuze.quaternion.setFromUnitVectors(YUKARI, ta.sub(tb).normalize()); }
+      } else if (gecen < vurus + CARPMA) {
+        top.visible = duman.visible = fuze.visible = alevIz.visible = false; carp.visible = true; carpU.uV.value = (gecen - vurus) / CARPMA;
+      } else { carp.visible = dumanIz.visible = false; basla = -1; sonraki = s + bekle(); }
     },
   };
 }
@@ -307,7 +331,7 @@ export function atesDunyalariKur(kalite: Kalite, A: SahneAyar) {
   const kok = new THREE.Group(); kok.name = 'AtesDunyalari';
   const ay = A.ates_dunyalari, OL = A.gezegen.olcek;
   kok.scale.setScalar(OL);
-  const dunyalar: Dunya[] = [];
+  const dunyalar: Dunya[] = [], kayalar: [string, (n: number) => void][] = [];
   if (ay.goster) {
     const R = A.gezegen.R * ay.olcek;
     ay.liste.forEach((d, i) => {
@@ -315,12 +339,13 @@ export function atesDunyalariKur(kalite: Kalite, A: SahneAyar) {
       const w = atesDunyasiKur(kalite, R, OL, d, ay, 131 + i * 977);
       w.kok.position.set(yon * ay.uzaklik, ay.yukseklik, -ay.geri);
       kok.add(w.kok); dunyalar.push(w);
+      if (d.id === 'ferhat' || d.id === 'volkan') { const k = skorKayasiKur(kalite, R, OL, d, yon as 1 | -1, 57 + i * 331); w.kok.add(k.kok); dunyalar.push(k); kayalar.push([d.id, (n) => k.skor(n)]); }
     });
     // Sağdaki dünyadan (Volkan) soldakine (Ferhat) arada bir alev topu
     const ki = ay.liste.findIndex((d) => d.taraf === 'sag'), hi = ay.liste.findIndex((d) => d.taraf === 'sol');
     if (ay.alevTopu && ki >= 0 && hi >= 0) {
       const TABAN_H = Math.sqrt(R ** 2 - (R / 1.32) ** 2), uc = (i: number): { kok: THREE.Vector3; taban: number; r: number } => ({ kok: (kok.children[i] as THREE.Object3D).position.clone(), taban: TABAN_H, r: R / 1.32 });
-      const t = alevTopuKur(kalite, OL, uc(ki), uc(hi), ay.liste[ki], ay);
+      const t = alevTopuKur(kalite, OL, uc(ki), uc(hi), ay.liste[ki], ay.liste[hi], ay);
       kok.add(t.grup); dunyalar.push({ kok: t.grup, guncelle: (s2) => t.guncelle(s2) });
     }
   }
@@ -328,7 +353,8 @@ export function atesDunyalariKur(kalite: Kalite, A: SahneAyar) {
   const kapsam = dunyalar.length ? (ay.uzaklik + A.gezegen.R * ay.olcek * 1.2) * OL : 0;
   return {
     kok, kapsam,
-    guncelle(t: number, dt: number) { const s = t / 1000; for (const w of dunyalar) w.guncelle(s, dt); },
+    skor(v: SeriSkor) { for (const [id, f] of kayalar) f(v[id as keyof SeriSkor]); },
+    guncelle(t: number, dt: number, kamera: THREE.Camera) { const s = t / 1000; for (const w of dunyalar) w.guncelle(s, dt, kamera); },
     birak() {
       kok.traverse((o) => {
         const ms = o as THREE.Mesh; ms.geometry?.dispose();

@@ -241,3 +241,11 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 ## Göztepe'nin sınırı
 - Semt sınırları resmî mahalle sınırlarıdır; tek istisna Göztepe (Ferhat, 25 Aralık 2026). Göztepe Parkı ve doğusundaki sokaklar resmî olarak Caddebostan'dadır, halk arasında Göztepe'dir; oyunda Göztepe'ye geçti (`scripts/istanbul/sinir-goztepe.mjs`).
 - Komşuluklar, bina sayıları ve fiyatlar değişmedi. O alanda duran üç Caddebostan oteli haritada Caddebostan'ın içine taşındı.
+
+## Bağlantıyı paylaş
+- Bağlantı önce modülün içinde, dokunuşun kendisinde panoya konur (`src/istanbul/mac/kopyala.ts`); panelin panosu dokunuşu görmediği için tarayıcıda reddedilebiliyor. Telefonda panelin paylaşma penceresi yine açılır.
+
+## Gezegenlerde skor kayaları ve füze (Ferhat, 26 Aralık 2026)
+- Ferhat ve Volkan gezegenlerinin yörüngesinde, süren serideki set sayısı biçiminde birer kaya döner (`src/sahne/skorKayasi.ts`). Seri bitince yenisi başlayana dek son skor kalır.
+- Rakam okunsun diye kaya hep kameraya bakar, öndeyken yavaşlar.
+- Volkan'ın gezegeninden gelen alev topunu her seferinde Ferhat'ın gezegeninden kalkan füze havada vurur; top hiç varmaz.

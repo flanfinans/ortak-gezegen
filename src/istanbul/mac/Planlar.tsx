@@ -1,4 +1,5 @@
 /** İleri tarihli davetiyeler: gün ve saat seçilir, davetiye hazırlanır, bağlantısı şimdiden gönderilir. Maç başlayınca aynı bağlantı o maçı gösterir. */
+import { kopyala, paylasNotu } from './kopyala';
 import { useCallback, useEffect, useState } from 'react';
 import { kopru } from '../../kopru';
 import { ayniGun, gunYazi, PLAN, planAni, saatYazi, type Plan } from '../../ortak/istanbul/izleyici';
@@ -22,7 +23,7 @@ export function Planlar({ ben }: { ben: Taraf }) {
     try { await kopru.istek('plan-gorsel', { id: p.id, yatay: g.yatay }); await kopru.istek('plan-gorsel', { id: p.id, dikey: g.dikey }); } catch (e) { await kopru.istek('plan-iptal', { id: p.id }).catch(() => null); throw e; }
     setResim({ id: p.id, veri: g.yatay }); setForm(false); setFinal(false); await oku(); return 'Davetiye hazır. Bağlantıyı şimdi gönderebilirsin.';
   });
-  const paylas = (p: Plan) => is('Paylaşılıyor', async () => { const c = await kopru.istek('plan-paylas', { id: p.id }); return c.yol === 'kopyalandi' ? 'Bağlantı kopyalandı.' : c.yol === 'olmadi' ? 'Paylaşılamadı, tekrar dene.' : ''; });
+  const paylas = (p: Plan) => { if (mesgul) return; const k = kopyala(p.baglanti); return is('Paylaşılıyor', async () => paylasNotu(await kopru.istek('plan-paylas', { id: p.id }).then((c) => c.yol, () => 'olmadi'), k)); };
   const indir = (p: Plan) => is('Görsel hazırlanıyor', async () => { await kopru.istek('davetiye-indir', { veri: (await davetiyeHazirla(p.final, p.saat)).dikey }); });
   const iptal = (p: Plan) => { if (emin !== p.id) { setEmin(p.id); return; } setEmin(0); void is('İptal ediliyor', async () => { await kopru.istek('plan-iptal', { id: p.id }); if (resim?.id === p.id) setResim(null); await oku(); return 'Davetiye iptal edildi, bağlantısı artık açılmaz.'; }); };
   return (

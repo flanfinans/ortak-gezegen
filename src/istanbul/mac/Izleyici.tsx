@@ -1,4 +1,5 @@
 /** Canlı maçın izleyicileri: davet (QR, bağlantı, iptal), canlı yayının gönderilmesi, tribün sayısı ve maç sonundaki adlar. */
+import { kopyala, paylasNotu } from './kopyala';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kopru, yerelBellek } from '../../kopru';
 import { SEMTLER, type Durum, type Taraf } from '../../ortak/istanbul/kurallar';
@@ -51,7 +52,7 @@ export function useIzleyiciler(): Izleyiciler {
   const gorselYenile = () => is(async () => { if (davetRef.current) await gorselKoy(davetRef.current, true); });
   const indir = () => is(async () => { if (gorsel) await kopru.istek('davetiye-indir', { veri: gorsel.dikey }); });
   const iptal = () => is(async () => { await kopru.istek('izleyici-kapat', {}); sakla(null); setNot('Davet iptal edildi; bağlantı artık açılmaz.'); });
-  const paylas = () => is(async () => { const c = await kopru.istek('izleyici-paylas', {}); setNot(c.yol === 'kopyalandi' ? 'Bağlantı kopyalandı.' : c.yol === 'olmadi' ? 'Kopyalanamadı; QR kodu okut.' : ''); });
+  const paylas = () => { const d = davetRef.current, k = !!d && kopyala(d.baglanti); return is(async () => { setNot(paylasNotu(await kopru.istek('izleyici-paylas', {}).then((c) => c.yol, () => 'olmadi'), k)); }); };
   const birak = useCallback(() => { son.current = null; yeni.current = false; sakla(null); setNot(''); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return { planBagla, birakildi, var: yetenek, davet, sayi, izleyen, b, mesaj, mesajAyar, tahta, tahtaAyar, dinle, adlar, mesgul, not, gorsel, ac, gorselYenile, indir, iptal, paylas, yay, birak };
 }

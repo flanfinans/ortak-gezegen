@@ -101,7 +101,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
     yapilar = ortakYapilarKur(gezegen.icR, gezegen.icTabanY - 6);
     gezegen.yerel.add(yapilar.kok);
     sahne.add(gezegen.kok);
-    ates = atesDunyalariKur(kalite, A); sahne.add(ates.kok); // sağda ve solda ateş dünyaları (ortak gezegene dokunmaz)
+    ates = atesDunyalariKur(kalite, A); sahne.add(ates.kok); if (dunyaDurum) ates.skor(dunyaDurum.skor); // sağda ve solda ateş dünyaları (ortak gezegene dokunmaz)
     // Uzaklaşınca bütün dünyalar birlikte ekrana sığsın
     kontrol.maxDistance = Math.max(gezegen.R * 9, ates.kapsam * 3.2);
     isikAyarla(); dunyaKur();
@@ -133,7 +133,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
   const motor: Motor = {
     gece: () => gezegen.gece() > 0.5,
     async dunyaYukle() { if (dunyaVeri) return !!dunya; if (!A.istanbul_dunyasi.goster) return false; const v = await dunyaVeriAl((ad) => kopru.istek('varlik', { ad })); if (bitti) return false; dunyaVeri = v; dunyaKur(); if (!dunya) return false; const d = dunya as IstanbulDunyasi; d.kok.visible = true; d.goster(false, true); await renderer.compileAsync(d.kok, kamera, sahne).catch(() => null); d.goster(true); return true; },
-    dunyaDurum(d) { dunyaDurum = d; dunya?.sahiplik(d.sahip, d.yapi); dunya?.yazi(d.yazi); },
+    dunyaDurum(d) { dunyaDurum = d; ates.skor(d.skor); dunya?.sahiplik(d.sahip, d.yapi); dunya?.yazi(d.yazi); },
     uc(yon, az) {
       if (!dunya || (yon === 'don' && !donus)) return Promise.resolve(); const son = { konum: new THREE.Vector3(), hedef: new THREE.Vector3() }; dunya.varis(son.hedef, son.konum);
       if (yon === 'git') donus = { konum: kamera.position.clone(), hedef: kontrol.target.clone() }; const bas = donus ?? son; kontrol.enabled = false; dunya.goster(true); dunya.vurgula(false); motor.olay.ipucu?.(null); gezegen.vurgula(null); renderer.domElement.style.cursor = '';
@@ -195,7 +195,7 @@ function motorKur(kap: HTMLDivElement, ev: EvBilgi, A0: SahneAyar, istVar: boole
     if (ucus) { const u = ucus; u.t = Math.min(1, Math.max(0, u.t + (u.yon * Math.min(dt, 0.05)) / UCUS_SN)); u.yol.al(u.t, kamera.position, h); kamera.lookAt(h); if (u.t === (u.yon > 0 ? 1 : 0)) u.bitti(); }
     else if (kontrol.enabled) kontrol.update();
     gezegen.guncelle(t, dt);
-    ates.guncelle(t, dt);
+    ates.guncelle(t, dt, kamera);
     yapilar.guncelle(t / 1000);
     const gc = gezegen.gece(), g = A.gece_gunduz;
     arka.copy(arkaG).lerp(arkaN, gc);

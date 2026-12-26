@@ -28,6 +28,12 @@ export function serilerim({ seriler, maclar, durum: { eskiler } }: Kayitlar) {
   };
 }
 
+/** Gezegenlerin yörüngesindeki kayalar: süren serinin set skoru; seri bitmişse yenisi başlayana dek son serininki */
+export function seriSkoru(k: Kayitlar): Record<Taraf, number> {
+  const h = serilerim(k), son = h.hepsi.at(-1); if (h.suren || h.bekleyen || !son) return { ferhat: h.skor('ferhat'), volkan: h.skor('volkan') };
+  const on = son.oyuncu1 === AD.ferhat; return { ferhat: on ? son.skor1 : son.skor2, volkan: on ? son.skor2 : son.skor1 };
+}
+
 /** Gezegendeki Dart ekranı için aynı seriler, onun adlarıyla. İlk seti oynanmamış başlangıç skoru "süren seri" olarak eklenir. */
 export function dartSerileri(k: Kayitlar): DefterSeri[] {
   const { hepsi, bekleyen: e } = serilerim(k), l = hepsi.map((s) => ({ ...s, ad: dartSeriAdi(s.no) })); if (!e) return l;
