@@ -249,3 +249,5 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Ferhat ve Volkan gezegenlerinin yörüngesinde, süren serideki set sayısı biçiminde birer kaya döner (`src/sahne/skorKayasi.ts`). Seri bitince yenisi başlayana dek son skor kalır.
 - Rakam okunsun diye kaya hep kameraya bakar, öndeyken yavaşlar.
 - Volkan'ın gezegeninden gelen alev topunu her seferinde Ferhat'ın gezegeninden kalkan füze havada vurur; top hiç varmaz.
+- 26 Aralık 2026: tuş artık panelin kendi sayfasında bir paylaşma menüsü açar (WhatsApp, fotoğrafla gönder, diğer uygulamalar, kopyala). Eski panel ev sahibinde bağlantı kopyalanır.
+- WhatsApp gibi önizleyicilere yalnız başlık etiketleri olan sade bir sayfa verilir (`izle_sunucu.py` ONIZLEYICI); kayda "önizleyici" yazılır.

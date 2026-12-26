@@ -239,10 +239,28 @@ export function ortakGezegenAc(a: EvAyar) {
   const planAl = (v: unknown) => { const p = v as { id?: unknown; saat?: unknown; baglanti?: unknown }; if (typeof p?.id !== 'number' || typeof p.saat !== 'number' || typeof p.baglanti !== 'string' || !DAVET_BAGLANTISI.test(p.baglanti)) throw new Error('Davet bağlantısı geçersiz.'); planlar.set(p.id, { baglanti: p.baglanti, saat: p.saat }); };
   const planBaslik = (ms: number) => `Ferhat – Volkan · ${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' }).format(ms)}, ${new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Istanbul' }).format(ms).replace(':', '.')}`;
   const sonDavetYaz = (b: unknown) => { if (typeof b !== 'string' || !DAVET_BAGLANTISI.test(b)) throw new Error('Davet bağlantısı geçersiz.'); sonDavet = b; try { sessionStorage.setItem(SON_DAVET, b); } catch { /* sayfa yenilenirse bağlantı yeniden kurulamaz */ } };
-  const paylas = async (url: string | null = sonDavet, title = 'Ferhat – Volkan · Şimdi tıkla ve izle') => {
+  /** Paylaşma seçenekleri panelin kendi sayfasında açılır: dokunuş burada olduğu için tarayıcı kopyalamaya, paylaşmaya ve WhatsApp'ı açmaya izin verir */
+  let paylasKarti: HTMLElement | null = null;
+  const paylas = (url: string | null = sonDavet, title = 'Ferhat – Volkan · Şimdi tıkla ve izle') => {
     if (!url) return { yol: 'olmadi' };
-    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title, url }); return { yol: 'paylasildi' }; } } catch (e) { if ((e as Error).name === 'AbortError') return { yol: 'olmadi' }; }
-    try { await navigator.clipboard.writeText(url); return { yol: 'kopyalandi' }; } catch { return { yol: 'olmadi' }; }
+    paylasKarti?.remove(); const yazi = `${title}\n${url}`, d = /\?d=([A-Za-z0-9_-]{22})/.exec(url)?.[1], dokunmatik = matchMedia('(pointer: coarse)').matches, once = document.activeElement as HTMLElement | null;
+    const k = document.createElement('div'), p = document.createElement('div'), not = document.createElement('p');
+    k.style.cssText = 'position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:16px;background:rgba(4,8,14,.62);font:500 16px/1.35 system-ui,sans-serif;color:#15242f';
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', 'Davetiyeyi paylaş'); p.style.cssText = 'width:min(380px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:18px;background:#fbf8f0;display:grid;gap:10px';
+    const kapa = () => { k.remove(); removeEventListener('keydown', tus, true); if (paylasKarti === k) paylasKarti = null; once?.focus?.(); }, tus = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); kapa(); } };
+    const bicim = (o: HTMLElement, ana: boolean) => { o.style.cssText = `display:block;box-sizing:border-box;width:100%;min-height:48px;padding:13px 16px;border-radius:11px;border:1px solid ${ana ? '#1fa855' : '#b9ae95'};background:${ana ? '#1fa855' : '#fff'};color:${ana ? '#fff' : '#15242f'};font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer`; return o; };
+    const dugme = (ad: string, f: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = ad; b.addEventListener('click', f); return bicim(b, false); };
+    const gonder = async (v: ShareData) => { try { await navigator.share(v); kapa(); } catch (e) { if ((e as Error).name !== 'AbortError') not.textContent = 'Paylaşma penceresi açılamadı. Bağlantıyı kopyalayıp yapıştır.'; } };
+    if (d) { const r = document.createElement('img'); r.src = `/izle/d/${d}.jpg`; r.alt = 'Davetiye'; r.style.cssText = 'display:block;width:100%;aspect-ratio:1200/630;object-fit:cover;border-radius:11px;background:#ddd3bd'; r.addEventListener('error', () => r.remove()); p.append(r); }
+    const w = document.createElement('a'); w.textContent = 'WhatsApp'; w.href = `${dokunmatik ? 'https://wa.me/' : 'whatsapp://send'}?text=${encodeURIComponent(yazi)}`; w.rel = 'noopener noreferrer'; if (dokunmatik) w.target = '_blank'; w.addEventListener('click', () => setTimeout(kapa, 300)); p.append(bicim(w, true));
+    // Görsel önceden alınır: dokunuştan sonra beklemek paylaşma iznini düşürür
+    if (d && typeof navigator.canShare === 'function') { const b = dugme('Fotoğrafla gönder', () => { if (dosya) void gonder({ files: [dosya], text: yazi }); }) as HTMLButtonElement; let dosya: File | null = null; b.hidden = true; b.style.display = 'none'; p.append(b);
+      void fetch(`/izle/d/${d}.jpg`).then((r) => (r.ok ? r.blob() : null)).then((q) => { if (!q) return; const f = new File([q], 'davetiye.jpg', { type: 'image/jpeg' }); if (navigator.canShare({ files: [f], text: yazi })) { dosya = f; b.hidden = false; b.style.display = 'block'; } }).catch(() => null); }
+    if (typeof navigator.share === 'function') p.append(dugme(dokunmatik ? 'Diğer uygulamalar' : 'Mesajlar, AirDrop ve diğerleri', () => void gonder({ title, url })));
+    p.append(dugme('Bağlantıyı kopyala', () => { navigator.clipboard.writeText(url).then(() => { not.textContent = 'Bağlantı kopyalandı.'; }, () => { not.textContent = 'Kopyalanamadı.'; }); }));
+    not.setAttribute('role', 'status'); not.style.cssText = 'margin:0;font-size:14px;color:#5a6770;text-align:center'; p.append(not); const v = dugme('Vazgeç', kapa); v.style.border = '0'; v.style.background = 'none'; p.append(v);
+    k.append(p); k.addEventListener('click', (e) => { if (e.target === k) kapa(); }); addEventListener('keydown', tus, true); a.kap.appendChild(k); paylasKarti = k; w.focus({ preventScroll: true });
+    return { yol: 'secenek' };
   };
   /** Yalnız JPEG iner; dosyanın adını ev sahibi koyar */
   const indir = (v: Record<string, unknown>) => {
@@ -402,8 +420,8 @@ export function ortakGezegenAc(a: EvAyar) {
     }
     if (islem === 'ekran') { cevap(id, true, await ekranIsle(m.veri)); return; }
     if (islem === 'ekran-oku') { try { if (!okuyucu) throw new Error('Bu tarayıcı ekranı okuyamıyor.'); cevap(id, true, okuyucu.istek(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
-    if (islem === 'izleyici-paylas') { cevap(id, true, await paylas()); return; }
-    if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? await paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
+    if (islem === 'izleyici-paylas') { cevap(id, true, paylas()); return; }
+    if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
     if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'varlik') {

@@ -7,4 +7,6 @@ test('panel kopyalayamasa da modül kopyaladıysa başarı yazılır', () => {
   assert.match(paylasNotu('kopyalandi', false), /kopyalandı/);
   assert.match(paylasNotu('olmadi', false), /kopyalanamadı/);
   assert.equal(paylasNotu('paylasildi', true), '');
+  assert.match(paylasNotu('secenek', true), /ayrıca/);
+  assert.equal(paylasNotu('secenek', false), '');
 });

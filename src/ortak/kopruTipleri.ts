@@ -122,8 +122,8 @@ export type IslemCevap = {
   'izleyici-davetiye': unknown; 'davetiye-liste': { ad: GorselAd; an: number }[]; 'davetiye-oku': { veri: string | null }; 'davetiye-yaz': { ad: GorselAd; an: number }[]; 'davetiye-indir': { indi: boolean };
   'izleyici-yay': { acik: true; sayi: Sayi; adlar: Adlar; kilit: boolean; kapanir: number; /** davetin bağlı olduğu maçın başlangıcı; istanbul-2.sql yoksa bu ikisi gelmez */ b?: number | null; izleyen?: Izleyen; mesaj?: MesajEki; tahta?: { kapali: boolean; var: boolean; resim: boolean } } | { acik: false };
   'izleyici-kapat': unknown; 'izleyici-mesaj': unknown; 'izleyici-tahta': unknown;
-  'izleyici-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
-  'plan-ekle': Plan; 'plan-gorsel': boolean; 'plan-liste': Plan[]; 'plan-iptal': boolean; /** null: plan öbür panelde başladı ya da süren maç var */ 'plan-basla': { baglanti: string; kapanir: number; final: boolean } | null; 'plan-beklet': boolean; 'plan-paylas': { yol: 'paylasildi' | 'kopyalandi' | 'olmadi' };
+  'izleyici-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
+  'plan-ekle': Plan; 'plan-gorsel': boolean; 'plan-liste': Plan[]; 'plan-iptal': boolean; /** null: plan öbür panelde başladı ya da süren maç var */ 'plan-basla': { baglanti: string; kapanir: number; final: boolean } | null; 'plan-beklet': boolean; 'plan-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean };
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };

@@ -11,4 +11,4 @@ export const kopyala = (metin: string): boolean => {
   try { return document.execCommand('copy'); } catch { return false; } finally { k.remove(); once?.focus?.({ preventScroll: true }); }
 };
 /** Paylaşma sonrası ekrana yazılacak cümle */
-export const paylasNotu = (yol: string, kopyalandi: boolean): string => yol === 'paylasildi' ? '' : yol === 'kopyalandi' || kopyalandi ? 'Bağlantı kopyalandı. Mesaja yapıştırıp gönderebilirsin.' : 'Bağlantı kopyalanamadı, tekrar dene.';
+export const paylasNotu = (yol: string, kopyalandi: boolean): string => yol === 'paylasildi' ? '' : yol === 'secenek' ? (kopyalandi ? 'Bağlantı ayrıca kopyalandı.' : '') : yol === 'kopyalandi' || kopyalandi ? 'Bağlantı kopyalandı. Mesaja yapıştırıp gönderebilirsin.' : 'Bağlantı kopyalanamadı, tekrar dene.';
