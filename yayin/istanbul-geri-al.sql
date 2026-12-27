@@ -13,6 +13,7 @@
 begin;
 
 drop trigger if exists zz_ortak_istanbul_seri_gecis on public.ortak_dart_maclar;
+drop trigger if exists aa_ortak_istanbul_deneme_yazilmaz on public.ortak_dart_maclar;
 drop trigger if exists zz_ortak_istanbul_dart_izle on public.ortak_dart_maclar;
 drop trigger if exists zz_ortak_istanbul_dart_izle on public.ortak_dart_seriler;
 

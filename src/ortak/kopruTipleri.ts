@@ -28,7 +28,7 @@ export type EvBilgi = {
    * Ev sahibinin ek yetenekleri (protokol 1'e sonradan eklendi; eski ev sahibi hiç göndermez):
    * 'varlik' (büyük dosyaları modüle iletir; kopru-ev kendiliğinden bildirir) · 'istanbul' (panel sunucusu İstanbul işlemlerini yapabiliyor)
    * 'ekran' (tam ekran ve uyanık ekran; kopru-ev) · 'sokak' (Google Sokak Görünümü'nü ayrı pencerede açar; kopru-ev; oyun içinde açılan sürüm için 'sokak-gomulu' adı ayrıldı, şimdi yok) ·
-   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'canli' (panel sunucusu ortak canlı maç işlemlerini yapabiliyor; yoksa maç tek ekrandan girilir) · 'ekran-oku' (skoru ekrandan okuma; kopru-ev, tarayıcı pencere paylaşabiliyorsa) · 'autodarts-ac' (Autodarts sayfasını yeni sekmede açar; kopru-ev) · 'deneme' (yerel deneme: örnek veri)
+   * 'izleyici' (panel sunucusu izleyici sayfasını sunuyor) · 'canli' (panel sunucusu ortak canlı maç işlemlerini yapabiliyor; yoksa maç tek ekrandan girilir) · 'ekran-oku' (skoru ekrandan okuma; kopru-ev, tarayıcı pencere paylaşabiliyorsa) · 'autodarts-ac' (Autodarts sayfasını yeni sekmede açar; kopru-ev) · 'autodarts-getir' (önce bu bilgisayardaki eklentiye sorar: açık sekmeyi öne getirir, engellenen sekmeyi bildirir; kopru-ev) · 'deneme' (yerel deneme: örnek veri)
    */
   yetenekler?: string[];
 };
@@ -99,8 +99,8 @@ export type IslemVeri = {
   'plan-ekle': { saat: number; final: boolean }; 'plan-gorsel': { id: number; yatay?: string; dikey?: string }; 'plan-liste': Record<string, never>; 'plan-iptal': { id: number }; 'plan-basla': { id: number }; 'plan-beklet': Record<string, never>; 'plan-paylas': { id: number };
   /** Google Sokak Görünümü: modül yalnız enlem ve boylam verir, sınırı ve bağlantıyı ev sahibi kurar */
   sokak: { enlem: number; boylam: number };
-  /** Autodarts sayfasını yeni sekmede açar; adresi ev sahibi bilir */
-  'autodarts-ac': Record<string, never>;
+  /** Autodarts sayfasını öne getirir ya da açar; adresi ev sahibi bilir. yalniz: yalnız eklentiye sorulur, sekme açılmaz · kart: false ise dokunuşun süresi geçtiyse panelin kendi düğmesi çıkmaz */
+  'autodarts-ac': { yalniz?: 'eklenti'; kart?: boolean };
   /** Ortak canlı maç ('canli' yeteneği). Kim olduğunu sunucu oturumdan bilir. Açık maç varsa yenisi açılmaz, ona katılınır. ba: ilk oyuna başlayan, u: yeni seri için maç değeri */
   'canli-ac': { ba: 1 | 2; kip: CanliKip; u: number };
   /** surum aynıysa kısa cevap gelir. gor: bu cihaz maçta (yalnız izleyen ekran söylemez) */
@@ -126,7 +126,7 @@ export type IslemCevap = {
   'izleyici-kapat': unknown; 'izleyici-mesaj': unknown; 'izleyici-tahta': unknown;
   'izleyici-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
   'plan-ekle': Plan; 'plan-gorsel': boolean; 'plan-liste': Plan[]; 'plan-iptal': boolean; /** null: plan öbür panelde başladı ya da süren maç var */ 'plan-basla': { baglanti: string; kapanir: number; final: boolean } | null; 'plan-beklet': boolean; 'plan-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
-  sokak: { acildi: boolean }; 'autodarts-ac': { acildi: boolean };
+  sokak: { acildi: boolean }; 'autodarts-ac': { acildi: boolean; /** bu bilgisayardaki eklenti yaptı */ eklenti?: boolean };
   'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
 };
 /** Tahta görüntüsünün genel kapatma satırı: false ise izleyicilere hiç görüntü gitmez, düğmesi de görünmez */

@@ -7,7 +7,8 @@ import { kopru, yerelBellek } from '../../kopru';
 import { OK_ADI, burada, canliHesap, okuyor, type CanliIs } from '../../ortak/istanbul/canli';
 import { ORANLAR, rakip, type Taraf } from '../../ortak/istanbul/kurallar';
 import { BASLANGIC_PUANI, macHesapla, oklardanOzel, type MacDurumu } from '../../ortak/istanbul/mac';
-import { AutodartsOkuma, type AdYazma } from './autodarts';
+import { acmaDinle } from './AdSerit';
+import { AutodartsOkuma, SEBEP, type AdYazma } from './autodarts';
 import { ekIste } from './ekIste';
 import { kaynakBul, type KaynakId } from './kaynak';
 import { ortakOlaylar, type OrtakIstemci } from './ortak';
@@ -83,7 +84,7 @@ export class Okuyucu {
     s.skor();
   }
   /** Ana ekrandaki "Süren maç" düğmesinin sözü; Autodarts'tan okunmuyorsa null */
-  get otoHali(): string | null { const s = this.oturum; if (!(s instanceof AutodartsOkuma)) return null; return s.elle ? 'Skor tuşla girilir' : s.soru ? 'Autodarts bir şey soruyor, maça gir' : s.hal === 'bekliyor' ? 'Autodarts’ta maç bekleniyor' : s.hal === 'koptu' ? 'Autodarts bağlantısı yok, tuşla girilir' : null; }
+  get otoHali(): string | null { const s = this.oturum; if (!(s instanceof AutodartsOkuma)) return null; return s.elle ? 'Skor tuşla girilir' : s.soru ? 'Autodarts bir şey soruyor, maça gir' : s.durum?.sebep && s.hal !== 'baska' ? SEBEP[s.durum.sebep] : s.hal === 'bekliyor' ? 'Autodarts’ta maç bekleniyor' : s.hal === 'koptu' ? (s.neden === 'sayfa' ? 'Autodarts sayfası kapalı' : 'Autodarts bağlantısı yok, tuşla girilir') : null; }
   /** Okuma bu cihazdaydı ve durdu (yenileme, pencere kapandı) */
   get durdu() { const o = this.a.ortak(), m = o?.mac; return !!o && !!m && !this.oturum && m.kip === 'ekran' && m.yazan === this.a.ben() && !okuyor(m, o.simdi()) && this.d.bellek.oku(OKUYAN) !== `${m.id}:a` && kopru.yetenek('ekran-oku'); }
   /** Maça dönünce ekran okuma sürmeli mi; Autodarts'tan okunan maç hiçbir zaman pencere seçtirmez */
@@ -92,5 +93,5 @@ export class Okuyucu {
 export function useOkuyucu(ortak: OrtakIstemci | null, ben: Taraf): Okuyucu {
   const [, ciz] = useState(0), o = useRef(ortak), b = useRef(ben), r = useRef<Okuyucu | null>(null); o.current = ortak; b.current = ben;
   r.current ??= new Okuyucu({ ortak: () => o.current, ben: () => b.current, degisti: () => ciz((n) => n + 1) }); const k = r.current;
-  useEffect(() => k.bak()); useEffect(() => () => k.kapat(), [k]); return k;
+  useEffect(() => k.bak()); useEffect(() => () => k.kapat(), [k]); useEffect(() => acmaDinle(() => ciz((n) => n + 1)), []); return k;
 }

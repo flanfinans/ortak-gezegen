@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SahteAutodarts, type SahteSecenek } from '../deneme/sahte-autodarts';
-import { MacIzleyici, macDurumu, okAdi, okDegeri, type OtoKare } from '../src/ortak/istanbul/autodarts';
-import { kareDenetle } from '../src/ortak/istanbul/oto';
+import { MacIzleyici, almaNedeni, macDurumu, okAdi, okDegeri, type OtoKare } from '../src/ortak/istanbul/autodarts';
+import { kareDenetle, sozDenetle } from '../src/ortak/istanbul/oto';
+import { DenemeHesabi } from '../src/istanbul/mac/denemeHesap';
 import { esle, surenTur, type OtoYer } from '../src/istanbul/mac/esle';
 import { yereleUygula, type OtoIs } from '../src/istanbul/mac/otomatik';
 import { macHesapla, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
@@ -30,6 +31,22 @@ test('ok adları', () => {
 test('yalnız maç durumuna bakılır; başka kanal, bozuk metin, başka oyun, bilgisayarla maç alınmaz', () => {
   for (const x of ['', '{', 'null', JSON.stringify({ channel: 'autodarts.boards', topic: 'x.state', data: {} }), JSON.stringify({ channel: 'autodarts.matches', topic: 'x.events', data: {} }), 5, null]) assert.equal(macDurumu(x), null);
   const d = mac().durum(), iz = new MacIzleyici(); assert.equal(iz.al({ ...d, variant: 'Cricket' }), null); assert.equal(iz.al({ ...d, players: [d.players[0]] }), null); assert.equal(iz.al({ ...d, players: [d.players[0], { ...d.players[1], cpuPPR: 60 }] }), null); assert.equal(iz.al(null), null); assert.ok(iz.al(d));
+});
+test('skoru alınmayan maçın nedeni bellidir; bizim maçta, biten maçta ve bull atışında neden yoktur', () => {
+  const n = (s: SahteSecenek) => almaNedeni(macDurumu(mac(s).metin())); assert.deepEqual([n({}), n({ bot: 1 }), n({ bot: 0 }), n({ tek: true }), n({ cok: true }), n({ tur: 'Cricket' }), n({ tur: 'Bull-off' })], [null, 'bot', 'bot', 'tek', 'cok', 'tur', null]);
+  const d = mac({ bot: 1 }).durum(); assert.equal(almaNedeni({ ...d, finished: true }), null); for (const x of [null, {}, 5, { id: 'x', variant: 'X01', players: [] }]) assert.equal(almaNedeni(x), null);
+  assert.equal(sozDenetle({ e: 2, n: 'bot' }), 'bot'); assert.equal(sozDenetle({ e: 2, n: 'kapandi' }), 'kapandi'); for (const x of [null, { e: 2 }, { e: 2, n: 'x' }, { n: 'bot' }, { e: 2, n: 'bot', am: 'mac' }]) assert.equal(sozDenetle(x), null);
+});
+test('botlu maç yalnız deneme için okunur, sayfa yenilenince de botlu kalır', () => {
+  const m = mac({ bot: 1 }), iz = new MacIzleyici(undefined, true); assert.equal(new MacIzleyici().al(m.durum()), null); m.at('T20'); const k = iz.al(m.durum())!; assert.equal(k.bot, 1); assert.ok(kareDenetle(JSON.parse(JSON.stringify(k)))); assert.deepEqual(k.kisi[1], { ad: 'volkan', k: 'a:bot' });
+  const y = new MacIzleyici(JSON.parse(JSON.stringify(iz.sakla())), true); assert.equal(y.kare()?.bot, 1, 'yenilenen sayfa'); m.at('T20'); m.at('T20'); m.cek(); assert.equal(y.al(m.durum())?.bot, 1);
+});
+test('deneme maçı: 30 tam botlu maç aynı kurallarla sayılır; yeni maçta baştan başlar', () => {
+  for (let n = 1; n <= 30; n++) {
+    const bot = (n % 2) as 0 | 1, m = new SahteAutodarts(rastgele(n * 71), `bot${n}-0001`, [F, V], (n % 3 ? 0 : 1), { ...SECENEKLER[n % SECENEKLER.length], bot }, 2), iz = new MacIzleyici(undefined, true), h = new DenemeHesabi(), yer: OtoYer = bot ? [1, 2] : [2, 1]; let g = h.al(iz.al(m.durum())!, yer, ['Ferhat', 'Bot'], 1);
+    for (let i = 0; i < 3000 && !m.bitti; i++) { if (m.dolu) m.cek(); else m.at(); g = h.al(iz.al(m.durum())!, yer, ['Ferhat', 'Bot'], 1); assert.equal(g.uymaz, false, `${n}/${i}`); if (!m.dolu && m.oklar.length) { assert.deepEqual(g.canli?.oklar, m.oklar); assert.equal(g.canli?.oyuncu, yer[m.tur.p]); } }
+    assert.ok(g.bitti); assert.deepEqual([g.d.skor[yer[0]], g.d.skor[yer[1]]], m.skor); const m2 = new SahteAutodarts(rastgele(3), `yeni${n}-0001`, [F, V], 0, { bot }, 2); g = h.al(iz.al(m2.durum())!, yer, ['Ferhat', 'Bot'], 1); assert.deepEqual(g.d.skor.slice(1), [0, 0]); assert.equal(g.bitti, false);
+  }
 });
 test('karede yalnız skor ve iki oyuncu adı vardır', () => {
   const m = mac(); m.at('T20'); const k = new MacIzleyici().al(m.durum())!, y = JSON.stringify(k); for (const x of ['gizli', 'GIZLI', 'email', 'token', 'avatar', 'http', 'board', F.id, V.id]) assert.ok(!y.includes(x), x);

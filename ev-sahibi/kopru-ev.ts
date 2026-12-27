@@ -77,6 +77,14 @@ const ZARARSIZ = /ResizeObserver loop/i;
 export const ISTANBUL = { enlemAz: 40.75, enlemCok: 41.65, boylamAz: 27.9, boylamCok: 30.0 };
 /** Modül adres veremez; dışarı açılan her sayfa burada yazılıdır */
 const AUTODARTS_ADRESI = 'https://play.autodarts.com/';
+/** "İstanbul Dart Skoru" eklentisi (eklenti/kimlik.json). Panelin adresi eklentide yazılıysa cevap verir, değilse sessiz kalır */
+const EKLENTI_KIMLIGI = 'dacpaolninmbmkdoafleinlnolkibolo', EKLENTI_SURESI = 2500;
+type EklentiYolu = { sendMessage?: (kimlik: string, m: unknown, f: (v?: { acildi?: unknown }) => void) => void; lastError?: unknown };
+/** Bu bilgisayardaki eklentiden açık Autodarts sekmesini öne getirmesini, yoksa açmasını ister. Eklenti yoksa false */
+const eklentidenIste = (): Promise<boolean> => new Promise((r) => {
+  const c = (window as unknown as { chrome?: { runtime?: EklentiYolu } }).chrome?.runtime; if (typeof c?.sendMessage !== 'function') { r(false); return; } const z = setTimeout(() => r(false), EKLENTI_SURESI);
+  try { c.sendMessage(EKLENTI_KIMLIGI, { t: 'autodarts' }, (v) => { void c.lastError; clearTimeout(z); r(v?.acildi === true); }); } catch { clearTimeout(z); r(false); }
+});
 /** Google Sokak Görünümü'nün anahtarsız resmî bağlantısı; sayılar geçersizse null */
 export function sokakAdresi(enlem: unknown, boylam: unknown): string | null {
   if (typeof enlem !== 'number' || typeof boylam !== 'number' || !Number.isFinite(enlem) || !Number.isFinite(boylam)) return null;
@@ -275,13 +283,19 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   /** Dokunma izni çerçeveden panele geçmediyse (bazı tarayıcılar) panelin kendi düğmesi gösterilir; ona dokunan açar */
   /** Yeni sekme dokunuşla açılır; dokunuşun süresi geçtiyse küçük bir kart çıkar */
-  const disariAc = (adres: string, yazi: string) => {
+  const disariAc = (adres: string, yazi: string, yalnizKart = false) => {
     sokakKarti?.remove(); sokakKarti = null;
     const b = document.createElement('a'); b.href = adres; b.target = '_blank'; b.rel = 'noopener noreferrer';
-    if (navigator.userActivation?.isActive) { b.click(); return { acildi: true }; }
+    if (!yalnizKart && navigator.userActivation?.isActive) { b.click(); return { acildi: true }; }
     const k = document.createElement('div'), x = document.createElement('button');
     k.style.cssText = 'position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;gap:8px;padding:10px;border-radius:14px;background:#15242f;font:600 16px system-ui,sans-serif'; b.textContent = yazi; b.style.cssText = 'padding:12px 16px;border-radius:9px;background:#e0a11b;color:#15242f;text-decoration:none'; x.type = 'button'; x.textContent = 'Vazgeç'; x.style.cssText = 'padding:12px;border:0;background:none;color:#fff;font:inherit';
     const kapa = () => { k.remove(); if (sokakKarti === k) sokakKarti = null; }; b.addEventListener('click', () => setTimeout(kapa, 0)); x.addEventListener('click', kapa); k.append(b, x); a.kap.appendChild(k); sokakKarti = k; return { acildi: false };
+  };
+  /** Autodarts: önce eklenti (açık sekmeyi öne getirir), yoksa yeni sekme. Tarayıcı sekmeyi engellerse bunu söyler */
+  const autodartsAc = async (v: Record<string, unknown>) => {
+    if (await eklentidenIste()) { sokakKarti?.remove(); sokakKarti = null; return { acildi: true, eklenti: true }; } if (v.yalniz === 'eklenti') return { acildi: false };
+    if (navigator.userActivation?.isActive !== false) { const w = window.open(AUTODARTS_ADRESI, '_blank'); if (w) { try { w.opener = null; } catch { /* sayfa açıldı, gerisi önemli değil */ } sokakKarti?.remove(); sokakKarti = null; return { acildi: true }; } }
+    return v.kart === false ? { acildi: false } : disariAc(AUTODARTS_ADRESI, 'Autodarts’ı aç', true);
   };
   const sokakAc = (v: Record<string, unknown>) => { const adres = sokakAdresi(v.enlem, v.boylam); if (!adres) throw new Error('Bu nokta İstanbul sınırının dışında.'); return disariAc(adres, 'Sokak görüntüsünü aç'); };
 
@@ -372,7 +386,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', 'autodarts-ac', ...(okuyucu ? ['ekran-oku'] : []), ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', 'autodarts-ac', 'autodarts-getir', ...(okuyucu ? ['ekran-oku'] : []), ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -431,7 +445,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
     if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
-    if (islem === 'autodarts-ac') { cevap(id, true, disariAc(AUTODARTS_ADRESI, 'Autodarts’ı aç')); return; }
+    if (islem === 'autodarts-ac') { cevap(id, true, await autodartsAc((m.veri ?? {}) as Record<string, unknown>)); return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
       try {

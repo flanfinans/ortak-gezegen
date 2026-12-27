@@ -304,3 +304,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 ## Set ve leg
 - Autodarts'ta yeni maç açılınca bizim sette sıradaki leg'e bağlanır; önceki setin leg'leri sayılmaz. Yarım kalan leg öbür evde baştan atılıyorsa ilk ok atılana kadar eldeki puanlar durur, sonra Autodarts'taki geçerlidir.
 - Biten leg düzeltme için 1,2 saniye, seti bitiren leg 3 saniye bekletilip yazılır.
+
+## Autodarts sayfası ve deneme maçı (27.12.2026)
+- "Başlat" ve "Süren maç" önce bu bilgisayardaki eklentiye sorar: Autodarts açıksa öne gelir, kapalıysa açılır. Sekme kapanınca eklenti hemen haber verir. Açılamazsa maç ekranında büyük "Autodarts'ı aç" düğmesi durur; telefonda durmaz.
+- Eklenti Autodarts'tan yalnız okur; öne getirmek tarayıcının sekmesiyle ilgilidir, sayfaya istek atılmaz.
+- Bota karşı, tek kişilik, ikiden fazla kişili, X01 olmayan ya da başkalarının maçında skor alınmaz, nedeni oyunda yazar.
+- "Deneme maçı" ayrı ekrandır ve hiçbir kayıt işlevini tanımaz. Sınır veritabanındadır: süren gerçek maç varken açılmaz, öbür oyuncu ve seyirci göremez, denemenin başlangıç saatiyle hiçbir maç, hamle ya da seyirci yayını yazılamaz.

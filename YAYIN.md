@@ -1,3 +1,16 @@
+# Altıncı yayın: Autodarts'ın açılması, alınmayan maçın nedeni, deneme maçı
+
+1. Süren set yokken `Istanbul-Yayinla-17.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-6.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `yedekteki_mac`, `baglanti_acik`, `tamam`.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü.
+4. `chrome://extensions`'da eklentinin yenile düğmesine basılır, sonra açık Autodarts sayfası bir kez yenilenir (eklenti 1.2.0).
+
+Eklentinin açık sekmeyi öne getirebilmesi için panelin adresi eklentide yazmalıdır. Bu depo herkese açık olduğundan adres `.yerel-arac/panel-adresi.txt` dosyasından okunur (her satıra bir adres); GitHub'da derlenen zip'te adres yoktur. Adres yoksa sayfa yeni sekmede açılır, gerisi aynıdır.
+`istanbul.sql` … `-5.sql` bir daha çalıştırılırsa ardından `istanbul-6.sql` de çalıştırılır.
+
+**Geri dönüş (hiçbir kayıt silinmez):** modül: GitHub'daki `Geri al` işi. Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-6-geri-al.sql` (beşinci yayının hali kalır). Kayıtların kopyası veritabanında `ortak_yedek_6_*` adıyla kilitli durur.
+
+---
 # Beşinci yayın: Autodarts bağlantısı (ikinci aşama)
 
 Skorun ana yolu Autodarts'tır, bağlantı AÇIK başlar (Ferhat'ın kararı, 27.12.2026 akşamı). Bilgisayar bağlanana kadar puan tuşla girilir. "Maç ayarı → Autodarts bağlantısı"ndan kapatılırsa tuşla giriş ve yedek olarak ekrandan okuma kalır.

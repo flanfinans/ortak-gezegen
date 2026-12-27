@@ -9,6 +9,9 @@ import { dirname, join } from 'node:path';
 import { deflateRawSync, deflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 
+/** Oyunun panelinin adresi bu herkese açık depoda durmaz: yalnız bu bilgisayardaki dosyadan okunur (her satıra bir adres). Yoksa eklenti yine çalışır, "Autodarts'ı aç" bağlantıyla açılır */
+const PANEL_DOSYASI = '.yerel-arac/panel-adresi.txt', AUTODARTS = 'https://play.autodarts.com/';
+const panelOku = async () => (await readFile(PANEL_DOSYASI, 'utf8').catch(() => '')).split('\n').map((x) => x.trim()).filter((x) => /^https:\/\/[a-z0-9.-]+$/.test(x));
 const SAYFALAR = ['https://play.autodarts.com/*', 'https://play.autodarts.io/*'], SUNUCU = 'https://istanbuldarts.com/izle/skor';
 const TABLO = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (const x of b) c = TABLO[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -29,20 +32,21 @@ export function zip(dosyalar) {
   }
   const o = Buffer.concat(m), e = Buffer.alloc(22); e.write('PK\x05\x06', 0, 'latin1'); e.writeUInt16LE(m.length, 8); e.writeUInt16LE(m.length, 10); e.writeUInt32LE(o.length, 12); e.writeUInt32LE(yer, 16); return Buffer.concat([...g, o, e]);
 }
-/** @param {{ cikis: string, zipYolu?: string, sunucu?: string, sayfalar?: string[] }} a */
-export async function eklentiDerle({ cikis, zipYolu, sunucu = SUNUCU, sayfalar = SAYFALAR }) {
+/** @param {{ cikis: string, zipYolu?: string, sunucu?: string, sayfalar?: string[], paneller?: string[], autodarts?: string }} a */
+export async function eklentiDerle({ cikis, zipYolu, sunucu = SUNUCU, sayfalar = SAYFALAR, paneller, autodarts = AUTODARTS }) {
+  const p = paneller ?? (await panelOku());
   const koken = new URL(sunucu).origin, { anahtar } = JSON.parse(await readFile('eklenti/kimlik.json', 'utf8')), surum = /EKLENTI_SURUMU = (\d+)/.exec(await readFile('src/ortak/istanbul/autodarts.ts', 'utf8'))[1];
   const manifest = {
     manifest_version: 3, name: 'İstanbul Dart Skoru', version: `1.${surum}.0`, description: 'Autodarts sayfasına gelen skoru yalnız okur, İstanbul oyununa yazar.', key: anahtar, minimum_chrome_version: '111',
     icons: { 16: 'simge-16.png', 48: 'simge-48.png', 128: 'simge-128.png' }, action: { default_popup: 'pencere.html', default_title: 'İstanbul Dart Skoru' },
-    permissions: ['storage', 'alarms'], host_permissions: [`${koken}/*`], background: { service_worker: 'arka.js' },
+    permissions: ['storage', 'alarms'], host_permissions: [`${koken}/*`], background: { service_worker: 'arka.js' }, ...(p.length ? { externally_connectable: { matches: p.map((x) => `${x}/*`) } } : {}),
     content_scripts: [{ matches: sayfalar, js: ['sayfa.js'], run_at: 'document_start', world: 'MAIN' }, { matches: sayfalar, js: ['kopru.js'], run_at: 'document_start' }],
     content_security_policy: { extension_pages: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ${koken}` },
   };
-  const r = await esbuild.build({ entryPoints: ['sayfa', 'kopru', 'arka', 'pencere'].map((x) => `eklenti/${x}.ts`), bundle: true, format: 'iife', target: 'chrome111', charset: 'utf8', legalComments: 'none', write: false, outdir: 'x', define: { __SUNUCU__: JSON.stringify(sunucu) } });
+  const r = await esbuild.build({ entryPoints: ['sayfa', 'kopru', 'arka', 'pencere'].map((x) => `eklenti/${x}.ts`), bundle: true, format: 'iife', target: 'chrome111', charset: 'utf8', legalComments: 'none', write: false, outdir: 'x', define: { __SUNUCU__: JSON.stringify(sunucu), __AUTODARTS__: JSON.stringify(autodarts) } });
   const l = [['manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)], ...r.outputFiles.map((f) => [f.path.split(/[\\/]/).at(-1), Buffer.from(f.contents)]), ...(await Promise.all(['pencere.html', 'pencere.css'].map(async (x) => [x, await readFile(`eklenti/${x}`)]))), ...[16, 48, 128].map((n) => [`simge-${n}.png`, simge(n)])];
   await mkdir(cikis, { recursive: true }); for (const [ad, v] of l) await writeFile(join(cikis, ad), v);
   if (zipYolu) { await mkdir(dirname(zipYolu), { recursive: true }); await writeFile(zipYolu, zip(l.map(([ad, v]) => [`istanbul-dart-skoru/${ad}`, v]))); }
-  return { surum: manifest.version, dosya: l.length, bayt: l.reduce((a, x) => a + x[1].length, 0) };
+  return { surum: manifest.version, panel: p.length, dosya: l.length, bayt: l.reduce((a, x) => a + x[1].length, 0) };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const y = await eklentiDerle({ cikis: process.argv[2] ?? 'dist/eklenti', zipYolu: process.argv[3] }); console.log(`Eklenti ${y.surum}: ${y.dosya} dosya, ${(y.bayt / 1024).toFixed(1)} KB`); }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const y = await eklentiDerle({ cikis: process.argv[2] ?? 'dist/eklenti', zipYolu: process.argv[3] }); console.log(`Eklenti ${y.surum}: ${y.dosya} dosya, ${(y.bayt / 1024).toFixed(1)} KB${y.panel ? '' : ' (panel adresi yok)'}`); }

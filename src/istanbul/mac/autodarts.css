@@ -8,3 +8,14 @@
 .ad-kod { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border-radius: 10px; background: var(--kagit2); } .ad-kod code { font: 600 15px/1.4 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
 .ad-kim button { border: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ad-anahtar > i, .ad-anahtar > i::after { transition: none; } }
+/* Autodarts sayfası açılamadıysa: uzaktan görülen büyük düğme */
+.mc .mc-serit.is-ad-ac { gap: .7em 1.2em; padding: .9em 1em .9em 1.4em; border-radius: 14px; } .mc .mc-serit .ad-ac { min-height: max(64px, calc(var(--u) * 5.2)); padding: 0 1.3em; border-radius: 10px; font-size: max(22px, calc(var(--u) * 2.3)); }
+@media (max-width: 760px) { .mc .mc-serit.is-ad-ac { padding: .8em 1em; } }
+/* yandaki "değiştir" yazısının üstüne binmesin: yer darsa yazı iki satır olur */
+@media (min-aspect-ratio: 1 / 1) { .mc .mc-serit.is-ad-ac { flex-wrap: nowrap; max-width: 55cqw; } .mc .mc-serit .ad-ac { flex: none; } }
+/* kaydedilmeyen deneme maçı */
+.dn { position: absolute; inset: 0; z-index: 30; container-type: size; background: #05080c; } .dn .mc { grid-template-rows: auto 1fr; }
+.dn-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: max(12px, env(safe-area-inset-top)) var(--kenar) 12px; } .dn-etiket { padding: .5em 1em; border-radius: 999px; background: #f0b23a; color: #14100a; font-weight: 700; font-size: max(17px, calc(var(--u) * 1.9)); }
+.dn .dn-ust button, .dn-orta button { min-height: 44px; padding: 0 1.1em; border: 0; border-radius: 8px; background: #2b3843; font-weight: 600; font-size: max(15px, calc(var(--u) * 1.45)); } .dn .dn-ust button:hover, .dn-orta button:hover { background: #384854; }
+.dn .mc-tahta { align-content: center; padding-bottom: calc(var(--u) * 9); } .dn-orta { display: grid; place-content: center; justify-items: center; gap: 1.1em; padding: 0 var(--kenar) 12cqh; text-align: center; font-size: max(20px, calc(var(--u) * 2.6)); } .dn-orta p { max-width: 24em; } .dn .mc-orta strong { margin-top: .1em; }
+@media (max-aspect-ratio: 1 / 1) { .dn .mc-tahta { align-content: start; padding-bottom: 96px; } }

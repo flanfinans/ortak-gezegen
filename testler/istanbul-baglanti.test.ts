@@ -26,10 +26,10 @@ function dunya(tohum = 5) {
   const kur = (f: () => unknown, ms: number) => { const x = { t: s.t + ms, no: ++no, f }; sira.push(x); return x; }, birak = (z: unknown) => { const i = sira.indexOf(z as never); if (i >= 0) sira.splice(i, 1); };
   const bosalt = () => new Promise<void>((c) => setImmediate(c));
   const kos = async (ms: number) => { const son = s.t + ms; for (;;) { sira.sort((a, b) => a.t - b.t || a.no - b.no); const x = sira[0]; if (!x || x.t > son) break; sira.shift(); s.t = Math.max(s.t, x.t); void x.f(); await bosalt(); } s.t = son; await bosalt(); };
-  const oto = new OtoOda({ saat: () => s.t, rastgele: () => `${++kodNo}`.padStart(32, 'a') }), oda = new CanliOda({ saat: () => s.t, kayitli: () => false, oto: () => oto.acikMi });
+  const oto: OtoOda = new OtoOda({ saat: () => s.t, rastgele: () => `${++kodNo}`.padStart(32, 'a'), macVar: () => !!oda.otoMac() }), oda: CanliOda = new CanliOda({ saat: () => s.t, kayitli: () => false, oto: () => oto.acikMi });
   const ek = (ben: Taraf, k: string, o: OtoIsleri): EkCevap => {
     const y = { simdi: s.t, ek: true as const, ok: true };
-    switch (o.t) { case 'oto-bak': return { ...y, oto: oto.bak(k, o, oda.otoMac()) }; case 'oto-ac': oto.ac(o.acik); oda.tazele(); return y; case 'oto-bagla': return { ...y, kod: oto.bagla(ben) }; case 'oto-kaldir': return { ...y, ok: oto.kaldir(o.id) }; case 'oto-kim': return { ...y, ok: oto.eslestir(o.k, o.n) }; case 'oto-kim-sil': oto.eslesmeSil(); return y; default: return { ...y, ok: oto.say() }; }
+    switch (o.t) { case 'oto-bak': return { ...y, oto: oto.bak(k, o, oda.otoMac()) }; case 'oto-ac': oto.ac(o.acik); oda.tazele(); return y; case 'oto-bagla': return { ...y, kod: oto.bagla(ben) }; case 'oto-kaldir': return { ...y, ok: oto.kaldir(o.id) }; case 'oto-kim': return { ...y, ok: oto.eslestir(o.k, o.n) }; case 'oto-kim-sil': oto.eslesmeSil(); return y; case 'oto-deneme': { const d = oto.deneme(ben, k, o); return d ? { ...y, deneme: d } : { ...y, ok: false }; } default: return { ...y, ok: oto.say() }; }
   };
   const cihazlar: Cihaz[] = [];
   const cihaz = (ben: Taraf, ad: string, bellek = new Map<string, string>()): Cihaz => {
@@ -149,4 +149,27 @@ test('öbür evde ilk leg, skor sırası o bilgisayara geçmeden bitse de sayıl
   const w = dunya(8); w.oto.ac(true); eslesmis(w); const a = w.oto.bagla('ferhat'), b = w.oto.bagla('volkan'), m = mac(w, 'hizli-b1'), iz = new MacIzleyici(), kare = () => JSON.parse(JSON.stringify(iz.al(m.durum()) ?? iz.kare())), eski = mac(w, 'hizli-a1'); eski.at('20'); w.oto.yaz(a, JSON.parse(JSON.stringify(new MacIzleyici().al(eski.durum()))));
   m.at('20'); assert.equal(w.oto.yaz(b, kare()).oteki, true); for (let i = 0; i < 400 && m.skor[0] + m.skor[1] < 1; i++) { m.at(undefined, 1); if (m.dolu) { w.oto.yaz(b, kare()); m.cek(); } } assert.equal(m.skor[0] + m.skor[1], 1); m.at('20');
   w.s.t += 20_000; assert.equal(w.oto.yaz(b, kare()).oteki, undefined); assert.equal(w.oto.bak('x', {}, { id: 5, b: 1, biten: 3 }).bag?.a, 0, 'ilk görüldüğünde biten leg yoktu'); assert.equal(w.oto.bak('x', {}, { id: 5, b: 1, biten: 3 }).bag?.b, 3);
+});
+const kareYap = (m: SahteAutodarts, botlu = false) => JSON.parse(JSON.stringify(new MacIzleyici(undefined, botlu).al(m.durum())));
+const oda2 = () => { const s = { t: 1_800_000_000_000, mac: false }, o = new OtoOda({ saat: () => s.t, rastgele: () => `${s.t}`.padStart(32, 'b'), macVar: () => s.mac }), kod = o.bagla('ferhat'); s.t++; const kodV = o.bagla('volkan'); return { s, o, kod, kodV, bak: () => o.bak('f1', {}, null) }; };
+const bizim = () => new SahteAutodarts(rastgele(3), 'gercek-0001', [F, V], 0), botlu = () => new SahteAutodarts(rastgele(3), 'botlu-0001', [F, V], 0, { bot: 1 });
+test('sekme kapanınca sayfa beklenmeden kapalı görünür; öbür bilgisayarda açıksa açık kalır', () => {
+  const { s, o, kod, kodV, bak } = oda2(); o.yaz(kod, null); assert.equal(bak().sayfa, s.t); o.yaz(kod, { e: 2, n: 'kapandi' }); assert.equal(bak().sayfa, 0, 'hemen kapalı'); o.yaz(kodV, null); s.t += 1000; o.yaz(kod, null); o.yaz(kod, { e: 2, n: 'kapandi' }); assert.equal(bak().sayfa, s.t - 1000);
+  o.eslestir(kareYap(bizim()).kisi.map((x: { k: string }) => x.k), [1, 2]); assert.equal(o.yaz(kod, kareYap(bizim())).bizim, true); assert.equal(o.yaz(kodV, kareYap(bizim())).oteki, true); o.yaz(kod, { e: 2, n: 'kapandi' }); assert.equal(o.yaz(kodV, kareYap(bizim())).oteki, undefined, 'öbür bilgisayar beklemeden devralır');
+});
+test('skoru alınmayan maçın nedeni görünür, bizim maç gelince ya da sayfa kapanınca kalkar', () => {
+  const { s, o, kod, kodV, bak } = oda2(); for (const n of ['bot', 'tek', 'cok', 'tur'] as const) { assert.deepEqual(o.yaz(kod, { e: 2, n }), { ok: true }); assert.equal(bak().sebep, n); assert.equal(bak().kare, undefined); }
+  o.yaz(kod, null); assert.equal(bak().sebep, undefined); o.yaz(kod, { e: 2, n: 'bot' }); o.yaz(kod, { e: 2, n: 'kapandi' }); assert.equal(bak().sebep, undefined); o.yaz(kod, { e: 2, n: 'bot' }); s.t += OTO.sessiz + 1; assert.equal(bak().sebep, undefined, 'eski söz unutulur');
+  o.eslestir(kareYap(bizim()).kisi.map((x: { k: string }) => x.k), [1, 2]); o.yaz(kodV, kareYap(bizim())); o.yaz(kod, { e: 2, n: 'bot' }); assert.equal(bak().sebep, undefined, 'skor öbür bilgisayardan akarken söylenmez'); assert.deepEqual(o.yaz(kod, kareYap(botlu(), true)), { ok: true }); assert.equal(bak().kare?.am, 'gercek-0001', 'botlu kare gerçek skora girmez');
+});
+test('deneme maçı: yalnız açan cihaz görür, gerçek skora karışmaz, gerçek maç varken açılmaz', () => {
+  const { s, o, kod, kodV, bak } = oda2(), ac = () => o.deneme('ferhat', 'f1', { is: 'ac' })!, d = (c = 'f1', no?: number) => o.deneme('ferhat', c, { is: 'bak', no })!; assert.equal(d().neden, 'bitti'); assert.equal(o.yaz(kod, { e: 2, n: 'bot' }).deneme, undefined); assert.equal(ac().acik, true);
+  assert.equal(o.yaz(kod, { e: 2, n: 'bot' }).deneme, true); assert.equal(o.yaz(kodV, { e: 2, n: 'bot' }).deneme, undefined, 'Volkan’ın bilgisayarı denemeyi bilmez'); assert.equal(o.yaz(kod, kareYap(botlu(), true)).deneme, true); const x = d(); assert.equal(x.kare?.bot, 1); assert.deepEqual(x.yer, [1, 2]); assert.equal(d('f1', x.no).kare, undefined);
+  o.yaz(kod, kareYap(bizim())); assert.equal(d().kare?.am, 'gercek-0001'); assert.equal(bak().kare, undefined, 'gerçek yola hiçbir kare düşmedi'); assert.equal(bak().soru, null); assert.equal(d('f2').neden, 'bitti', 'başka cihaz'); assert.equal(o.deneme('volkan', 'v1', { is: 'bak' })!.acik, false);
+  s.mac = true; assert.equal(d().neden, 'mac'); assert.equal(ac().neden, 'mac'); assert.equal(o.yaz(kod, { e: 2, n: 'bot' }).deneme, undefined); s.mac = false; assert.equal(d().neden, 'bitti', 'gerçek maçtan sonra kendiliğinden dönmez');
+  ac(); s.t += OTO.deneme + 1; assert.equal(d().neden, 'bitti'); ac(); o.ac(false); assert.equal(d().neden, 'kapali'); assert.equal(ac().neden, 'kapali'); o.ac(true); ac(); assert.equal(o.deneme('ferhat', 'f1', { is: 'kapat' })!.acik, false); assert.equal(d().neden, 'bitti'); assert.equal(o.deneme('ferhat', 'f1', { is: 'x' }), null);
+});
+test('deneme açıkken başlayan gerçek maç normal sayılır; denemeden hiçbir iz kalmaz', async () => {
+  const w = dunya(11), f = w.cihaz('ferhat', 'f'), b = w.bilgisayar('ferhat'); await w.kos(500); assert.equal(w.ek('ferhat', 'f', { t: 'oto-deneme', is: 'ac' }).deneme?.acik, true); const bt = botlu(); bt.at('T20'); w.oto.yaz(b.kod, kareYap(bt, true)); assert.equal(w.ek('ferhat', 'f', { t: 'oto-deneme', is: 'bak' }).deneme?.kare?.bot, 1); assert.equal((w.oda as unknown as { l: unknown[] }).l.length, 0, 'ortak alanda maç açılmadı');
+  const acan = f.o.ac({ ba: 1, kip: 'ekran', u: 1 }); await w.kos(400); await acan; assert.equal(w.ek('ferhat', 'f', { t: 'oto-deneme', is: 'bak' }).deneme?.neden, 'mac'); assert.equal(w.mac().e.length <= 1, true); assert.equal(w.ek('ferhat', 'f', { t: 'oto-bak' }).oto?.kare, undefined);
 });

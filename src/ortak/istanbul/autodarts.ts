@@ -14,9 +14,14 @@ export type OtoKisi = { k: string; ad: string };
  *  x: üç triple/double turlar [turun sırası, 't'|'d'] · w: leg'i alan · o: kaçıncı okla (0: bilinmiyor) · g: turları görülmedi, yalnız alan belli */
 export type OtoLeg = { s: Taraf01; k: [number, number]; p: number[]; x?: [number, 't' | 'd'][]; w?: Taraf01; o?: 0 | 1 | 2 | 3; g?: 1 };
 /** c: süren tur: atan, okları, patladı mı · bit: Autodarts'ta maç bitti */
-export type OtoKare = { e: number; am: string; ta: number; kisi: [OtoKisi, OtoKisi]; l: OtoLeg[]; c: { p: Taraf01; o: string[]; b?: 1 } | null; bit?: 1 };
-/** Eklentinin sürümü: karenin biçimi değişirse artar */
-export const EKLENTI_SURUMU = 1;
+export type OtoKare = { e: number; am: string; ta: number; kisi: [OtoKisi, OtoKisi]; l: OtoLeg[]; c: { p: Taraf01; o: string[]; b?: 1 } | null; bit?: 1; /** bilgisayar oyuncunun kisi'deki yeri: yalnız "Deneme maçı"nda gösterilir, gerçek maça hiç girmez */ bot?: Taraf01 };
+/** Açık maçın skoru neden alınmıyor. bot: bilgisayara karşı · tek: tek kişilik · cok: ikiden fazla kişi · tur: X01 değil · baska: ikimizin hesapları değil */
+export type OtoNeden = 'bot' | 'tek' | 'cok' | 'tur' | 'baska';
+export const OTO_NEDENLER: readonly OtoNeden[] = ['bot', 'tek', 'cok', 'tur', 'baska'];
+/** Eklentinin skor yerine bıraktığı tek söz: kapandi: bu bilgisayarda açık Autodarts sayfası kalmadı */
+export type OtoSoz = { e: number; n: OtoNeden | 'kapandi' };
+/** Eklentinin sürümü: karenin biçimi ya da eklentinin söyledikleri değişirse artar */
+export const EKLENTI_SURUMU = 2;
 
 type Nesne = Record<string, unknown>;
 const nesne = (v: unknown): Nesne | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Nesne) : null);
@@ -36,6 +41,11 @@ export function sade(d: Nesne): Nesne {
   return { ...sec(d, 'id', 'variant', 'set', 'leg', 'finished', 'round', 'player', 'turnBusted', 'gameScores', 'gameFinished', 'gameWinner'), settings: sec(d.settings, 'baseScore'), scores: dizi(d.scores).map((x) => sec(x, 'legs', 'sets')),
     players: dizi(d.players).map((x) => { const o = sec(x, 'id', 'name', 'userId', 'cpuPPR'); return o && { ...o, user: sec(nesne(x)?.user, 'id', 'name') }; }),
     turns: dizi(d.turns).map((x) => { const t = sec(x, 'id', 'playerId', 'round', 'busted'); return t && { ...t, throws: dizi(nesne(x)?.throws).map((y) => ({ segment: sec(nesne(y)?.segment, 'number', 'multiplier', 'name') })) }; }) };
+}
+/** Sayfadaki maç neden bizim değil; bizimse ya da maç bitmişse null. Başlayanı belirleyen kısa bull atışı maç sayılmaz */
+export function almaNedeni(d: unknown): Exclude<OtoNeden, 'baska'> | null {
+  const m = nesne(d), oy = dizi(m?.players).map(nesne), tur = metin(m?.variant) ?? ''; if (!m || !metin(m.id) || !oy.length || !tur || m.finished === true || /bull/i.test(tur)) return null;
+  return !/^x01$/i.test(tur) ? 'tur' : oy.some((o) => sayi(o?.cpuPPR) !== null) ? (oy.length === 2 ? 'bot' : 'cok') : oy.length === 1 ? 'tek' : oy.length > 2 ? 'cok' : null;
 }
 /** "T20", "D16", "5", "25", "BULL", "0" (ıska) */
 export function okAdi(segment: unknown): string {
@@ -58,17 +68,18 @@ type IcLeg = { yer: string; set: number; s: Taraf01; k: [number, number]; v: Tur
 type Suren = { id: string; p: Taraf01; oklar: string[]; bas: number; patladi: boolean; round: number };
 /** Bir maçın durumlarını sırayla alır, elde her an gönderilebilir bir kare tutar */
 export class MacIzleyici {
-  private am = ''; private ta = 501; private kisi: [OtoKisi, OtoKisi] | null = null; private kimlik: [string, string] = ['', '']; private l: IcLeg[] = []; private cur: Suren | null = null; /** süren turun başında kalanlar */ private kal: [number, number] = [501, 501]; private bit = false; /** kalan puan her okla mı düşüyor (false: tur bitince); null: daha görülmedi */ private dus: boolean | null = null; private on: { id: string; yazan: number; atilan: number } | null = null;
-  constructor(sakli?: unknown) { const s = nesne(sakli); if (s && typeof s.am === 'string') Object.assign(this, structuredClone(s)); }
+  private am = ''; private ta = 501; private kisi: [OtoKisi, OtoKisi] | null = null; private kimlik: [string, string] = ['', '']; private l: IcLeg[] = []; private cur: Suren | null = null; /** süren turun başında kalanlar */ private kal: [number, number] = [501, 501]; private bit = false; /** bilgisayar oyuncu */ private bot: Taraf01 | null = null; /** kalan puan her okla mı düşüyor (false: tur bitince); null: daha görülmedi */ private dus: boolean | null = null; private on: { id: string; yazan: number; atilan: number } | null = null;
+  /** botlu: bilgisayara karşı oynanan maç da okunur (yalnız deneme için; o kare bot'u taşır) */
+  constructor(sakli?: unknown, private botlu = false) { const s = nesne(sakli); if (s && typeof s.am === 'string') Object.assign(this, structuredClone(s)); }
   /** Sayfa yenilenirse kaldığı yerden sürsün diye saklanacak hali */
-  sakla(): unknown { const { am, ta, kisi, kimlik, l, cur, kal, bit, dus, on } = this; return structuredClone({ am, ta, kisi, kimlik, l, cur, kal, bit, dus, on }); }
+  sakla(): unknown { const { am, ta, kisi, kimlik, l, cur, kal, bit, bot, dus, on } = this; return structuredClone({ am, ta, kisi, kimlik, l, cur, kal, bit, bot, dus, on }); }
 
   /** Yeni durum. Bizi ilgilendiren iki kişilik X01 maçıysa kare, değilse null */
   al(d: unknown): OtoKare | null {
     const m = nesne(d), am = metin(m?.id), oy = dizi(m?.players).map(nesne); if (!m || !am || oy.length !== 2 || !oy[0] || !oy[1] || !/^x01$/i.test(metin(m.variant) ?? '')) return null;
-    if (oy.some((o) => sayi(o!.cpuPPR) !== null)) return null; // bilgisayara karşı oynanan maç bizim değil
+    const bot = oy.findIndex((o) => sayi(o!.cpuPPR) !== null); if (bot >= 0 && (!this.botlu || oy.every((o) => sayi(o!.cpuPPR) !== null))) return null; // bilgisayara karşı oynanan maç bizim değil
     if (am.length > 80) return null; const pid = oy.map((o, i) => metin(o!.id) ?? `s${i}`) as [string, string];
-    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = [kisiYap(oy[0]), kisiYap(oy[1])]; this.kimlik = pid; this.l = []; this.cur = null; this.kal = [this.ta, this.ta]; this.bit = false; }
+    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = [kisiYap(oy[0]), kisiYap(oy[1])]; this.bot = bot < 0 ? null : (bot as Taraf01); if (this.bot !== null) this.kisi[this.bot] = { ad: this.kisi[this.bot].ad || 'Bot', k: 'a:bot' }; this.kimlik = pid; this.l = []; this.cur = null; this.kal = [this.ta, this.ta]; this.bit = false; }
     // oyuncuların dizideki yeri değişse de bizdeki yeri değişmez
     const yer = pid.map((x) => this.kimlik.indexOf(x)) as [number, number]; if (yer[0] < 0 || yer[1] < 0 || yer[0] === yer[1]) return this.kare();
     const y01 = (i: number) => yer[i] as Taraf01, sira = sayi(m.player), gs = dizi(m.gameScores).map(sayi); if ((sira !== 0 && sira !== 1) || gs.length < 2 || gs[0] === null || gs[1] === null) return this.kare();
@@ -153,7 +164,7 @@ export class MacIzleyici {
   }
   kare(): OtoKare | null {
     if (!this.kisi) return null; const c = this.cur;
-    return { e: EKLENTI_SURUMU, am: this.am, ta: this.ta, kisi: this.kisi, c: c ? { p: c.p, o: [...c.oklar], ...(c.patladi ? { b: 1 as const } : {}) } : null, ...(this.bit ? { bit: 1 as const } : {}),
+    return { e: EKLENTI_SURUMU, am: this.am, ta: this.ta, kisi: this.kisi, c: c ? { p: c.p, o: [...c.oklar], ...(c.patladi ? { b: 1 as const } : {}) } : null, ...(this.bit ? { bit: 1 as const } : {}), ...(this.bot === null ? {} : { bot: this.bot }),
       l: this.l.map((x) => ({ s: x.s, k: [...x.k], p: x.v.map((v) => v.puan), ...((q) => (q.length ? { x: q } : {}))(x.v.flatMap((v, i): [number, 't' | 'd'][] => (v.x ? [[i, v.x]] : []))), ...(x.w !== undefined ? { w: x.w, o: (x.g ? 0 : (x.v.at(-1)?.ok ?? 0)) as 0 | 1 | 2 | 3 } : {}), ...(x.g ? { g: 1 as const } : {}) })) };
   }
 }

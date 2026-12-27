@@ -210,6 +210,11 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 - [x] Yayındaki sürümde bulunan hata düzeltildi: ekrandan okurken bağlantı koparsa iki okuma art arda gelince okuyucu yeni skoru öğrenmiyor, biten turu kaçırıp soruyordu (`ortak.ts` → `sonIs`). `dene:surdur` art arda beş kez geçti.
 - [x] Bağlantı maç ortasında kapatılınca tuşlar gelir, pencere seçtirilmez; telefonda düğmeler ve yer adı üst üste binmez.
 - [x] Autodarts ana yol oldu (Ferhat, 27.12.2026 akşamı): bağlantı açık başlar, "Başlat"ın altında bağlı bilgisayar yoksa "Bağla" durur, ekrandan okuma yalnız bağlantı kapalıyken yedek diye görünür.
-- [ ] Yayın: `Istanbul-Yayinla-16.command` (Ferhat'ın onayı bekleniyor).
+- [x] Yayın (27.12.2026 20:45): modül 1.0.21 (4f49ecf), panel f9b0c70, `istanbul-5.sql`.
 - [ ] Gerçek Autodarts maçında birlikte deneme. Çalışmazsa ayardan kapatılır, tuşla giriş ve yedek ekran okuma kalır. Gerçek hesapta görülmeden bilinemeyenler: maç verisinin gerçek biçimi, telefondan başlatılan maçın bilgisayardaki tahta sayfasında kendiliğinden açılması.
+
+## Altıncı yayın (27.12.2026)
+- [x] Yazıldı ve bu Mac'te sınandı: sekme kapanınca haber, öne getirme, büyük "Autodarts'ı aç" düğmesi, alınmayan maçın nedeni, "Deneme maçı", eklenti 1.2.0, `yayin/istanbul-6.sql`. Deneme: `npm run dene:autodarts:ac` (yüklü uygulama penceresi ve açılır pencere engeli dahil).
+- [ ] Yayın: `Istanbul-Yayinla-17.command` (Ferhat'ın onayı bekleniyor).
+- [ ] Gerçek hesapta denenecek: gerçek maç verisi, telefondan başlatılan maçın bilgisayardaki "Follow board" sayfasında kendiliğinden açılması. Denenmeden üstüne bir şey kurulmaz.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.

@@ -5,7 +5,7 @@
  */
 import { bitisYolu, okAt, okPuani } from '../src/ortak/istanbul/mac';
 
-export type SahteSecenek = { dus?: boolean; gecmis?: boolean; patla?: 'bas' | 'eksi'; /** oyuncuların dizideki yeri her leg'de değişsin */ yerDegis?: boolean; legArtar?: boolean };
+export type SahteSecenek = { dus?: boolean; gecmis?: boolean; patla?: 'bas' | 'eksi'; /** oyuncuların dizideki yeri her leg'de değişsin */ yerDegis?: boolean; legArtar?: boolean; /** bilgisayar oyuncunun yeri */ bot?: 0 | 1; /** listede yalnız ilk oyuncu */ tek?: boolean; /** listede fazladan bir kişi */ cok?: boolean; /** oyunun türü; verilmezse X01 */ tur?: string };
 export type SahteOyuncu = { id: string; ad: string; konuk?: boolean };
 type Atis = { id: string; o: string }; type Tur = { id: string; p: 0 | 1; round: number; bas: number; oklar: Atis[] };
 export type SahteLeg = { bas: 0 | 1; turlar: { p: 0 | 1; puan: number; oklar: string[] }[]; kazanan: 0 | 1 | null; ok: 0 | 1 | 2 | 3 };
@@ -46,8 +46,8 @@ export class SahteAutodarts {
     const turDto = (x: Tur) => { const o = x.oklar.map((q) => q.o), b = patlar(x.bas, o); return { id: x.id, createdAt: '2026-01-01T00:00:00Z', round: x.round, turn: x.p, playerId: `${this.id}-p${x.p}`, score: x.bas - (b ? 0 : topla(o)), points: b ? 0 : topla(o), busted: b, throws: x.oklar.map((q, i) => ({ id: q.id, throw: i, createdAt: '2026-01-01T00:00:00Z', segment: segment(q.o), coords: { x: 0.1, y: 0.2 }, entry: 'detected', marks: null })) }; };
     const artar = this.kazanan !== null && (this.s.legArtar || this.bitti) ? 1 : 0;
     return {
-      id: this.id, createdAt: '2026-01-01T00:00:00Z', type: 'Lobby', variant: 'X01', settings: { baseScore: 501, inMode: 'Straight', outMode: 'Double', bullMode: '25/50' }, host: { id: 'gizli-ev-sahibi', name: 'x', email: 'gizli@ornek.test' }, token: 'GIZLI-ANAHTAR',
-      players: sira((i) => { const o = this.kisi[i]; return { id: `${this.id}-p${i}`, index: at(i), name: o.ad, userId: o.konuk ? null : o.id, boardId: 'gizli-tahta', boardName: 'Tahta', hostId: 'gizli-ev-sahibi', cpuPPR: null, avatarUrl: 'https://ornek.test/gizli.png', ...(o.konuk ? {} : { user: { id: o.id, name: o.ad, country: 'tr' } }) }; }),
+      id: this.id, createdAt: '2026-01-01T00:00:00Z', type: 'Lobby', variant: this.s.tur ?? 'X01', settings: { baseScore: 501, inMode: 'Straight', outMode: 'Double', bullMode: '25/50' }, host: { id: 'gizli-ev-sahibi', name: 'x', email: 'gizli@ornek.test' }, token: 'GIZLI-ANAHTAR',
+      players: ((l) => (this.s.tek ? l.slice(0, 1) : this.s.cok ? [...l, { ...l[1], id: `${this.id}-p2`, index: 2, name: 'üçüncü', userId: null }] : l))(sira((i) => { const o = this.kisi[i]; return { id: `${this.id}-p${i}`, index: at(i), name: o.ad, userId: o.konuk ? null : o.id, boardId: 'gizli-tahta', boardName: 'Tahta', hostId: 'gizli-ev-sahibi', cpuPPR: this.s.bot === i ? 40 : null, avatarUrl: 'https://ornek.test/gizli.png', ...(o.konuk ? {} : { user: { id: o.id, name: o.ad, country: 'tr' } }) }; })),
       scores: sira((i) => ({ legs: this.skor[i] + (this.bitti ? 0 : artar && this.kazanan === i ? 1 : 0), sets: 0 })), set: 1, leg: this.legler.length, sets: 0, legs: this.hedef, finished: this.bitti, winner: this.bitti ? at(this.kazanan!) : -1,
       turns: this.s.gecmis ? [turDto(t), ...[...this.kapali].reverse().map(turDto)] : [turDto(t)], round: t.round, player: at(t.p), turnScore: this.patladi ? 0 : topla(this.oklar), turnBusted: this.patladi, gameScores: sira((i) => (i === t.p ? canli : k[i])), gameFinished: this.kazanan !== null, gameWinner: this.kazanan !== null ? at(this.kazanan) : -1, state: { checkoutGuide: [] },
     };

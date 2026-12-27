@@ -1,14 +1,17 @@
 /**
  * Autodarts bağlantısının ortak alandaki yarısı: eklentinin yolladığı son skor karesi, bağlı bilgisayarlar, hangi hesabın kim olduğu.
- * Kuralların tek yeri burasıdır; deneme sunucusu bu sınıfı kullanır, yayin/istanbul-5.sql aynı kuralları uygular ve
+ * Kuralların tek yeri burasıdır; deneme sunucusu bu sınıfı kullanır, yayin/istanbul-5.sql ve -6 aynı kuralları uygular ve
  * inceleme/sql-dene.mjs ikisini karşılaştırır.
  *
  *  - Tek ayar (acik) kapalıyken eklentinin yolladığı hiçbir şey saklanmaz, oyun da okumaz.
  *  - Eklentinin anahtarı yalnız kare yazabilir; hiçbir şey okuyamaz. Anahtarın kendisi saklanmaz, özeti saklanır. İki oyuncu da kaldırabilir.
  *  - Yalnız ikimizin eşleştirilmiş hesapları arasındaki maç saklanır. Tanınmayan bir çift gelirse skoru değil yalnız adları saklanır ve sorulur.
  *  - Aynı anda tek bilgisayarın karesi geçerlidir; oyunda da puanı tek cihaz yazar (okuyan).
+ *  - Skoru alınmayan maçın yalnız nedeni saklanır (bota karşı, tek kişilik…). Sayfa kapanınca eklenti söyler, beklenmez.
+ *  - "Deneme maçı" ayrı durur: açan kişinin o cihazından başka kimse göremez, gerçek skora hiç karışmaz, süren gerçek maç varken
+ *    açılmaz. Veritabanı başlangıcını not eder; o başlangıçla hiçbir maç kaydı yazılamaz (istanbul-6.sql).
  */
-import type { OtoKare, OtoKisi } from './autodarts';
+import { OTO_NEDENLER, type OtoKare, type OtoKisi, type OtoNeden, type OtoSoz } from './autodarts';
 import type { Taraf } from './kurallar';
 
 export type OtoIsleri =
@@ -17,17 +20,21 @@ export type OtoIsleri =
   | /** tek ayar */ { t: 'oto-ac'; acik: boolean } | /** bu bilgisayar için yeni bağlantı */ { t: 'oto-bagla' } | { t: 'oto-kaldir'; id: number }
   /** n: k'deki hesapların oyuncusu (1 Ferhat, 2 Volkan); [0, 0]: bu bizim maçımız değil */
   | { t: 'oto-kim'; k: [string, string]; n: [number, number] } | { t: 'oto-kim-sil' }
-  /** bağlantıdan önce oynanmış leg'ler de bu sete sayılsın */ | { t: 'oto-say' };
+  /** bağlantıdan önce oynanmış leg'ler de bu sete sayılsın */ | { t: 'oto-say' }
+  /** kaydedilmeyen deneme: aç, bak (no: elindeki karenin sırası), kapat */ | { t: 'oto-deneme'; is: 'ac' | 'bak' | 'kapat'; no?: number };
 export type OtoBaglanti = { id: number; kim: Taraf; an: number; /** eklenti en son ne zaman ses verdi (0: hiç) */ son: number };
 export type OtoDurum = {
   acik: boolean; /** karenin sırası; değişmediyse kare gelmez */ no: number; /** skorun geldiği son an */ an: number; /** Autodarts sayfası en son ne zaman açıktı */ sayfa: number;
   kare?: OtoKare; /** kare[kisi] hangi oyuncu */ yer: [1 | 2, 1 | 2] | null; /** Autodarts leg a = bizim leg b; once: bağlantıdan önce biten leg sayısı, sorulur */ bag: { a: number; b: number; once?: number } | null;
   /** tanınmayan iki hesap */ soru: [OtoKisi, OtoKisi] | null; /** puanı bu cihaz yazar */ oku: boolean; baglar: OtoBaglanti[];
+  /** Autodarts'ta açık olan maçın skoru neden alınmıyor (istanbul-6.sql) */ sebep?: OtoNeden;
 };
+/** Kaydedilmeyen deneme maçı. neden: mac: gerçek maç sürüyor · kapali: bağlantı ayarı kapalı · bitti: kapatılmış ya da başka cihazda açılmış */
+export type OtoDeneme = { acik: boolean; neden?: 'mac' | 'kapali' | 'bitti'; bas?: number; no?: number; kare?: OtoKare; yer?: [1 | 2, 1 | 2] | null; sayfa?: number; sebep?: OtoNeden; /** bağlı bilgisayar var */ bag?: boolean };
 export type OtoYazNeden = 'anahtar' | 'kapali' | 'gecersiz';
 /** bizim: true skor saklandı ya da saklanabilir · null tanınmayan hesaplar, oyunda soruluyor · false başkalarının maçı */
-export type OtoYazCevap = { ok: boolean; neden?: OtoYazNeden; bizim?: boolean | null; /** skor şu an öbür bilgisayardan alınıyor: bu kare kullanılmadı */ oteki?: true };
-export const OTO = { /** okuyan cihaz bu kadar ses vermezse yerini başkası alır */ okuyan: 8_000, /** öbür bilgisayar bu kadar yeni ok yollamadıysa skor bu bilgisayara geçer */ el: 15_000, /** skoru alınan bilgisayardan bu kadar ses gelmezse kapanmış sayılır */ kapali: 45_000, /** eklentiden bu kadar ses gelmezse bağlantı kopuk sayılır */ sessiz: 75_000, soru: 90_000, kareAzami: 6_000, tarafBasina: 3, macAzami: 40 };
+export type OtoYazCevap = { ok: boolean; neden?: OtoYazNeden; bizim?: boolean | null; /** skor şu an öbür bilgisayardan alınıyor: bu kare kullanılmadı */ oteki?: true; /** bu bilgisayarı bağlayanın deneme maçı açık: botlu maçın skoru da yollanabilir */ deneme?: true };
+export const OTO = { /** okuyan cihaz bu kadar ses vermezse yerini başkası alır */ okuyan: 8_000, /** öbür bilgisayar bu kadar yeni ok yollamadıysa skor bu bilgisayara geçer */ el: 15_000, /** skoru alınan bilgisayardan bu kadar ses gelmezse kapanmış sayılır */ kapali: 45_000, /** eklentiden bu kadar ses gelmezse bağlantı kopuk sayılır */ sessiz: 75_000, /** deneme maçına bu kadar bakılmazsa kapanmış sayılır (arkadaki sekme dakikada bir bakabilir) */ deneme: 150_000, soru: 90_000, kareAzami: 6_000, tarafBasina: 3, macAzami: 40 };
 
 const kisiMi = (v: unknown): v is OtoKisi => { const k = v as OtoKisi | null; return !!k && typeof k === 'object' && typeof k.k === 'string' && k.k.length >= 2 && k.k.length <= 40 && typeof k.ad === 'string' && k.ad.length <= 40; };
 const tam = (v: unknown, az: number, cok: number) => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
@@ -36,24 +43,36 @@ export function kareDenetle(v: unknown): OtoKare | null {
   const m = v as OtoKare | null; if (!m || typeof m !== 'object' || !tam(m.e, 1, 99) || typeof m.am !== 'string' || !/^[0-9A-Za-z_-]{4,80}$/.test(m.am) || !tam(m.ta, 2, 1001) || !Array.isArray(m.kisi) || m.kisi.length !== 2 || !m.kisi.every(kisiMi) || m.kisi[0].k === m.kisi[1].k || !Array.isArray(m.l) || m.l.length > 40) return null;
   for (const x of m.l) if (!x || typeof x !== 'object' || !tam(x.s, 0, 1) || !Array.isArray(x.k) || x.k.length !== 2 || !x.k.every((q) => tam(q, 0, 1001)) || !Array.isArray(x.p) || x.p.length > 200 || !x.p.every((q) => tam(q, 0, 180)) || (x.w !== undefined && !tam(x.w, 0, 1)) || (x.o !== undefined && !tam(x.o, 0, 3)) || (x.x !== undefined && (!Array.isArray(x.x) || !x.x.every((q) => Array.isArray(q) && q.length === 2 && tam(q[0], 0, 200) && (q[1] === 't' || q[1] === 'd')))) || (x.g !== undefined && x.g !== 1)) return null;
   const c = m.c === null || (!!m.c && typeof m.c === 'object' && tam(m.c.p, 0, 1) && Array.isArray(m.c.o) && m.c.o.length <= 3 && m.c.o.every((o) => typeof o === 'string' && /^(0|25|BULL|[DT]?([1-9]|1\d|20))$/.test(o))); if (!c) return null;
-  return { e: m.e, am: m.am, ta: m.ta, kisi: [{ k: m.kisi[0].k, ad: m.kisi[0].ad }, { k: m.kisi[1].k, ad: m.kisi[1].ad }], l: m.l.map((x) => ({ s: x.s, k: x.k, p: x.p, ...(x.x === undefined ? {} : { x: x.x }), ...(x.w === undefined ? {} : { w: x.w }), ...(x.o === undefined ? {} : { o: x.o }), ...(x.g ? { g: 1 as const } : {}) })), c: m.c && { p: m.c.p, o: m.c.o, ...(m.c.b === 1 ? { b: 1 as const } : {}) }, ...(m.bit === 1 ? { bit: 1 as const } : {}) };
+  return { e: m.e, am: m.am, ta: m.ta, kisi: [{ k: m.kisi[0].k, ad: m.kisi[0].ad }, { k: m.kisi[1].k, ad: m.kisi[1].ad }], l: m.l.map((x) => ({ s: x.s, k: x.k, p: x.p, ...(x.x === undefined ? {} : { x: x.x }), ...(x.w === undefined ? {} : { w: x.w }), ...(x.o === undefined ? {} : { o: x.o }), ...(x.g ? { g: 1 as const } : {}) })), c: m.c && { p: m.c.p, o: m.c.o, ...(m.c.b === 1 ? { b: 1 as const } : {}) }, ...(m.bit === 1 ? { bit: 1 as const } : {}), ...(m.bot === 0 || m.bot === 1 ? { bot: m.bot } : {}) };
 }
+/** Skor yerine gelen kısa söz mü */
+export const sozDenetle = (v: unknown): OtoSoz['n'] | null => { const s = v as OtoSoz | null; return !!s && typeof s === 'object' && !('am' in s) && tam(s.e, 1, 99) && (s.n === 'kapandi' || OTO_NEDENLER.includes(s.n)) ? s.n : null; };
 const bitenLeg = (k: OtoKare) => k.l.filter((x) => x.w !== undefined).length;
 
-type Bag = OtoBaglanti & { kod: string };
+type Bag = OtoBaglanti & { kod: string; /** bu bilgisayarda Autodarts sayfası en son ne zaman açıktı */ sayfa: number };
+type Deneme = { c: string; an: number; bas: number; kare: OtoKare | null; metin: string; no: number };
 type Mac = { ilk: number; on: number; mac?: number; a?: number; b?: number; once?: number };
 export class OtoOda {
-  private acik = true; private baglar: Bag[] = []; private no = 0; private an = 0; private deg = 0; private sayfa = 0; private sahip = 0; private kare: OtoKare | null = null; private metin = ''; private soru: { kisi: [OtoKisi, OtoKisi]; an: number } | null = null; private kim = new Map<string, 1 | 2>(); private degil = new Set<string>(); private maclar = new Map<string, Mac>(); private okuyan: { c: string; an: number; al: number } | null = null; private sira = 0;
-  constructor(private a: { saat: () => number; rastgele: () => string }) {}
+  private acik = true; private baglar: Bag[] = []; private no = 0; private an = 0; private deg = 0; private sahip = 0; private sebep: { n: OtoNeden; id: number; an: number } | null = null; private denemeler = new Map<Taraf, Deneme>(); private kare: OtoKare | null = null; private metin = ''; private soru: { kisi: [OtoKisi, OtoKisi]; an: number } | null = null; private kim = new Map<string, 1 | 2>(); private degil = new Set<string>(); private maclar = new Map<string, Mac>(); private okuyan: { c: string; an: number; al: number } | null = null; private sira = 0;
+  constructor(private a: { saat: () => number; rastgele: () => string; /** açık gerçek maç var mı */ macVar?: () => boolean }) {}
   get acikMi() { return this.acik; }
+  /** Autodarts sayfası en son ne zaman açıktı: kapanan bilgisayar hemen düşer */
+  private get sayfa() { return Math.max(0, ...this.baglar.map((x) => x.sayfa)); }
+  /** Bu kişinin açık denemesi. Gerçek maç başladıysa deneme bitmiştir */
+  private denemesi(kim: Taraf): Deneme | null { const d = this.denemeler.get(kim); return d && this.acik && !this.a.macVar?.() && this.a.saat() - d.an < OTO.deneme ? d : null; }
   private yer(k: [OtoKisi, OtoKisi]): [1 | 2, 1 | 2] | null { const x = this.kim.get(k[0].k), y = this.kim.get(k[1].k); return x && y && x !== y ? [x, y] : null; }
   /** Eklentinin yazdığı. kare null: sayfa açık ama süren maç yok · y: yalnız yoklama, yeni bir şey yok */
   yaz(kod: string, ham: unknown, y = false): OtoYazCevap {
-    const an = this.a.saat(), b = this.baglar.find((x) => x.kod === kod); if (!b) return { ok: false, neden: 'anahtar' }; b.son = an; if (!this.acik) return { ok: false, neden: 'kapali' }; this.sayfa = an;
-    if (ham === null || ham === undefined) return { ok: true, bizim: null }; const k = kareDenetle(ham); if (!k || JSON.stringify(k).length > OTO.kareAzami) return { ok: false, neden: 'gecersiz' };
-    if (this.degil.has(`${k.kisi[0].k}|${k.kisi[1].k}`)) return { ok: true, bizim: false };
-    if (!this.yer(k.kisi)) { const x = this.kim.get(k.kisi[0].k), z = this.kim.get(k.kisi[1].k); if (x && z) return { ok: true, bizim: false }; this.soru = { kisi: k.kisi, an }; return { ok: true, bizim: null }; }
-    this.soru = null; const metin = JSON.stringify(k), yeni = metin !== this.metin, o = this.sahip !== b.id && this.baglar.find((x) => x.id === this.sahip);
+    const an = this.a.saat(), b = this.baglar.find((x) => x.kod === kod); if (!b) return { ok: false, neden: 'anahtar' }; b.son = an; if (!this.acik) return { ok: false, neden: 'kapali' };
+    const soz = sozDenetle(ham), sil = () => { if (this.sebep?.id === b.id) this.sebep = null; }, koy = (n: OtoNeden) => { this.sebep = { n, id: b.id, an }; };
+    if (soz === 'kapandi') { b.sayfa = 0; if (this.sahip === b.id) this.sahip = 0; sil(); return { ok: true }; } b.sayfa = an; // kapanan sayfanın yerini öbür bilgisayar hemen alır
+    if (soz) { koy(soz); return { ok: true, ...(soz === 'bot' && this.denemesi(b.kim) ? { deneme: true as const } : {}) }; }
+    if (ham === null || ham === undefined) { sil(); return { ok: true, bizim: null }; } const k = kareDenetle(ham); if (!k || JSON.stringify(k).length > OTO.kareAzami) return { ok: false, neden: 'gecersiz' };
+    const dn = this.denemesi(b.kim); if (dn) { const m = JSON.stringify(k); if (m !== dn.metin) { dn.kare = k; dn.metin = m; dn.no++; } sil(); return { ok: true, deneme: true }; } // deneme açıkken bu bilgisayardan gelen hiçbir şey gerçek skora karışmaz
+    if (k.bot !== undefined) { koy('bot'); return { ok: true }; }
+    if (this.degil.has(`${k.kisi[0].k}|${k.kisi[1].k}`)) { koy('baska'); return { ok: true, bizim: false }; }
+    if (!this.yer(k.kisi)) { const x = this.kim.get(k.kisi[0].k), z = this.kim.get(k.kisi[1].k); if (x && z) { koy('baska'); return { ok: true, bizim: false }; } sil(); this.soru = { kisi: k.kisi, an }; return { ok: true, bizim: null }; }
+    sil(); this.soru = null; const metin = JSON.stringify(k), yeni = metin !== this.metin, o = this.sahip !== b.id && this.baglar.find((x) => x.id === this.sahip);
     if (!this.maclar.has(k.am)) { this.maclar.set(k.am, { ilk: an, on: bitenLeg(k) }); if (this.maclar.size > OTO.macAzami) this.maclar.delete(this.maclar.keys().next().value!); } // skor öbür bilgisayardan alınırken de not edilir: sıra gelene dek biten leg kaybolmasın
     if (o && an - o.son < OTO.kapali && (y || an - this.deg < OTO.el)) return { ok: true, bizim: true, oteki: true };
     this.sahip = b.id; this.an = an; if (yeni) { this.kare = k; this.metin = metin; this.no++; this.deg = an; }
@@ -66,11 +85,22 @@ export class OtoOda {
     const k = this.acik ? this.kare : null, m = k && this.maclar.get(k.am);
     if (k && m && mac && m.mac !== mac.id) { m.mac = mac.id; m.b = mac.biten; const sonra = m.ilk >= mac.b; m.a = sonra ? m.on : bitenLeg(k); if (sonra && m.on && !k.bit && !mac.biten) m.once = m.on; else delete m.once; }
     return { acik: this.acik, no: this.no, an: this.an, sayfa: this.sayfa, ...(k && v.no !== this.no ? { kare: structuredClone(k) } : {}), yer: k ? this.yer(k.kisi) : null, bag: k && m && mac ? { a: m.a!, b: m.b!, ...(m.once ? { once: m.once } : {}) } : null,
-      soru: this.acik && this.soru && an - this.soru.an < OTO.soru ? structuredClone(this.soru.kisi) : null, oku: !!al && this.okuyan?.c === cihaz, baglar: this.baglar.map(({ kod: _k, ...b }) => ({ ...b })) };
+      soru: this.acik && this.soru && an - this.soru.an < OTO.soru ? structuredClone(this.soru.kisi) : null, oku: !!al && this.okuyan?.c === cihaz, baglar: this.baglar.map(({ kod: _k, sayfa: _s, ...b }) => ({ ...b })), ...this.sebebi(an) };
   }
-  ac(acik: boolean) { this.acik = acik; if (!acik) { this.kare = null; this.metin = ''; this.no++; this.soru = null; this.okuyan = null; this.sahip = 0; } }
+  /** Skor öbür bilgisayardan akarken bu bilgisayardaki maçın nedeni söylenmez */
+  private sebebi(an: number): { sebep?: OtoNeden } { const s = this.sebep; return this.acik && s && an - s.an < OTO.sessiz && (!this.sahip || this.sahip === s.id || an - this.an >= OTO.kapali) ? { sebep: s.n } : {}; }
+  /** Kaydedilmeyen deneme maçı: yalnız açan kişi, yalnız açtığı cihazda */
+  deneme(ben: Taraf, cihaz: string, v: { is?: unknown; no?: unknown }): OtoDeneme | null {
+    const an = this.a.saat(), engel = !this.acik ? 'kapali' as const : this.a.macVar?.() ? 'mac' as const : null; if (v.is !== 'ac' && v.is !== 'bak' && v.is !== 'kapat') return null;
+    if (v.is === 'kapat') { if (this.denemeler.get(ben)?.c === cihaz) this.denemeler.delete(ben); return { acik: false, neden: 'bitti' }; }
+    if (engel) { this.denemeler.delete(ben); return { acik: false, neden: engel }; }
+    if (v.is === 'ac') this.denemeler.set(ben, { c: cihaz, an, bas: an, kare: null, metin: '', no: 0 });
+    const d = this.denemesi(ben); if (!d || d.c !== cihaz) return { acik: false, neden: 'bitti' }; d.an = an; const k = d.kare, b = ben === 'ferhat' ? 1 as const : 2 as const, o = (3 - b) as 1 | 2;
+    return { acik: true, bas: d.bas, no: d.no, ...(k && v.no !== d.no ? { kare: structuredClone(k) } : {}), yer: !k ? null : k.bot !== undefined ? (k.bot ? [b, o] : [o, b]) : this.yer(k.kisi) ?? [b, o], sayfa: this.sayfa, bag: this.baglar.length > 0, ...this.sebebi(an) };
+  }
+  ac(acik: boolean) { this.acik = acik; if (!acik) { this.sebep = null; this.denemeler.clear(); this.kare = null; this.metin = ''; this.no++; this.soru = null; this.okuyan = null; this.sahip = 0; } }
   bagla(ben: Taraf): string {
-    const kod = this.a.rastgele(), l = this.baglar.filter((x) => x.kim === ben); if (l.length >= OTO.tarafBasina) this.kaldir(l[0].id); this.baglar.push({ id: ++this.sira, kim: ben, an: this.a.saat(), son: 0, kod }); return kod;
+    const kod = this.a.rastgele(), l = this.baglar.filter((x) => x.kim === ben); if (l.length >= OTO.tarafBasina) this.kaldir(l[0].id); this.baglar.push({ id: ++this.sira, kim: ben, an: this.a.saat(), son: 0, kod, sayfa: 0 }); return kod;
   }
   kaldir(id: unknown): boolean { const n = this.baglar.length; this.baglar = this.baglar.filter((x) => x.id !== id); return n !== this.baglar.length; }
   eslestir(k: unknown, n: unknown): boolean {

@@ -1,6 +1,6 @@
 # Volkan'ın Claude'una yapıştırılacak yazı
 
-> Volkan'a bir kez, ikinci yayından sonra gider (eklentinin indirme adresi o yayınla açılır). Çizginin altı olduğu gibi kopyalanır.
+> Volkan'a altıncı yayından sonra gider. Eski yazıyı daha önce yaptıysa da bu yazı yeterlidir: 1. bölümün 1. maddesi ve 2. bölüm yenilenir. Çizginin altı olduğu gibi kopyalanır.
 > Bunlar yapılmadan da oyun Volkan'da çalışır; oyunun kendisi ona kendiliğinden gelir.
 
 ---
@@ -17,7 +17,9 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
 4. Oyunu yine depodaki `kanal.json`'daki güncel sürümden aç; sürüm sabitleme varsa kaldır.
 5. Yeni bir anahtar, şifre ya da izin isteme. Ortak alanın anahtarı ve benim oturumum yalnız sunucuda kalsın.
 
-**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı" bölümü ve "Autodarts'ı aç" düğmesi olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
+6. Panel sunucum `/izle/skor` cevabını kendisi süzüyorsa `deneme: true` alanını da geçir.
+
+**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı" bölümü ve "Deneme maçı" bölümü olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
 
 ## 2. Autodarts eklentisi
 
@@ -25,7 +27,9 @@ Autodarts sayfasına zaten gelen skoru okuyup oyuna yazan küçük bir Chrome ek
 
 **Senin yapacağın (Claude):**
 1. `https://flanfinans.github.io/ortak-gezegen/eklenti/istanbul-dart-skoru.zip` dosyasını indir, içindeki `istanbul-dart-skoru` klasörünü kalıcı bir yere koy (örneğin Belgeler). Bu klasör silinirse eklenti de kapanır.
-2. Klasörün yerini bana yaz.
+2. Klasördeki `manifest.json` dosyasına panelimin adresini ekle, başka bir şeyini değiştirme: `"externally_connectable": { "matches": ["https://PANELİMİN-ADRESİ/*"] }`. Böylece "Başlat" açık Autodarts sekmesini öne getirir; eklenti bu adresten yalnız "Autodarts'ı aç" isteğini kabul eder.
+3. Eklenti bende zaten kuruluysa aynı klasörün içini yenile ve bana yalnız şunu söyle: `chrome://extensions`'da eklentinin yenile düğmesine bas, sonra açık Autodarts sayfasını yenile. Aşağıdaki adımlara o zaman gerek yok, bağlantı durur.
+4. Klasörün yerini bana yaz.
 
 **Benim yapacağım (bir kez, Chrome'da; Safari olmaz):**
 1. Adres satırına `chrome://extensions` yaz. Sağ üstte "Geliştirici modu"nu aç.

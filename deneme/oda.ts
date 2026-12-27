@@ -16,7 +16,7 @@ export function odalarKur(a: { plan?: () => SiradakiPlan | null; /** maça bağl
   const odalar = new Map<string, Oda>();
   const al = (id: unknown): Oda => {
     if (typeof id !== 'string' || !/^[a-z0-9]{2,16}$/.test(id)) throw new Error('Oda geçersiz.'); let o = odalar.get(id);
-    if (!o) { const kayitlar = new Set<number>(), oto = new OtoOda({ saat: Date.now, rastgele: () => randomBytes(16).toString('hex') }); if (!id.startsWith('ad')) oto.ac(false); /* "ad…" odaları gerçekteki gibi açık başlar; tuş ve ekran okuma denemeleri bağlantı kapalıyken koşar */ o = { oto, canli: new DenemeOdasi({ saat: Date.now, kayitli: (b) => kayitlar.has(b), plan: a.plan, oto: () => oto.acikMi }), kayitlar, no: 0, alan: null }; odalar.set(id, o); if (odalar.size > 40) odalar.delete(odalar.keys().next().value!); }
+    if (!o) { const kayitlar = new Set<number>(), oto: OtoOda = new OtoOda({ saat: Date.now, rastgele: () => randomBytes(16).toString('hex'), macVar: () => !!odalar.get(id)?.canli.otoMac() }); if (!id.startsWith('ad')) oto.ac(false); /* "ad…" odaları gerçekteki gibi açık başlar; tuş ve ekran okuma denemeleri bağlantı kapalıyken koşar */ o = { oto, canli: new DenemeOdasi({ saat: Date.now, kayitli: (b) => kayitlar.has(b), plan: a.plan, oto: () => oto.acikMi }), kayitlar, no: 0, alan: null }; odalar.set(id, o); if (odalar.size > 40) odalar.delete(odalar.keys().next().value!); }
     return o;
   };
   /** Autodarts bağlantısının işleri (istanbul-5.sql ile aynı cevaplar); cihaz isteğin anahtarından bilinir */
@@ -28,6 +28,7 @@ export function odalarKur(a: { plan?: () => SiradakiPlan | null; /** maça bağl
       case 'oto-bagla': return { ...y, kod: q.oto.bagla(ben) };
       case 'oto-kaldir': return q.oto.kaldir(o.id) ? y : { ...y, ok: false, neden: 'yok' };
       case 'oto-kim': return red(q.oto.eslestir(o.k, o.n)); case 'oto-kim-sil': q.oto.eslesmeSil(); return y; case 'oto-say': return red(q.oto.say());
+      case 'oto-deneme': { const d = q.oto.deneme(ben, String(k).split('.')[0], o); return d ? { ...y, deneme: d } : red(false); }
     }
   };
   return (v: Record<string, unknown>): unknown => {

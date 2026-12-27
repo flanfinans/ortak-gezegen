@@ -33,6 +33,7 @@
     "dene:okuma:volkan": "ACAN=volkan KISA=1 node inceleme/okuma-cek.mjs .yerel-arac/okuma-volkan",
     "dene:okuma:atla": "ATLA=45 KISA=1 node inceleme/okuma-cek.mjs .yerel-arac/okuma-atla",
     "dene:autodarts": "node inceleme/autodarts-cek.mjs .yerel-arac/autodarts",
+    "dene:autodarts:ac": "node inceleme/autodarts-ac-cek.mjs .yerel-arac/autodarts-ac",
     "dene:autodarts:telefon": "EN=390 BOY=844 KISA=1 node inceleme/autodarts-cek.mjs .yerel-arac/autodarts-telefon",
     "dene:autodarts:kisa": "KISA=1 node inceleme/autodarts-cek.mjs .yerel-arac/autodarts-kisa",
     "dene:sql": "node inceleme/sql-dene.mjs",

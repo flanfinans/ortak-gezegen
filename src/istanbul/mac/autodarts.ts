@@ -6,13 +6,15 @@
  *  - Autodarts'ta maç daha açılmadıysa bekler; açılınca kendisi bağlanır.
  * Ekrana ve React'e bağlı değildir.
  */
-import { okDegeri, type OtoKare, type OtoKisi } from '../../ortak/istanbul/autodarts';
+import { okDegeri, type OtoKare, type OtoKisi, type OtoNeden } from '../../ortak/istanbul/autodarts';
 import type { EkCevap } from '../../ortak/istanbul/ek';
 import { MAC_HEDEF, type MacDurumu, type No } from '../../ortak/istanbul/mac';
 import { OTO, type OtoDurum, type OtoIsleri } from '../../ortak/istanbul/oto';
 import { esle, surenTur, type EsleSonuc, type OtoYer } from './esle';
 import type { OtoIs } from './otomatik';
 
+/** Autodarts'ta açık olan maçın skoru neden alınmıyor */
+export const SEBEP: Record<OtoNeden, string> = { bot: 'Bu maç bota karşı, skor alınmıyor.', tek: 'Bu maç tek kişilik, skor alınmıyor.', cok: 'Bu maçta ikiden fazla kişi var, skor alınmıyor.', tur: 'Bu oyun X01 değil, skor alınmıyor.', baska: 'Bu maç sizin hesaplarınızla açılmamış, skor alınmıyor.' };
 /** bekliyor: bağlantı var, Autodarts'ta maç yok · baska: puanı öbür cihaz yazıyor */
 export type AdHal = 'kapali' | 'bekliyor' | 'calisiyor' | 'koptu' | 'baska';
 /** baglanti: ortak alana ulaşılamıyor · sayfa: Autodarts sayfası kapalı · eklenti: hiç bağlı bilgisayar yok · taban: 501 oynanmıyor */
@@ -25,7 +27,7 @@ export type AdYazma = 'okuyor' | 'durdu' | 'elle';
 export type AdBag = { iste: (o: OtoIsleri) => Promise<EkCevap>; oku: () => MacDurumu; /** ortak maça gidecek iş kalmadı */ bos: () => boolean; uygula: (l: OtoIs[]) => Promise<unknown>; yazma: (v: AdYazma) => void; degisti: () => void; /** maç ekranı açık ve önde */ onde: () => boolean; saat: () => number; kur: (f: () => void, ms: number) => unknown; birak: (z: unknown) => void };
 
 export class AutodartsOkuma {
-  hal: AdHal = 'bekliyor'; neden: AdNeden = ''; elle = false; canli: { oyuncu: No; tur: number; oklar: string[] } | null = null; soru: AdSoru | null = null; durum: OtoDurum | null = null;
+  hal: AdHal = 'bekliyor'; neden: AdNeden = ''; elle = false; canli: { oyuncu: No; tur: number; oklar: string[] } | null = null; soru: AdSoru | null = null; durum: OtoDurum | null = null; /** Autodarts sayfası en son ne kadar önce açıktı (ms); daha sorulmadıysa null */ sayfaYasi: number | null = null;
   private no = -1; private kare: OtoKare | null = null; private zaman: unknown = null; private dur = false; private tur = 0; private sonCevap = 0; private bitis: { imza: string; an: number } | null = null; private kalsin = new Set<string>(); private zorla: number | undefined; private bitir = false; private sayma = ''; private imza = ''; /** okuma kesilirken süren Autodarts maçı: dönünce tuşla girilenler sormadan silinmez */ private ara = '';
   constructor(private a: AdBag) {}
   /** Puanları şu an bu cihaz mı yazıyor */
@@ -47,12 +49,12 @@ export class AutodartsOkuma {
   private don0(ms: number) { if (this.dur) return; const n = ++this.tur; this.a.birak(this.zaman); this.zaman = this.a.kur(() => { void this.adim().then((x) => { if (n === this.tur && !this.dur) this.don0(x); }); }, ms); }
   private koy(hal: AdHal, neden: AdNeden = '', soru: AdSoru | null = null) {
     if (this.hal !== hal && !this.elle) { if (this.hal === 'calisiyor') this.ara = this.kare?.am ?? ''; this.hal = hal; if (hal === 'calisiyor') this.a.yazma('okuyor'); else if ((hal === 'koptu' && neden !== 'baglanti') || hal === 'bekliyor') this.a.yazma('durdu'); /* ağ yoksa bir şey yazılmaz: dönünce geç kalmış bir "durdu", yerini alan cihazı susturmasın */ } this.neden = neden; if (hal !== 'calisiyor') this.canli = null; this.soru = soru;
-    const z = JSON.stringify([this.hal, neden, soru, this.canli, this.durum?.sayfa ? 1 : 0]); if (z !== this.imza) { this.imza = z; this.a.degisti(); }
+    const z = JSON.stringify([this.hal, neden, soru, this.canli, this.durum?.sebep, (this.sayfaYasi ?? 0) > OTO.sessiz]); if (z !== this.imza) { this.imza = z; this.a.degisti(); }
   }
   /** Bir kez bakar; sonraki bakışa kadar beklenecek süreyi döner */
   async adim(): Promise<number> {
     let c: EkCevap; try { c = await this.a.iste({ t: 'oto-bak', no: this.no, al: this.elle ? 0 : this.a.onde() ? 2 : 1 }); } catch { if (!this.dur && !this.elle && this.a.saat() - this.sonCevap > AD_ARA.kopma && this.hal !== 'baska') this.koy('koptu', 'baglanti'); return AD_ARA.hata; }
-    const o = c.oto; if (this.dur || !o) return AD_ARA.hata; this.sonCevap = this.a.saat(); if (o.kare) this.kare = o.kare; else if (o.no !== this.no) this.kare = null; this.no = o.no; const { kare: _k, ...d } = o; this.durum = d;
+    const o = c.oto; if (this.dur || !o) return AD_ARA.hata; this.sonCevap = this.a.saat(); if (o.kare) this.kare = o.kare; else if (o.no !== this.no) this.kare = null; this.no = o.no; const { kare: _k, ...d } = o; this.durum = d; this.sayfaYasi = c.simdi - o.sayfa;
     if (!o.acik) { if (!this.elle) this.a.yazma('durdu'); this.kapat(); return AD_ARA.bak; }
     if (this.elle) return AD_ARA.bak; if (!o.oku) { this.koy('baska'); return AD_ARA.bak; }
     if (!o.baglar.length) { this.koy('koptu', 'eklenti'); return AD_ARA.bak; } if (c.simdi - o.sayfa > OTO.sessiz) { this.koy('koptu', 'sayfa'); return AD_ARA.bak; }

@@ -21,10 +21,9 @@ import { Makam } from './rozet';
 import { rozetleriHesapla } from '../../ortak/istanbul/rozetler';
 import { Akicilik } from './akicilik';
 import { CanliMac, MAC_YEREL, type MacAyari } from '../mac/CanliMac';
-import { autodartsAc } from '../mac/AdSerit';
+import { autodartsSayfasi } from '../mac/AdSerit';
 import { AutodartsAyar } from '../mac/AutodartsAyar';
-import { ekIste } from '../mac/ekIste';
-import { OTO } from '../../ortak/istanbul/oto';
+import { DenemeAyar, DenemeMaci } from '../mac/DenemeMaci';
 import { Hazirlik } from '../mac/Hazirlik';
 import { IzleyiciDavet, useIzleyiciler } from '../mac/Izleyici';
 import { macAc, macHesapla, macPaketle, type MacOlayi } from '../../ortak/istanbul/mac';
@@ -72,8 +71,10 @@ export function Istanbul({ ev, ortak: ortakGelen, okuyucu, arka, davetler, giris
   const ortagaGir = (izle: boolean, kaynak: MacAyari['kaynak'] = 'elle') => { const m = ortak?.mac; if (!ortak || !m) return; const l = ortakOlaylar(m, ortak.e(), AD2); if (!l) return; yerelBellek.yaz(ORTAK, izle ? null : String(m.id)); if (yerelBellek.oku(DAVET_KART)) yerelBellek.yaz(DAVET_KART, null); /* maça giren çıkınca "Maça dön" kartını yine görür */ const kalan = !izle && m.kip === 'tek' && m.yazan !== ben && !burada(m, rakip(ben), ortak.simdi()), oto = !izle && ortak.oto && (kaynak === 'autodarts' || m.kip === 'ekran' || kalan); if (kalan && !oto) void ortak.yaz({ t: 'kip', kip: 'tek' }); /* öbür evde kalan maç burada sürer */ ses.uyandir(); macBasla(l, { kaynak: oto ? 'autodarts' : kaynak, ucret: m.u }, { ortak: true, izle }); };
   const ortakBasla = async (v: { ba: 1 | 2; kaynak: MacAyari['kaynak']; herkes: boolean; u: number }) => { if (!ortak) return; const okur = v.kaynak === 'ekran' || v.kaynak === 'autodarts'; await ortak.ac({ ba: v.ba, kip: okur ? 'ekran' : 'telefon', u: v.u }); if (!okur && !v.herkes) void ortak.yaz({ t: 'kip', kip: 'tek' }); ortagaGir(false, okur ? v.kaynak : 'elle'); };
   const otoAcik = !!ortak?.oto;
-  /** Autodarts sayfası hiçbir bilgisayarda açık değilse bu bilgisayarda açılır (telefonda açılmaz). Dokunuşun içinde çağrılır */
-  const sayfaAc = () => { if (otoAcik && matchMedia('(pointer: fine)').matches) void ekIste({ t: 'oto-bak' }).then((c) => { if (c.oto && c.simdi - c.oto.sayfa > OTO.sessiz) autodartsAc(); }).catch(() => null); };
+  /** "Başlat" ve "Süren maç": Autodarts sayfası bu bilgisayarda öne gelir, kapalıysa açılır (telefonda açılmaz). Dokunuşun içinde çağrılır */
+  const sayfaAc = () => { if (otoAcik) void autodartsSayfasi(); };
+  /** Kaydedilmeyen deneme maçı: gerçek maçın hiçbir yolundan geçmez */
+  const [denemede, setDenemede] = useState(false), denemeKapat = useCallback(() => setDenemede(false), []);
   // büyük "Başlat": rakip, tutar ve kaynak son maçtaki gibi; ses de bu dokunuşta açılır
   const [baslar, setBaslar] = useState(false), [basHata, setBasHata] = useState('');
   const basla = () => { ses.uyandir(); if (baslar) return; sayfaAc(); const a = sonAyar(), q = siradakiSet(oyunRef.current); setBasHata(''); if (!ortak) { macBasla([{ tur: 'mac-basladi', zaman: Date.now(), oyuncular: [ORANLAR.oyuncular.ferhat, ORANLAR.oyuncular.volkan], baslayan: q.ba, puan: 501 }], { kaynak: a.kaynak, ucret: q.tutar }); return; } setBaslar(true); ortakBasla({ ba: q.ba, kaynak: ortak.oto ? 'autodarts' : a.kaynak, herkes: a.herkes, u: q.tutar }).catch((e: Error) => setBasHata(e.message || 'Maç başlatılamadı.')).finally(() => setBaslar(false)); };
@@ -193,7 +194,7 @@ export function Istanbul({ ev, ortak: ortakGelen, okuyucu, arka, davetler, giris
     if (ortakMac && ortak) {
       const s = surenSkor(ortak, okuyucu); if (!s) return null; const t = ortak.simdi(), geldi = ortakMac.gorulme[ben] > 0 || ortakMac.acan === ben, k = arka.hal.d;
       const hal = !ortak.bagli ? 'Bağlantı koptu, yeniden deneniyor' : ortakMac.durum !== 'suruyor' ? (k === 'suruyor' || ortakMac.durum === 'kaydediliyor' ? 'Kaydediliyor' : k === 'hata' ? `Kaydedilemedi: ${arka.hal.m ?? ''} Yeniden denenecek` : arka.kalan !== null ? `Set bitti, ${arka.kalan} saniye sonra kaydedilir` : 'Set bitti') : okuyucu.otoHali ? okuyucu.otoHali : okuyor(ortakMac, t) ? (ortak.oto ? 'Skor Autodarts’tan geliyor' : 'Skor okunuyor') : okuyucu.acik ? 'Okuma bağlanıyor' : okuyucu.durdu ? 'Okuma durdu, dokunup sürdür' : ortakMac.kip === 'ekran' ? 'Okuma durdu, tuşla girilir' : 'Skor tuşla girilir';
-      return { b: { ...s, hal, uyari: !ortak.bagli || k === 'hata' || (!!okuyucu.otoHali && ortakMac.durum === 'suruyor') || (okuyucu.durdu && ortakMac.durum === 'suruyor'), dugme: geldi ? 'Süren maç' : `${adi(ortakMac.acan)} maçı başlattı` }, gir: () => ortagaGir(false, okuyucu.ekrandan ? 'ekran' : 'elle'), izle: () => ortagaGir(true) };
+      return { b: { ...s, hal, uyari: !ortak.bagli || k === 'hata' || (!!okuyucu.otoHali && ortakMac.durum === 'suruyor') || (okuyucu.durdu && ortakMac.durum === 'suruyor'), dugme: geldi ? 'Süren maç' : `${adi(ortakMac.acan)} maçı başlattı` }, gir: () => { sayfaAc(); ortagaGir(false, okuyucu.ekrandan ? 'ekran' : 'elle'); }, izle: () => ortagaGir(true) };
     }
     return yerelYarim ? { b: { skor: [yerelYarim.d.skor[1], yerelYarim.d.skor[2]], kalan: [yerelYarim.d.kalan[1], yerelYarim.d.kalan[2]], sira: yerelYarim.d.sira, kazanan: yerelYarim.d.kazanan, hal: 'Yalnız bu cihazda', dugme: 'Süren maç' }, gir: () => { ses.uyandir(); macBasla(yerelYarim.l, yerelYarim.ayar); } } : null;
   })();
@@ -204,7 +205,7 @@ export function Istanbul({ ev, ortak: ortakGelen, okuyucu, arka, davetler, giris
     <div className={`ist ist-${zaman}${tamSahne ? ' is-sahne' : ''}${panel ? ' is-panelli' : ''}${mac ? ' is-mac' : ''}`} ref={kap}>
       {!hazir && <div className="ist-acilis"><h1>İstanbul</h1>{hata ? <><p role="alert">{hata}</p><button type="button" className="ist-dugme" onClick={onKapat}>Gezegene dön</button></> : <><div className="ist-cubuk"><i style={{ transform: `scaleX(${0.06 + ilerleme * 0.94})` }} /></div><p>Şehir hazırlanıyor</p></>}</div>}
       {hazir && hata && <p className="ist-serit" role="alert">{hata}</p>}
-      {hazir && <div className="ist-arayuz" inert={tamSahne || !!mac || defter}>
+      {hazir && <div className="ist-arayuz" inert={tamSahne || !!mac || defter || denemede}>
         <div className="ist-sol-ust"><button type="button" className="ist-cam ist-yuvar" onClick={onKapat} aria-label="Gezegene dön"><Ikon ad="geri" /></button></div>
         {oyun.hazir && <div className="ist-kartlar">{(['ferhat', 'volkan'] as Taraf[]).map((t) => <SahsiKart key={t} oyun={oyun} t={t} o={ozet[t]} kasa={kasa(t)} baskan={gorunen.baskan === t} birikim={giris7 && !giris7.gizli ? giris7 : null} acik={panel?.tur === 'varlik' && panel.kim === t} onAc={() => setPanel(panel?.tur === 'varlik' && panel.kim === t ? null : { tur: 'varlik', kim: t })} />)}</div>}
         <nav className="ist-cam ist-araclar" aria-label="Harita araçları">
@@ -244,7 +245,7 @@ export function Istanbul({ ev, ortak: ortakGelen, okuyucu, arka, davetler, giris
           {panel.tur === 'ev-sec' && <EvSecimi oyun={oyun} onKapat={kapa} onBak={bak} mesgul={mesgul} hata={islemHata} onAl={(v) => void gonder(() => oyun.hamle({ tur: 'ev-sec', ...v }), kapa)} />}
           {panel.tur === 'big-fish' && fishHak && <BigFishSecimi oyun={oyun} hak={fishHak} onKapat={kapa} onBak={bak} onAdaylar={setAdaylar} mesgul={mesgul} hata={islemHata} onAl={(semt) => void gonder(() => oyun.hamle({ tur: 'big-fish', hedef: fishHak.macId, semt }), kapa)} />}
           {panel.tur === 'simge' && simgeHak && <SimgeSecimi oyun={oyun} hak={simgeHak} onKapat={kapa} onBak={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} mesgul={mesgul} hata={islemHata} onAl={(semt) => void gonder(() => oyun.hamle({ tur: 'simge', hedef: simgeHak.seriId, semt }), kapa)} />}
-          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} ortak={ortak ? (v) => { if (v.kaynak === 'autodarts') sayfaAc(); return ortakBasla(v); } : null} oto={otoAcik} suren={ortakMac ? { ad: adi(ortakMac.acan), katil: () => ortagaGir(false), izle: () => ortagaGir(true) } : null} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa} baglanti={ortak && ortak.v >= 5 ? <AutodartsAyar /> : null}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} final={finalMi()} ben={oyun.ben} s={oyun.s} /></>}</Hazirlik>}
+          {panel.tur === 'mac' && <Hazirlik oyun={oyun} yarim={(() => { const y = yarimOku(); return y ? { ozet: `${y.d.oyuncular[0]} ${y.d.skor[1]}–${y.d.skor[2]} ${y.d.oyuncular[1]}` } : null; })()} ortak={ortak ? (v) => { if (v.kaynak === 'autodarts') sayfaAc(); return ortakBasla(v); } : null} oto={otoAcik} suren={ortakMac ? { ad: adi(ortakMac.acan), katil: () => { sayfaAc(); ortagaGir(false); }, izle: () => ortagaGir(true) } : null} onBasla={macBasla} onSurdur={() => { const y = yarimOku(); if (y) macBasla(y.l, y.ayar); }} onKapat={kapa} baglanti={ortak && ortak.v >= 5 ? <><AutodartsAyar />{ortak.v >= 6 && <DenemeAyar ben={ben} kapali={ortakMac || yerelYarim ? 'Süren maç varken açılmaz. Önce o maçı tamamlayın ya da bitirin.' : !otoAcik ? 'Skor Autodarts’tan gelsin ayarı açıkken çalışır.' : ''} onAc={() => { ses.uyandir(); setPanel(null); setDenemede(true); sayfaAc(); }} />}</> : null}>{iz.var && <><h3>İzleyiciler</h3><IzleyiciDavet iz={iz} final={finalMi()} ben={oyun.ben} s={oyun.s} /></>}</Hazirlik>}
           {panel.tur === 'varlik' && <VarlikPaneli ilk={panel.kim} onTaraf={(kim) => setPanel({ tur: 'varlik', kim })} oyun={oyun} ozet={ozet} bakiye={{ ferhat: kasa('ferhat'), volkan: kasa('volkan') }} rozetler={rozetler} baskan={gorunen.baskan} onBaskan={() => setPanel({ tur: 'baskan' })} onKapat={kapa} onSemt={(id) => semtAc(id)} onSimge={(id) => simgeAc(SIMGE_YER.findIndex((s) => s.id === id))} />}
           {panel.tur === 'baskan' && <Baskanlik oyun={oyun} ozet={ozet} onKapat={kapa} />}
           {panel.tur === 'gecmis' && <Gecmis oyun={oyun} ek={ekVar ? degisiklikler : null} onKapat={kapa} onIzle={tekrarIzle} />}
@@ -253,6 +254,7 @@ export function Istanbul({ ev, ortak: ortakGelen, okuyucu, arka, davetler, giris
       </div>}
       {defter && !mac && !sahne && <div className="ist-defter-perde" onClick={(e) => { if (e.target === e.currentTarget) setDefter(false); }}><Defter oyun={oyun} onKapat={() => setDefter(false)} /></div>}
       {mac && hazir && <CanliMac key={mac.no} okuyucu={okuyucu} ses={ses} oyun={oyun} S={motor.current?.S ?? null} ilk={mac.ilk} ayar={mac.ayar} az={az} telefon={telefon} deneme={deneme} komut={komut} rozetler={rozetler} iz={iz} ortak={mac.ortak ? ortak : null} izle={mac.izle} onKatil={() => { yerelBellek.yaz(ORTAK, String(ortak?.mac?.id ?? '')); setMac({ ...mac, izle: false }); }} onCik={(b) => macBitir(false, b)} onKaydedildi={() => macBitir(true)} onIc={icGoster} />}
+      {denemede && !mac && <DenemeMaci ben={ben} az={az} ses={ses} onKapat={denemeKapat} />}
       {sahne && <SahneKatmani s={sahne} oyun={oyun} tam={tamSahne} onGec={() => motor.current?.yon.gec()} />}
     </div>
   );
