@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>İstanbul Dart Skoru</title><link rel="stylesheet" href="pencere.css"></head>
+<body>
+<h1>İstanbul Dart Skoru</h1>
+<p class="not">Autodarts sayfasına gelen skoru okuyup İstanbul oyununa yazar. Autodarts’ta hiçbir şeyi değiştirmez.</p>
+<form id="kur" hidden>
+  <label for="kod">Oyundaki kod</label>
+  <input id="kod" autocomplete="off" spellcheck="false" placeholder="Buraya yapıştır">
+  <button>Bağla</button>
+  <p id="hata" class="uyari" role="alert"></p>
+</form>
+<section id="durum" hidden>
+  <p id="baglanti" role="status"></p><p id="sayfa"></p><p id="mac"></p>
+  <button id="cikar" type="button">Bağlantıyı kaldır</button>
+</section>
+<details><summary>Deneme</summary><p>Skor yanlış gelirse bu dosyayı indir. Hiçbir yere gönderilmez.</p><button id="kayit" type="button">Deneme kaydını indir</button><p id="hata2" role="status"></p></details>
+<script src="pencere.js"></script>
+</body></html>

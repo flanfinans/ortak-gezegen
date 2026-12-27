@@ -1,0 +1,10 @@
+/* "Autodarts bağlantısı" ayarı */
+.ad-ayar { margin-top: 20px; padding-top: 2px; border-top: 1px solid var(--cizgi); }
+.ad-ayar.is-ust { margin-top: 0; border-top: 0; }
+.ad-anahtar { min-height: 56px; } .ad-anahtar > i { flex: none; position: relative; width: 46px; height: 28px; border-radius: 14px; background: #b9ae95; transition: background .16s; } .ad-anahtar > i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(12, 28, 40, .35); transition: transform .16s; }
+.ad-anahtar[aria-checked="true"] > i { background: #2f7d4f; } .ad-anahtar[aria-checked="true"] > i::after { transform: translateX(18px); } .ad-anahtar:disabled { opacity: .6; }
+.ad-bag { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px; } .ad-bag small { color: var(--soluk); font-size: 12px; display: block; }
+.ad-dugmeler { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 !important; }
+.ad-kod { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border-radius: 10px; background: var(--kagit2); } .ad-kod code { font: 600 15px/1.4 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+.ad-kim button { border: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .ad-anahtar > i, .ad-anahtar > i::after { transition: none; } }

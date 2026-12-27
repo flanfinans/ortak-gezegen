@@ -4,22 +4,16 @@
  * Mesajlar iki yoldan gelir: canlı yayının cevabı (hemen) ve kalıcı kayıt (açılışta ve arada bir; istanbul-4.sql).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { kopru } from '../../kopru';
-import { EK_METNI, sohbetKat, type EkCevap, type EkIs, type SohbetMesaji } from '../../ortak/istanbul/ek';
+import { sohbetKat, type SohbetMesaji } from '../../ortak/istanbul/ek';
 import type { Izleyen, MesajEki, Sayi } from '../../ortak/istanbul/izleyici';
 import { adi } from '../arayuz/mantik';
 import { Ikon, Isaret } from '../arayuz/parca';
+import { ekIste } from './ekIste';
 import { izleyenSayisi } from './Izleyenler';
 import './sohbet.css';
 
 /** Yeni mesaj bu kadar büyük durur (ms) */
 export const BUYUK = 18_000;
-/** Maça bağlı olmayan işler: panele yeni işlem eklenmesin diye canlı maçın yolundan gider */
-let ekNo = 0; const cihaz = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => (x % 36).toString(36)).join('');
-export async function ekIste(o: EkIs): Promise<EkCevap> {
-  const c = (await kopru.istek('canli-yaz', { mac: 1, n: 0, k: `ek${cihaz}.${++ekNo}`, o: o as never })) as unknown as EkCevap;
-  if (!c?.ek) throw new Error('Ortak alan daha güncellenmedi.'); if (!c.ok) throw new Error(EK_METNI[c.neden ?? 'gecersiz']); return c;
-}
 const saat = (ms: number) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 
 export type SohbetHali = { l: SohbetMesaji[]; /** büyük duran yeni mesajlar */ yeni: ReadonlySet<number>; sil?: (no: number) => void; hata: string };

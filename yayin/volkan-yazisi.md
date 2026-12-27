@@ -1,11 +1,11 @@
 # Volkan'ın Claude'una yapıştırılacak yazı
 
-> Durum: 1. bölüm hazır. 2. bölüm (Autodarts eklentisi) ikinci yayınla yazılacak. Yazı Volkan'a bir kez, ikisi de hazır olunca gider.
-> Bu bölüm yapılmadan da birinci yayın Volkan'da çalışır; oyunun kendisi ona kendiliğinden gelir.
+> Volkan'a bir kez, ikinci yayından sonra gider (eklentinin indirme adresi o yayınla açılır). Çizginin altı olduğu gibi kopyalanır.
+> Bunlar yapılmadan da oyun Volkan'da çalışır; oyunun kendisi ona kendiliğinden gelir.
 
 ---
 
-Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye mahsus şunları yap. Oyunun kendisi `github.com/flanfinans/ortak-gezegen` deposundan kendiliğinden güncelleniyor; ona dokunma. Bana iş bırakma, bitince ne yaptığını kısaca yaz. Panelimin başka hiçbir yerini değiştirme ve panelimin verisini oyuna verme.
+Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye mahsus şunları yap. Oyunun kendisi `github.com/flanfinans/ortak-gezegen` deposundan kendiliğinden güncelleniyor; ona dokunma. 1. bölümü sen yap, 2. bölümde indirmeyi sen yap ve bana yalnız tıklayacağım yerleri sırayla göster. Bitince ne yaptığını kısaca yaz. Panelimin başka hiçbir yerini değiştirme ve panelimin verisini oyuna verme.
 
 ## 1. Panel
 
@@ -17,8 +17,22 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
 4. Oyunu yine depodaki `kanal.json`'daki güncel sürümden aç; sürüm sabitleme varsa kaldır.
 5. Yeni bir anahtar, şifre ya da izin isteme. Ortak alanın anahtarı ve benim oturumum yalnız sunucuda kalsın.
 
-**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
+**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı" bölümü ve "Autodarts'ı aç" düğmesi olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
 
 ## 2. Autodarts eklentisi
 
-(İkinci yayınla yazılacak.)
+Autodarts sayfasına zaten gelen skoru okuyup oyuna yazan küçük bir Chrome eklentisi. Autodarts'a istek atmaz, orada bir şey değiştirmez; şifre, çerez ve oturum okumaz. Yalnız maç skorunu yazabilir. Kaynağı aynı depoda, `eklenti/` klasöründe; istersen önce oku.
+
+**Senin yapacağın (Claude):**
+1. `https://flanfinans.github.io/ortak-gezegen/eklenti/istanbul-dart-skoru.zip` dosyasını indir, içindeki `istanbul-dart-skoru` klasörünü kalıcı bir yere koy (örneğin Belgeler). Bu klasör silinirse eklenti de kapanır.
+2. Klasörün yerini bana yaz.
+
+**Benim yapacağım (bir kez, Chrome'da; Safari olmaz):**
+1. Adres satırına `chrome://extensions` yaz. Sağ üstte "Geliştirici modu"nu aç.
+2. "Paketlenmemiş öğe yükle"ye bas, o klasörü seç.
+3. Panelimden İstanbul'u aç: Maç ayarı → Autodarts bağlantısı → "Bu bilgisayarı bağla". Çıkan kodu kopyala.
+4. Chrome'un sağ üstünde eklenti simgesinden "İstanbul Dart Skoru"nu aç, kodu yapıştır, "Bağla"ya bas. "Oyuna bağlı." yazmalı.
+5. Autodarts sayfası açıksa bir kez yenile.
+
+**Sonra her maçta:** Oyunda "Başlat", Autodarts'ta yeni maç. İlk maçta "Bu hesaplar kimin?" diye bir kez sorar. Maç sürerken bilgisayar uykuya geçmesin, Autodarts sekmesi açık kalsın (önde olması gerekmez).
+Bağlantı "Maç ayarı"ndan kapatılır ya da kaldırılır; bunu Ferhat da ben de yapabiliriz. Kapalıyken ya da çalışmazsa skor tuşla girilir.

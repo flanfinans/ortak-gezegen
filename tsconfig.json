@@ -4,5 +4,5 @@
     "strict": true, "noEmit": true, "lib": ["ES2022", "DOM", "DOM.Iterable"], "skipLibCheck": true,
     "isolatedModules": true, "esModuleInterop": true, "resolveJsonModule": true
   },
-  "include": ["src", "ev-sahibi", "scripts"]
+  "include": ["src", "ev-sahibi", "scripts", "eklenti"]
 }

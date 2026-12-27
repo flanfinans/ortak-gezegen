@@ -201,6 +201,15 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 ## Dördüncü yayın (27.12.2026)
 - [x] Birinci aşama yazıldı ve bu Mac'te sınandı: tek tuş, süren maç, dokunmadan leg geçişi ve kayıt, kalıcı sohbet, sesler, küçük ekran, eşit yetki, değişiklik kaydı, bekleyen okuma düzeltmesi.
 - [x] Sızma denemesi: Volkan'ın, seyircinin ve oturumsuz birinin yetkisiyle panelin bütün yolları ve veritabanının bütün tabloları denendi, ofis verisi çıkmadı.
-- [ ] Yayın: `Istanbul-Yayinla-15.command` (Ferhat).
-- [ ] İkinci aşama: Autodarts eklentisi. Gerçek maçta birlikte denenmeden ana yol olmaz.
+- [x] Yayın (27.12.2026 15:36): modül 1.0.20 (6e4e948), panel 392eff7. SQL sonucu: yedekteki maç 29, sohbetteki eski mesaj 0. Gerçek maçta denenmesi bekleniyor.
+
+## Beşinci yayın (ikinci aşama: Autodarts bağlantısı, 27.12.2026)
+- [x] Yazıldı ve bu Mac'te sınandı: eklenti (`eklenti/`), skorun gelişi (`src/istanbul/mac/autodarts.ts`, `src/ortak/istanbul/oto.ts`), veritabanı (`yayin/istanbul-5.sql`), panelin `/izle/skor` yolu, ayar ve hesap eşleştirme.
+- [x] Uçtan uca deneme gerçek eklentiyle, sahte Autodarts sayfasıyla ve iki evle: `npm run dene:autodarts`, `dene:autodarts:kisa` (ayar maç ortasında kapanır). Denemeler `dist`i açar: önce `npm run derle`.
+- [x] Sızma denemesi eklentinin anahtarıyla da yapıldı, ofis verisi çıkmadı.
+- [x] Yayındaki sürümde bulunan hata düzeltildi: ekrandan okurken bağlantı koparsa iki okuma art arda gelince okuyucu yeni skoru öğrenmiyor, biten turu kaçırıp soruyordu (`ortak.ts` → `sonIs`). `dene:surdur` art arda beş kez geçti.
+- [x] Bağlantı maç ortasında kapatılınca tuşlar gelir, pencere seçtirilmez; telefonda düğmeler ve yer adı üst üste binmez.
+- [x] Autodarts ana yol oldu (Ferhat, 27.12.2026 akşamı): bağlantı açık başlar, "Başlat"ın altında bağlı bilgisayar yoksa "Bağla" durur, ekrandan okuma yalnız bağlantı kapalıyken yedek diye görünür.
+- [ ] Yayın: `Istanbul-Yayinla-16.command` (Ferhat'ın onayı bekleniyor).
+- [ ] Gerçek Autodarts maçında birlikte deneme. Çalışmazsa ayardan kapatılır, tuşla giriş ve yedek ekran okuma kalır. Gerçek hesapta görülmeden bilinemeyenler: maç verisinin gerçek biçimi, telefondan başlatılan maçın bilgisayardaki tahta sayfasında kendiliğinden açılması.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.

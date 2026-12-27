@@ -285,3 +285,22 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Volkan'a kapalı olup açılanlar: öbürünün başlangıç semtini işaretlemek, öbür panelin açtığı daveti yayınlamak ve kapatmak, "öbürü semtini seçti" haberi, "sıradaki maç" ilanı (artık ortak maç cevabından gelir, onun panelinde yeni işlem gerekmez), mesaj silme, bitiren oku düzeltme, değişiklik listesi.
 - Kural kişiye değil iki tarafa yazılır. Sızma denemesi (depoda yok, yalnız Ferhat'ın Mac'inde) veritabanında kişiye özel işlev kalıp kalmadığına da bakar.
 - Bitmiş maçın skoru, silinmesi, para ve ödeme kaydı ile silinen mesajlar değişiklik listesine kendiliğinden düşer; liste silinemez.
+
+# Beşinci yayın · ikinci aşama: Autodarts bağlantısı (27.12.2026)
+
+## Nasıl çalışır
+- Tarayıcı eklentisi (`eklenti/`) Autodarts sayfasının kendi bağlantısına gelen maç durumunu dinler. İstek atmaz, sayfanın gönderdiğine, adresine, çerezine ve oturumuna bakmaz. Skor alanları dışındakiler sayfanın dışına çıkmaz.
+- Autodarts yazılı izin vermedi; riski Ferhat bilerek aldı. Bu yüzden tek ayarla kapanır; kapalıyken yollanan skor saklanmaz.
+- Ana yol Autodarts'tır ve bağlantı AÇIK başlar: Ferhat 27.12.2026 akşamı "ana yol ekran okumak diye bir şey yok" dedi, önceki "gerçek maçta denenene kadar ana yol yapma" kararının yerine geçer. Ekrandan okuma yalnız bağlantı kapalıyken, yedek diye görünür; eskiden seçilmiş olması onu geri getirmez.
+- Her haber bütün maçı taşır. Oyun her seferinde Autodarts'ın hali ile kendi halini karşılaştırır ve yalnız farkı yazar: aynı ok iki kez yazılamaz, kopunca kaçanlar tamamlanır, düzeltilen ok düzelir.
+- Emin olunamayan yerde (leg'i kimin aldığı farklı görünüyor, seti bitiren leg'in turları hiç görülmedi, kopukken tuşla girilenler Autodarts'ta yok) hiçbir şey yazılmaz, sorulur.
+
+## Kim yazar
+- İki bilgisayar açıksa skor son ok atılan bilgisayardan alınır (öbürü 15 saniye susunca geçer). Oyunda da puanı tek cihaz yazar; susarsa 8 saniyede yerini öbürü alır.
+- Eklentinin anahtarı yalnız maç skoru bırakabilir, hiçbir şey okuyamaz. Veritabanında özeti durur. Kişi başına en çok 3 bilgisayar; dördüncüsü en eskisini düşürür. İki oyuncu da her bağlantıyı kaldırabilir.
+- Skor hangi panelden bağlanırsa bağlansın aynı ortak maça gider. Volkan'ın evinde Ferhat'ın hiçbir yere giriş yapması gerekmez.
+- Yalnız ikimizin eşleştirilmiş hesapları arasındaki maç saklanır. Tanınmayan bir çiftin skoru değil yalnız adları sorulur; "Bizim maçımız değil" denirse bir daha sorulmaz.
+
+## Set ve leg
+- Autodarts'ta yeni maç açılınca bizim sette sıradaki leg'e bağlanır; önceki setin leg'leri sayılmaz. Yarım kalan leg öbür evde baştan atılıyorsa ilk ok atılana kadar eldeki puanlar durur, sonra Autodarts'taki geçerlidir.
+- Biten leg düzeltme için 1,2 saniye, seti bitiren leg 3 saniye bekletilip yazılır.

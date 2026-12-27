@@ -28,7 +28,7 @@ export function tahminEt(ba: No, e: readonly CanliOlay[], o: CanliIs): CanliOlay
 export const ortakOlaylar = (m: CanliMacDTO, e: readonly CanliOlay[], ad: [string, string]): MacOlayi[] | null => macAc({ s: 1, b: m.b, z: m.z, ad, ba: m.ba, p: BASLANGIC_PUANI, k: '', e: [...e], ...(m.m ? { m: basAnlasma(m.m) } : {}), u: m.u, ...(m.yak?.length ? { y: m.yak } : {}) });
 
 export class OrtakIstemci {
-  mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false; /** ortak alanın sürümü (1: istanbul-2.sql çalışmamış) */ s = 1; /** yeni özellikler: 4 = istanbul-4.sql çalışmış (bitiren ok sorulmaz, kalıcı sohbet, düzeltme) */ v = 0; /** günü gelen ilk ileri tarihli maç; undefined: ortak alan söylemiyor */ plan: SiradakiPlan | null | undefined = undefined; ben: Taraf | null = null; kapanan: KapananDavet[] = []; panel: Record<Taraf, number> | null = null;
+  mac: CanliMacDTO | null = null; bagli = true; uyari = ''; /** en az bir cevap geldi */ hazir = false; /** ortak alanın sürümü (1: istanbul-2.sql çalışmamış) */ s = 1; /** yeni özellikler: 4 = istanbul-4.sql çalışmış (bitiren ok sorulmaz, kalıcı sohbet, düzeltme) */ v = 0; /** günü gelen ilk ileri tarihli maç; undefined: ortak alan söylemiyor */ plan: SiradakiPlan | null | undefined = undefined; ben: Taraf | null = null; kapanan: KapananDavet[] = []; panel: Record<Taraf, number> | null = null; /** Autodarts bağlantısı açık mı (istanbul-5.sql yoksa hep false) */ oto = false; /** skoru bu cihaz okuyor: maç ekranı kapalıyken de "burada" sayılır */ okuyan = false;
   /** bu cihaz maç ekranında ve puan girebilir; yalnız izleyen ekran için false */ gor = false; /** maç ekranı açık (sık yokla) */ ekranda = false; arkada = false;
   /** yeni iş geldi: beklemeden gönder */ uyandir: () => void = () => {};
   private kuyruk: Sira[] = []; private no = 0; private kay = 0; private hata = 0; private zincir: Promise<unknown> = Promise.resolve(); private imza = '';
@@ -38,12 +38,14 @@ export class OrtakIstemci {
   /** sunucudaki sıra + henüz gitmemiş olanlar */
   e(): CanliOlay[] { const m = this.mac; if (!m) return []; let e = m.e; for (const s of this.kuyruk) e = (s.o.t === 'geri' && e === m.e && m.duz?.ne === 'son' && m.duz.n === e.length ? m.duz.once : tahminEt(m.ba, e, s.o)) ?? e; return e; }
   get bekleyen() { return this.kuyruk.length; }
+  /** Son verilen işin numarası. Kopukken bir puan bekleyen "oklar"ın yerini alır: bekleyen sayısı değişmez, skor değişir */
+  get sonIs() { return this.no; }
   acik() { return !!this.mac && acikMi(this.mac); }
   private bildir() {
-    const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kapanan.map((x) => x.id).join(), this.panel && [this.panel.ferhat > 0, this.panel.volkan > 0].join(), this.kuyruk.map((s) => s.k).join(), this.plan && [this.plan.id, this.plan.saat, this.plan.final].join(), this.v, this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
+    const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kapanan.map((x) => x.id).join(), this.panel && [this.panel.ferhat > 0, this.panel.volkan > 0].join(), this.kuyruk.map((s) => s.k).join(), this.plan && [this.plan.id, this.plan.saat, this.plan.final].join(), this.v, this.oto, this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
   }
   private al(c: CanliCevap, t0: number) {
-    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0; if (c.panel) this.panel = c.panel; if (c.s) { this.s = c.s; this.v = c.v ?? 0; if (c.plan !== undefined) this.plan = c.plan; this.ben = c.ben ?? this.ben; this.kapanan = c.kapanan ?? []; }
+    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0; if (c.panel) this.panel = c.panel; if (c.s) { this.s = c.s; this.v = c.v ?? 0; this.oto = c.oto === true; if (c.plan !== undefined) this.plan = c.plan; this.ben = c.ben ?? this.ben; this.kapanan = c.kapanan ?? []; }
     if (c.degismedi) { if (this.mac && c.gorulme) this.mac = { ...this.mac, gorulme: c.gorulme }; return; }
     if (this.kuyruk.length && c.mac?.id !== this.kuyruk[0].mac) this.bosalt(); this.mac = c.mac;
   }
@@ -60,7 +62,7 @@ export class OrtakIstemci {
         if (s) {
           const c = await this.sureli(this.a.istek('canli-yaz', { mac: s.mac, n: s.n, k: s.k, o: s.o })); if (this.kuyruk[0] === s) this.kuyruk.shift(); this.al(c, t0); s.coz(c);
           if (!c.ok && s.o.t !== 'oklar') { this.bosalt(); if (s.o.t !== 'kaydedildi' && s.o.t !== 'gordu') this.uyari = CANLI_METNI[c.neden ?? 'gecersiz']; } this.bildir(); if (this.kuyruk.length) return 0;
-        } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.acik() ? { surum: this.mac!.surum } : {}) /* kapanmış maçın sürümü sorulmaz: yeni davetinkiyle çakışabilir */, gor: this.gor })), t0); this.bildir(); }
+        } else { this.al(await this.sureli(this.a.istek('canli-bak', { ...(this.acik() ? { surum: this.mac!.surum } : {}) /* kapanmış maçın sürümü sorulmaz: yeni davetinkiyle çakışabilir */, gor: this.gor || this.okuyan })), t0); this.bildir(); }
         return this.ekranda ? ARA.mac : this.arkada ? ARA.arka : this.acik() ? ARA.var : ARA.yok;
       } catch { this.hata++; if (this.hata > 1 || s) this.bagli = false; this.bildir(); return Math.min(4000, 500 * 1.6 ** this.hata); }
     });

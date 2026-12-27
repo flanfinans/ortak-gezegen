@@ -75,6 +75,8 @@ type VarlikListesi = Map<string, { h: string; b: number }>;
 const ZARARSIZ = /ResizeObserver loop/i;
 /** İstanbul'un sınır kutusu (derece): bunun dışındaki nokta için sokak görüntüsü açılmaz */
 export const ISTANBUL = { enlemAz: 40.75, enlemCok: 41.65, boylamAz: 27.9, boylamCok: 30.0 };
+/** Modül adres veremez; dışarı açılan her sayfa burada yazılıdır */
+const AUTODARTS_ADRESI = 'https://play.autodarts.com/';
 /** Google Sokak Görünümü'nün anahtarsız resmî bağlantısı; sayılar geçersizse null */
 export function sokakAdresi(enlem: unknown, boylam: unknown): string | null {
   if (typeof enlem !== 'number' || typeof boylam !== 'number' || !Number.isFinite(enlem) || !Number.isFinite(boylam)) return null;
@@ -272,15 +274,16 @@ export function ortakGezegenAc(a: EvAyar) {
     const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(v.veri), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })), b = document.createElement('a'); b.href = u; b.download = 'istanbul-dart-davetiye.jpg'; document.body.append(b); b.click(); b.remove(); setTimeout(() => URL.revokeObjectURL(u), 60_000); return { indi: true };
   };
   /** Dokunma izni çerçeveden panele geçmediyse (bazı tarayıcılar) panelin kendi düğmesi gösterilir; ona dokunan açar */
-  const sokakAc = (v: Record<string, unknown>) => {
-    const adres = sokakAdresi(v.enlem, v.boylam); if (!adres) throw new Error('Bu nokta İstanbul sınırının dışında.');
+  /** Yeni sekme dokunuşla açılır; dokunuşun süresi geçtiyse küçük bir kart çıkar */
+  const disariAc = (adres: string, yazi: string) => {
     sokakKarti?.remove(); sokakKarti = null;
     const b = document.createElement('a'); b.href = adres; b.target = '_blank'; b.rel = 'noopener noreferrer';
     if (navigator.userActivation?.isActive) { b.click(); return { acildi: true }; }
     const k = document.createElement('div'), x = document.createElement('button');
-    k.style.cssText = 'position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;gap:8px;padding:10px;border-radius:14px;background:#15242f;font:600 16px system-ui,sans-serif'; b.textContent = 'Sokak görüntüsünü aç'; b.style.cssText = 'padding:12px 16px;border-radius:9px;background:#e0a11b;color:#15242f;text-decoration:none'; x.type = 'button'; x.textContent = 'Vazgeç'; x.style.cssText = 'padding:12px;border:0;background:none;color:#fff;font:inherit';
+    k.style.cssText = 'position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;gap:8px;padding:10px;border-radius:14px;background:#15242f;font:600 16px system-ui,sans-serif'; b.textContent = yazi; b.style.cssText = 'padding:12px 16px;border-radius:9px;background:#e0a11b;color:#15242f;text-decoration:none'; x.type = 'button'; x.textContent = 'Vazgeç'; x.style.cssText = 'padding:12px;border:0;background:none;color:#fff;font:inherit';
     const kapa = () => { k.remove(); if (sokakKarti === k) sokakKarti = null; }; b.addEventListener('click', () => setTimeout(kapa, 0)); x.addEventListener('click', kapa); k.append(b, x); a.kap.appendChild(k); sokakKarti = k; return { acildi: false };
   };
+  const sokakAc = (v: Record<string, unknown>) => { const adres = sokakAdresi(v.enlem, v.boylam); if (!adres) throw new Error('Bu nokta İstanbul sınırının dışında.'); return disariAc(adres, 'Sokak görüntüsünü aç'); };
 
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
@@ -369,7 +372,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', ...(okuyucu ? ['ekran-oku'] : []), ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', 'autodarts-ac', ...(okuyucu ? ['ekran-oku'] : []), ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -428,6 +431,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
     if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
+    if (islem === 'autodarts-ac') { cevap(id, true, disariAc(AUTODARTS_ADRESI, 'Autodarts’ı aç')); return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
       try {

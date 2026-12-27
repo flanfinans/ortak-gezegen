@@ -1,3 +1,19 @@
+# Beşinci yayın: Autodarts bağlantısı (ikinci aşama)
+
+Skorun ana yolu Autodarts'tır, bağlantı AÇIK başlar (Ferhat'ın kararı, 27.12.2026 akşamı). Bilgisayar bağlanana kadar puan tuşla girilir. "Maç ayarı → Autodarts bağlantısı"ndan kapatılırsa tuşla giriş ve yedek olarak ekrandan okuma kalır.
+
+1. Süren set yokken `Istanbul-Yayinla-16.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-5.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `yedekteki_mac`, `baglanti_acik` (true), `tamam`.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül.
+4. Eklenti bir kez kurulur (`yayin/volkan-yazisi.md`, 2. bölüm; Ferhat'ın Mac'inde klasör hazırdır). İndirme adresi sürümden bağımsızdır: `eklenti/istanbul-dart-skoru.zip`.
+
+SQL çalışmadan yayınlanırsa oyun eskisi gibi çalışır, "Autodarts bağlantısı" bölümü görünmez. `istanbul.sql`, `-2`, `-3` ya da `-4` bir daha çalıştırılırsa ardından `istanbul-5.sql` de çalıştırılır.
+Eklenti kendiliğinden güncellenmez: `EKLENTI_SURUMU` artarsa klasörün içi yenilenir ve `chrome://extensions`'da yenile düğmesine basılır.
+
+**Geri dönüş (hiçbir kayıt silinmez):** en hızlısı ayardan kapatmak. Modül: GitHub'daki `Geri al` işi. Panel: Render'da önceki yayın (`panel-onceki-surum.txt`). Veritabanı: `yayin/istanbul-5-geri-al.sql` tek başına yeter.
+Kayıtların kopyası veritabanında `ortak_yedek_5_*` adıyla kilitli durur.
+
+---
 # Dördüncü yayın: tek tuşla maç (birinci aşama)
 
 Autodarts eklentisi bu yayında yoktur; skor bugünkü gibi ekrandan okunur ya da tuşla girilir.

@@ -147,6 +147,11 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
   maçın içine `ok` (süren turun okları) ve `yak` (bitiren oku bilinmeyen leg'ler) eklendi. `canli-yaz` ile giden yeni işler: `oklar`, `kip: 'tek'`; maça bağlı olmayanlar `mac: 1, n: 0` ile:
   `sohbet`, `sohbet-maclar`, `sohbet-sil`, `ok-duzelt`, `degisiklikler` (`src/ortak/istanbul/ek.ts`). Sunucu hepsini olduğu gibi aktarır.
 
+- **Beşinci yayın (`yayin/istanbul-5.sql`, Autodarts bağlantısı).** Panelin sunucusunda yeni işlem gerekmez. Cevapta `v: 5` ve `oto` (bağlantı açık mı) vardır. `canli-yaz` ile giden yeni işler (`mac: 1, n: 0`):
+  `oto-bak`, `oto-ac`, `oto-bagla`, `oto-kaldir`, `oto-kim`, `oto-kim-sil`, `oto-say` (`src/ortak/istanbul/oto.ts`). Sunucu `o` alanını ve cevaptaki `oto` ile `kod` alanlarını olduğu gibi aktarır, kayda yazmaz.
+  Eklentinin skoru tek bir adrese gider (`/izle/skor`, Ferhat'ın izleyici sayfasının sunucusu); öbür panelde böyle bir yol gerekmez.
+- **`autodarts-ac`** (yetenek: `autodarts-ac`, `kopru-ev.ts` kendisi yanıtlar): Autodarts sayfasını yeni sekmede açar. Adres sabittir, oyundan gelmez.
+
 ### Skoru ekrandan okuma (yetenek: `ekran-oku`, `kopru-ev.ts` kendisi bildirir)
 
 Bütünüyle ev sahibinde biter (`ev-sahibi/ekran-oku.ts`), sunucuya hiçbir şey gitmez. Tarayıcı pencere paylaşabiliyorsa (`getDisplayMedia`,

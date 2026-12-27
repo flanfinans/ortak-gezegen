@@ -1,6 +1,7 @@
 /** Otomatik skor kaynağı: sahte kaynakla tam maçlar (düzeltilen ok, patlayan tur, iki kez gelen olay, kopma) ve ekran izleyicisinin kuralları. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './taklit-pencere';
 import { Izci, type Gozlem } from '../ev-sahibi/ekran-oku';
 import { SAKIN, SahteMac, type Zorluk } from '../deneme/sahte-skor';
 import { OtoOturum, ekranaGetir, eksikLeg, karar, oneriIsleri, sahteKaynak, yereleUygula, type OtoIs, type OtoKaynak } from '../src/istanbul/mac/otomatik';

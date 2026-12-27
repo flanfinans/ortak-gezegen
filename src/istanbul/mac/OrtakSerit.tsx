@@ -24,8 +24,8 @@ export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; 
   } else if (uyari || o.uyari) ic = <span>{uyari || o.uyari}</span>;
   else if (yok && !izle) ic = <><span>{hic ? karsiDurumu(m, ben, o.panel) ? `${karsiDurumu(m, ben, o.panel).replace(/\.$/, '')}.` : `${adi(r)} maça henüz katılmadı.` : `${adinin(r)} paneli görünmüyor.`}</span><button type="button" onClick={() => void yaz({ t: 'kip', kip: 'tek' })}>İkisini de buradan gir</button></>;
   else if (m.kip === 'tek' && !izle && (m.yazan !== ben || var2)) ic = <><span>{m.yazan === ben ? `${adi(r)} geri geldi.` : 'Kendi puanını buradan girebilirsin.'}</span><button type="button" onClick={() => void yaz({ t: 'kip', kip: 'telefon' })}>Herkes kendi girsin</button></>;
-  // çağıran, daha kimse atmadan karşı tarafın daveti görüp görmediğini bilir
-  if (!ic && !izle && hic && m.acan === ben && !m.e.length && m.kip !== 'tek') { const s = karsiDurumu(m, ben, o.panel); if (s) ic = <span>{s}</span>; }
+  // çağıran, daha kimse atmadan karşı tarafın daveti görüp görmediğini bilir; skor kendiliğinden okunurken gerekmez, okları kapatmasın
+  if (!ic && !izle && hic && m.acan === ben && !m.e.length && m.kip !== 'tek' && !okuyor(m, t)) { const s = karsiDurumu(m, ben, o.panel); if (s) ic = <span>{s}</span>; }
   return ic ? <div className={`mc-serit ${sinif}`} role="status">{ic}</div> : null;
 }
 

@@ -30,7 +30,7 @@ node deneme/sunucu.mjs  # http://127.0.0.1:3210/ — panelsiz yerel deneme (uydu
 
 Klasörler: `src/sahne` (3B: gezegen, adalar, yapı halkası) · `src/arayuz` (telsiz, yapı düğmeleri, dart, sahne ayarları) ·
 `src/ortak` (paylaşılan tipler, sahne ayarlarının şeması ve yedek değerleri) · `src/kopru.ts` (modül tarafı köprü) ·
-`ev-sahibi/` (panellerin kopyaladığı ev sahibi köprüsü ve çerçeve yükleyici sayfası).
+`ev-sahibi/` (panellerin kopyaladığı ev sahibi köprüsü ve çerçeve yükleyici sayfası) · `eklenti/` (Autodarts skorunu okuyan tarayıcı eklentisi).
 
 ## Yayın ve geri alma
 

@@ -2,11 +2,11 @@
  * Skor kaynakları: hepsi yalnız ortak maç olaylarını (MacOlayi) üretir; ekran skorun nereden geldiğini bilmez.
  *  - elle: olayları tuş takımı ve klavye üretir (CanliMac.tsx); burada iş yok.
  *  - sim: deneme için gerçekçi maç oynatır. Gerçek kayda yazılmaz (yalnız deneme sürümünde örnek veriye).
- *  - ekran: Ferhat'ın seçtiği pencerenin görüntüsünü okur. Okuyan panelin kendisidir (ev-sahibi/ekran-oku.ts), buraya yalnız
+ *  - ekran: yalnız yedek, Autodarts bağlantısı kapalıyken görünür. Ferhat'ın seçtiği pencerenin görüntüsünü okur. Okuyan panelin kendisidir (ev-sahibi/ekran-oku.ts), buraya yalnız
  *    olay gelir. Panel 'ekran-oku' yeteneğini bildirmezse seçenek görünmez.
  *  - oto-dene: bizim uydurduğumuz sahte otomatik kaynak, yalnız deneme sürümünde.
- *  - autodarts: KAPALI. Kullanım şartları yazılı izin olmadan üçüncü taraf yazılımla erişimi yasaklıyor. Bilerek hiçbir
- *    bağlantı kodu yok. İzin gelirse burada bir OtoKaynak yazılır (otomatik.ts iskeleti) ve `acik` değişir.
+ *  - autodarts: skor tarayıcı eklentisinden ortak alana gelir, autodarts.ts okur (yalnız ortak maçta). Yazılı izin gelmedi,
+ *    riski Ferhat üstlendi (27.12.2026): tek ayarla kapanır, kapalıyken hiçbir şey okunmaz. Bu listede seçilmez.
  */
 import { kopru } from '../../kopru';
 import { sahteKaynak, type OtoKaynak } from './otomatik';
@@ -36,14 +36,14 @@ const simulator: SkorKaynagi = {
 
 const istek = (v: Parameters<typeof kopru.istek<'ekran-oku'>>[1]) => { void kopru.istek('ekran-oku', v).catch(() => null); };
 const ekran: SkorKaynagi = {
-  id: 'ekran', ad: 'Ekrandan oku', aciklama: 'Autodarts penceresini seçersin, puanı ekrandan okuyup yazar.', acik: true, yetenek: 'ekran-oku', basla: () => () => {},
+  id: 'ekran', ad: 'Ekrandan oku', aciklama: 'Yedek yol, bağlantı kapalıyken. Autodarts penceresini seçersin, puanı ekrandan okur.', acik: true, yetenek: 'ekran-oku', basla: () => () => {},
   oto: () => ({ dinle: (f) => kopru.ekranDinle(f), ac: (ref) => istek({ is: 'ac', ref }), ref: (ref, ara) => istek({ is: 'ref', ref, ara }), ayar: () => istek({ is: 'ayar' }), leg: () => istek({ is: 'leg' }), kapat: () => istek({ is: 'kapat' }) }),
 };
 const otoDene: SkorKaynagi = { id: 'oto-dene', ad: 'Sahte otomatik kaynak', aciklama: 'Bilerek zorluk çıkarır: düzeltilen ok, patlayan tur, çift olay, kopma.', acik: true, yetenek: 'deneme', basla: () => () => {}, oto: () => sahteKaynak() };
 
-const autodarts: SkorKaynagi = { id: 'autodarts', ad: 'Autodarts', aciklama: 'Autodarts: izin bekleniyor', acik: false, basla: () => { throw new Error('Autodarts: izin bekleniyor.'); } };
+const autodarts: SkorKaynagi = { id: 'autodarts', ad: 'Autodarts', aciklama: 'Skor Autodarts bağlantısından gelir.', acik: false, basla: () => () => {} };
 
 export const KAYNAKLAR: SkorKaynagi[] = [elle, ekran, simulator, otoDene, autodarts];
 /** Bu panelde görünen seçenekler */
-export const gorunenKaynaklar = () => KAYNAKLAR.filter((k) => !k.yetenek || kopru.yetenek(k.yetenek));
+export const gorunenKaynaklar = () => KAYNAKLAR.filter((k) => k.acik).filter((k) => !k.yetenek || kopru.yetenek(k.yetenek));
 export const kaynakBul = (id: string) => KAYNAKLAR.find((k) => k.id === id && k.acik) ?? elle;

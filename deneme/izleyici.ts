@@ -6,6 +6,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { izleyiciSunucusu, type IzleyiciAyar } from '../ev-sahibi/izleyici-sunucu';
 import { IzleyiciOdasi } from '../src/ortak/istanbul/izleyici';
+import EKLENTI from '../eklenti/kimlik.json';
 import { odalarKur } from './oda';
 import type { EkCevap, EkIs } from '../src/ortak/istanbul/ek';
 import type { Taraf } from '../src/ortak/istanbul/kurallar';
@@ -22,6 +23,8 @@ export function izleyiciKur(a: { taban: () => string; dosya: IzleyiciAyar['dosya
   return {
     /** Node isteğini Request'e çevirip açık yola verir */
     async acik(i: IncomingMessage, govde: Buffer | null) {
+      // eklentinin tek yolu; gerçek panelde izle_sunucu.py karşılar
+      if (i.url === '/izle/skor' && govde) { const h = { 'content-type': 'application/json' }; if (i.headers.origin !== `chrome-extension://${EKLENTI.kimlik}`) return new Response('{"hata":"yasak"}', { status: 403, headers: h }); try { const v = JSON.parse(govde.toString('utf8')) as Record<string, unknown>; return new Response(JSON.stringify(ortak({ ne: 'skor', k: v.k, s: v.s, y: v.y })), { headers: h }); } catch { return new Response('{"ok":false,"neden":"gecersiz"}', { status: 400, headers: h }); } }
       const h = new Headers(); for (const k of ['content-type', 'sec-fetch-site']) { const v = i.headers[k]; if (typeof v === 'string') h.set(k, v); }
       return isle(new Request(new URL(i.url ?? '/', a.taban()), { method: i.method, headers: h, ...(i.method === 'POST' ? { body: new Uint8Array(govde ?? Buffer.alloc(0)) } : {}) }), i.socket.remoteAddress ?? '');
     },

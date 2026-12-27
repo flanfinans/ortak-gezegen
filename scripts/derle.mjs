@@ -1,12 +1,14 @@
 /**
  * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html; src/izle/izle.tsx → izle.js + izle.css (izleyici sayfası).
  *   node scripts/derle.mjs                 → dist/ (sürüm: ORTAK_SURUM ortam değişkeni ya da package.json)
+ *   eklenti/ → dist/eklenti/istanbul-dart-skoru/ + .zip (Autodarts skorunu okuyan tarayıcı eklentisi)
  *   varliklar/ → dist/v/<sha256>.bin + varliklar.json (bkz. scripts/varlik.mjs)
  *   node scripts/derle.mjs --izle [port]   → geliştirme: http://localhost:3200/ (kanal.json + s/gelistirme/)
  */
 import * as esbuild from 'esbuild';
 import { existsSync, watch } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { eklentiDerle } from './eklenti.mjs';
 import { varliklariUret } from './varlik.mjs';
 
 const izle = process.argv.includes('--izle');
@@ -37,5 +39,6 @@ if (izle) {
 } else {
   await esbuild.build(ayar);
   const v = await varliklariUret(`${cikis}/varliklar.json`);
+  const e = await eklentiDerle({ cikis: `${cikis}/eklenti/istanbul-dart-skoru`, zipYolu: `${cikis}/eklenti/istanbul-dart-skoru.zip` }); console.log(`Eklenti ${e.surum}: ${(e.bayt / 1024).toFixed(0)} KB`);
   console.log(`Derlendi: ${cikis}/ · sürüm ${surum} · ${v.adet} varlık (${(v.bayt / 1048576).toFixed(1)} MB)`);
 }

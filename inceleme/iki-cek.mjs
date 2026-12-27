@@ -33,7 +33,7 @@ try {
   await V.at(60); await bekle(300); olc('sırası olmayanın tuşu yazmaz', await V.kalan(), [501, 501]);
   // gecikme: Ferhat basar, Volkan'da görünür
   const gec = []; for (const [k, n] of [[F, 60], [V, 45], [F, 41], [V, 26], [F, 60], [V, 81]]) { const o = k === F ? V : F, i = k === F ? 0 : 1, once = (await k.kalan())[i]; await k.at(n); gec.push(await bekleKi('öbür panelde', async () => (await o.kalan())[i] === once - n)); await bekle(250); } olc('gecikme (ms, rakam sayması dahil, en çok)', Math.max(...gec), (x) => x > 0 && x < 2000); console.log('   gecikmeler', gec.join(' '));
-  olc('üçü aynı', [await F.kalan(), await V.kalan(), await T.kalan()].map(String), Array(3).fill('340,349')); 
+  await bekleKi('üçüncü ekran da saydı', async () => String(await T.kalan()) === '340,349', 3000); olc('üçü aynı', [await F.kalan(), await V.kalan(), await T.kalan()].map(String), Array(3).fill('340,349')); 
   olc('Ferhat’ta tuşlar açık', [await F.var('.mc-tuslar .is-rakam'), await F.yazi('.mc-sirada')], (v) => v[0] && /^Sıra sende/.test(v[1])); olc('Volkan’da kapalı', [await V.var('.mc-tuslar .is-rakam'), await V.yazi('.mc-tuslar.is-kapali')], (v) => !v[0] && /^Sıra Ferhat’ta/.test(v[1])); olc('televizyonda tuş yok', await T.var('.mc-tuslar'), false); 
   // kendi son turu: rakip atmadıysa hemen
   await F.at(100); await bekle(1500); await F.dugme('Son turumu geri al'); await bekleKi('geri alındı', async () => String(await V.kalan()) === '340,349'); await F.at(140); await bekleKi('140', async () => String(await V.kalan()) === '200,349'); await V.at(60); await bekleKi('60', async () => String(await F.kalan()) === '200,289');

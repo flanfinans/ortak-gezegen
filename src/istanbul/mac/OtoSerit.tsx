@@ -2,6 +2,8 @@
 import type { OtoSoru } from '../../ortak/kopruTipleri';
 import type { MacDurumu } from '../../ortak/istanbul/mac';
 import { adi, adida } from '../arayuz/mantik';
+import { adSerit } from './AdSerit';
+import { AutodartsOkuma } from './autodarts';
 import { ekranaGetir, eksikLeg, type OtoOturum } from './otomatik';
 
 const NEDEN: Record<string, string> = { kapandi: 'Okunan pencere kapandı.', okunmuyor: 'Skor ekranı okunamıyor.', kucuk: 'Pencere çok küçük, okunamıyor.', vazgecti: 'Ekrandan okuma kapalı.' };
@@ -14,8 +16,8 @@ export const legSorusu = (s: OtoSoru, d: MacDurumu) => `Ekranda leg ${s.oyun![0]
 export const legSecenek = (s: OtoSoru, d: MacDurumu): (1 | 2)[] => { const e = s.eksik; return !e || Math.min(...e) < 0 || (Math.max(...e) === 5 && Math.min(...e) < 5) ? [] : ([1, 2] as const).filter((n) => e[n - 1] > 0 && eksikLeg(d, n)); };
 const legDugmeleri = (o: OtoOturum, s: OtoSoru, d: MacDurumu) => legSecenek(s, d).map((n) => <button key={n} type="button" onClick={() => o.legAldi(n)}>{`${d.oyunlar.length}. leg’i ${d.oyuncular[n - 1]} aldı`}</button>);
 /** Gösterecek bir şey yoksa null */
-export function otoSerit(o: OtoOturum | null, d: MacDurumu, durdu: boolean, yenidenAc: () => void, siraOlur: boolean) {
-  if (d.kazanan) return null;
+export function otoSerit(o: OtoOturum | AutodartsOkuma | null, d: MacDurumu, durdu: boolean, yenidenAc: () => void, siraOlur: boolean) {
+  if (d.kazanan) return null; if (o instanceof AutodartsOkuma) return adSerit(o);
   if (!o || o.hal === 'kapali') return durdu ? <div className="mc-serit is-uyari" role="status"><span>Ekrandan okuma durdu, puanı tuşla girin.</span><button type="button" onClick={yenidenAc}>Yeniden oku</button></div> : null;
   if (o.elle) return <div className="mc-serit" role="status"><span>Puanlar tuşla giriliyor.</span><button type="button" onClick={() => o.don()}>Ekrandan okumaya dön</button></div>;
   if (o.hal === 'koptu') { const k = o.neden === 'kapandi' || o.neden === 'vazgecti'; return <div className="mc-serit is-uyari" role="status"><span>{NEDEN[o.neden] ?? NEDEN.okunmuyor} {k ? 'Puanı tuşla girin.' : 'Puanı tuşla girin, ekran dönünce okuma sürer.'}</span><button type="button" onClick={() => o.ayarla()}>{k ? 'Pencereyi yeniden seç' : 'Yeniden ayarla'}</button></div>; }

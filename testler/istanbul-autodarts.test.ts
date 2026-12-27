@@ -1,0 +1,116 @@
+/** Autodarts verisi: uydurma maçlarla okuyan parça (MacIzleyici) ve bizim maça aktaran parça (esle). */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SahteAutodarts, type SahteSecenek } from '../deneme/sahte-autodarts';
+import { MacIzleyici, macDurumu, okAdi, okDegeri, type OtoKare } from '../src/ortak/istanbul/autodarts';
+import { kareDenetle } from '../src/ortak/istanbul/oto';
+import { esle, surenTur, type OtoYer } from '../src/istanbul/mac/esle';
+import { yereleUygula, type OtoIs } from '../src/istanbul/mac/otomatik';
+import { macHesapla, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
+
+const rastgele = (t: number) => () => { t = (t * 48271) % 2147483647; return t / 2147483647; };
+const bas = (baslayan: No = 1): MacOlayi[] => [{ tur: 'mac-basladi', zaman: 0, oyuncular: ['Ferhat', 'Volkan'], baslayan, puan: 501 }];
+const at = (l: MacOlayi[], ...p: number[]) => { for (const x of p) l = [...l, { tur: 'atis', zaman: 0, oyuncu: macHesapla(l).sira, puan: x }]; return l; };
+const F = { id: '11111111-aaaa-4bbb-8ccc-0000000000f1', ad: 'ferhat' }, V = { id: '22222222-aaaa-4bbb-8ccc-0000000000v2', ad: 'volkan' };
+const mac = (s: SahteSecenek = {}, ilk: 0 | 1 = 0, tohum = 7, hedef = 5) => new SahteAutodarts(rastgele(tohum), `mac${tohum}-0001`, [F, V], ilk, s, hedef);
+const SECENEKLER: SahteSecenek[] = [{}, { dus: false }, { gecmis: true }, { gecmis: true, dus: false, legArtar: true }, { patla: 'eksi', yerDegis: true }, { patla: 'eksi', gecmis: true, legArtar: true }];
+/** Bizim maç + okuyan parça */
+const kur = (l0: MacOlayi[], yer: OtoYer = [1, 2], bag = { a: 0, b: 0 }) => {
+  const s = { l: l0, iz: new MacIzleyici(), kare: null as OtoKare | null, son: '' as string, isler: [] as OtoIs[], neden: undefined as string | undefined };
+  return { s, d: () => macHesapla(s.l), al(m: SahteAutodarts, bekle = false) { const h = macDurumu(m.metin()); assert.ok(h); s.kare = s.iz.al(h); assert.ok(s.kare && kareDenetle(JSON.parse(JSON.stringify(s.kare))), 'kare geçerli'); return this.esle(bekle); },
+    esle(bekle = false) { const y = esle(macHesapla(s.l), s.kare!, yer, bag, { bekle }); s.isler = y.isler; s.neden = y.neden; s.l = yereleUygula(s.l, y.isler, 1); const iki = esle(macHesapla(s.l), s.kare!, yer, bag, { bekle }); if (!y.neden) assert.deepEqual(iki.isler, [], `aynı kare ikinci kez iş çıkarmaz: ${JSON.stringify([y.isler, iki])}`); return y; } };
+};
+const gercek = (m: SahteAutodarts, yer: OtoYer = [1, 2]) => m.legler.map((o) => [o.turlar.map((t) => [yer[t.p], t.puan]), o.kazanan === null ? null : yer[o.kazanan], o.ok]);
+const bizde = (l: MacOlayi[]) => macHesapla(l).oyunlar.map((o) => [o.turlar, o.kazanan, o.ok]);
+
+test('ok adları', () => {
+  assert.deepEqual([{ number: 20, multiplier: 3 }, { number: 20, multiplier: 1 }, { number: 16, multiplier: 2 }, { number: 25, multiplier: 1 }, { number: 25, multiplier: 2 }, { number: 17, multiplier: 0, name: 'M17' }, { name: 'Miss', number: 0, multiplier: 0 }, { name: 'T19' }, { name: 'S5' }, { name: 'Bull' }, null].map(okAdi), ['T20', '20', 'D16', '25', 'BULL', '0', '0', 'T19', '5', 'BULL', '0']);
+  assert.equal(['T20', 'D16', '5', '25', 'BULL', '0'].map(okDegeri).join(), '60,32,5,25,50,0');
+});
+test('yalnız maç durumuna bakılır; başka kanal, bozuk metin, başka oyun, bilgisayarla maç alınmaz', () => {
+  for (const x of ['', '{', 'null', JSON.stringify({ channel: 'autodarts.boards', topic: 'x.state', data: {} }), JSON.stringify({ channel: 'autodarts.matches', topic: 'x.events', data: {} }), 5, null]) assert.equal(macDurumu(x), null);
+  const d = mac().durum(), iz = new MacIzleyici(); assert.equal(iz.al({ ...d, variant: 'Cricket' }), null); assert.equal(iz.al({ ...d, players: [d.players[0]] }), null); assert.equal(iz.al({ ...d, players: [d.players[0], { ...d.players[1], cpuPPR: 60 }] }), null); assert.equal(iz.al(null), null); assert.ok(iz.al(d));
+});
+test('karede yalnız skor ve iki oyuncu adı vardır', () => {
+  const m = mac(); m.at('T20'); const k = new MacIzleyici().al(m.durum())!, y = JSON.stringify(k); for (const x of ['gizli', 'GIZLI', 'email', 'token', 'avatar', 'http', 'board', F.id, V.id]) assert.ok(!y.includes(x), x);
+  assert.deepEqual(Object.keys(k).sort(), ['am', 'c', 'e', 'kisi', 'l', 'ta']); assert.deepEqual(k.kisi.map((x) => Object.keys(x).sort()), [['ad', 'k'], ['ad', 'k']]);
+});
+test('sayfadan çıkan durumda da yalnız skor alanları vardır', () => {
+  const m = mac({ gecmis: true }); m.at('T20'); m.at('5'); const y = JSON.stringify(macDurumu(m.metin())); for (const x of ['gizli', 'GIZLI', 'email', 'token', 'avatar', 'http', 'board', 'coords', 'host', 'createdAt', 'detected']) assert.ok(!y.includes(x), x);
+});
+test('her ok anında görünür, tur oklar çekilince yazılır', () => {
+  for (const s of SECENEKLER) {
+    const m = mac(s), k = kur(bas()); k.al(m); m.at('T20'); k.al(m); assert.deepEqual(surenTur(k.d(), k.s.kare!, [1, 2], okDegeri), { oyuncu: 1, tur: 60, oklar: ['T20'] }); assert.equal(k.d().oyunlar[0].turlar.length, 0);
+    m.at('T20'); m.at('T20'); k.al(m); assert.equal(surenTur(k.d(), k.s.kare!, [1, 2], okDegeri)?.tur, 180); assert.equal(k.d().kalan[1], 501, 'daha kesinleşmedi'); m.cek(); k.al(m); assert.equal(k.d().kalan[1], 321); assert.equal(k.d().sira, 2); assert.deepEqual(k.d().ozel, [], '180 zaten belli'); assert.equal(surenTur(k.d(), k.s.kare!, [1, 2], okDegeri), null);
+    m.at('T19'); m.at('T19'); m.at('T19'); k.al(m); m.cek(); k.al(m); assert.deepEqual(k.d().ozel, [[0, 1, 't']], 'üç triple');
+  }
+});
+test('60 tam set: düzeltilen ok, geri alınan tur, patlama; hepsi birebir', () => {
+  let duzelt = 0, geri = 0, patla = 0;
+  for (let n = 1; n <= 60; n++) {
+    const s = SECENEKLER[n % SECENEKLER.length], ilk = (n % 2) as 0 | 1, yer: OtoYer = n % 4 < 2 ? [1, 2] : [2, 1], m = mac(s, ilk, n * 131), k = kur(bas(1), yer), r = rastgele(n * 977); k.al(m);
+    for (let i = 0; i < 4000 && !m.bitti; i++) {
+      if (!m.dolu) { m.at(); if (m.patladi) patla++; } else { k.al(m, true); if (r() < 0.12) { const j = Math.floor(r() * m.oklar.length); if (m.duzelt(j, ['20', '5', '1', 'T20', '0'][Math.floor(r() * 5)])) duzelt++; k.al(m, true); if (!m.dolu) continue; } m.cek(); }
+      k.al(m); assert.equal(k.s.neden, undefined); if (r() < 0.03 && m.geri()) { geri++; k.al(m); }
+    }
+    assert.ok(m.bitti); k.al(m); assert.deepEqual(bizde(k.s.l), gercek(m, yer), `${n}. set`); assert.ok(k.d().kazanan); assert.ok(!k.d().oyunlar.some((o) => o.yak), 'bitiren ok hep belli');
+  }
+  assert.ok(duzelt > 100 && geri > 60 && patla > 20, `${duzelt} düzeltme, ${geri} geri, ${patla} patlama`);
+});
+test('birinci, ikinci ve üçüncü okla bitiş', () => {
+  for (const s of SECENEKLER) for (const [ok, son] of [[1, ['D20']], [2, ['20', 'D10']], [3, ['10', '10', 'D10']]] as const) {
+    const m = mac(s), k = kur(bas()); const tur = (...o: string[]) => { for (const x of o) { m.at(x); k.al(m); } if (m.kazanan === null) { m.cek(); k.al(m); } };
+    tur('T20', 'T20', 'T20'); tur('1', '1', '1'); tur('T20', 'T20', 'T20'); tur('1', '1', '1'); tur('T20', 'T7', '20'); tur('1', '1', '1'); assert.equal(k.d().kalan[1], 40); tur(...son); k.al(m); k.al(m);
+    assert.deepEqual([k.d().skor[1], k.d().oyunlar[0].ok, k.d().oyunlar[0].yak, k.d().ist[1].tekOk], [1, ok, undefined, ok === 1 ? 1 : 0]); m.cek(); k.al(m); assert.deepEqual([k.d().oyunlar.length, k.d().sira, k.d().skor[1]], [2, 2, 1]);
+  }
+});
+test('leg ve maç bitince aynı haber tekrar gelse de bitiren tur kaybolmaz', () => {
+  for (const s of SECENEKLER) { const m = mac(s, 0, 11, 2), iz = new MacIzleyici(); let g = 0; iz.al(m.durum()); while (!m.bitti && g++ < 3000) { if (m.dolu) { for (let i = 0; i < 3; i++) iz.al(m.durum()); m.cek(); } else m.at(); iz.al(m.durum()); } for (let i = 0; i < 3; i++) iz.al(m.durum()); assert.deepEqual(iz.kare()!.l.map((x) => [x.p, x.w, x.o]), m.legler.map((o) => [o.turlar.map((t) => t.puan), o.kazanan, o.ok])); }
+});
+test('kalan aşılınca skor turun başına döner; 1 kalması ve double olmadan bitirmek de patlar', () => {
+  for (const s of SECENEKLER) for (const son of [['T20'], ['19', '20'], ['20', '20']]) {
+    const m = mac(s), k = kur(bas()), tur = (...o: string[]) => { for (const x of o) m.at(x); k.al(m); m.cek(); k.al(m); }; tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T7', '20'); tur('1');
+    for (const x of son) { m.at(x); k.al(m); } assert.equal(k.s.kare!.c?.b, 1, son.join()); assert.equal(k.d().kalan[1], 40); m.cek(); k.al(m); assert.deepEqual([k.d().kalan[1], k.d().sira, k.d().oyunlar[0].turlar.at(-1)], [40, 2, [1, 0]]);
+  }
+});
+test('bağlantı kopması: kaçan turlar kalan puandan tamamlanır, hiçbir atış iki kez yazılmaz', () => {
+  let tam = 0, eksik = 0;
+  for (let n = 1; n <= 80; n++) {
+    const s = SECENEKLER[n % SECENEKLER.length], m = mac(s, (n % 2) as 0 | 1, n * 57), k = kur(bas(1)), r = rastgele(n * 31); let kor = 0; k.al(m);
+    for (let i = 0; i < 4000 && !m.bitti; i++) { if (!m.dolu) m.at(); else m.cek(); if (kor > 0) kor--; else if (i > 3 && r() < 0.04) kor = 1 + Math.floor(r() * 30); if (kor && !m.bitti) continue; k.al(m); if (k.s.neden) break; const d = k.d(), leg = m.legler.length - 1; if (d.kazanan || m.kazanan !== null) continue; assert.deepEqual([d.skor[1], d.skor[2]], m.skor, `${n}: leg skoru`); assert.deepEqual([d.kalan[1], d.kalan[2]], m.kalan, `${n}: ${leg}. leg kalan`); if (m.legler[leg].turlar.length || m.tur.oklar.length) assert.equal(d.sira, m.tur.p + 1, `${n}: sıra`); }
+    if (k.s.neden) { eksik++; assert.equal(k.s.neden, 'son-leg'); assert.ok(Math.max(k.d().skor[1], k.d().skor[2]) === 4, 'yalnız seti bitiren leg görülmediyse sorulur'); } else { tam++; assert.equal(k.d().kazanan, m.kazanan! + 1); assert.deepEqual([k.d().skor[1], k.d().skor[2]], m.skor); }
+  }
+  assert.ok(tam > 60, `${tam} tam, ${eksik} soruldu`);
+});
+test('sayfa yenilenince okuyan parça kaldığı yerden sürer', () => {
+  const m = mac({}, 0, 99), k = kur(bas()); for (let i = 0; i < 4000 && !m.bitti; i++) { if (!m.dolu) m.at(); else m.cek(); if (i % 7 === 0) k.s.iz = new MacIzleyici(JSON.parse(JSON.stringify(k.s.iz.sakla()))); k.al(m); } assert.deepEqual(bizde(k.s.l), gercek(m));
+});
+test('ortasından bağlanınca: biten legler kazananıyla, süren leg kalan puanıyla gelir', () => {
+  let ilkOk = 0, gorulen = 0; for (let n = 1; n <= 40; n++) { const m = mac({ legArtar: n % 2 === 0, gecmis: n % 3 === 0, dus: n % 5 === 0 ? false : undefined }, 0, n * 17); while (m.legler.length < 4 && !m.bitti) { if (!m.dolu) m.at(); else m.cek(); } if (m.bitti) continue; for (let i = 0; i < 9; i++) { if (!m.dolu) m.at(); else m.cek(); } if (m.kazanan !== null || m.legler.length !== 4) continue; const k = kur(bas()); k.al(m); if (!k.s.kare!.l.length) { ilkOk++; while (!m.dolu) m.at(); m.cek(); k.al(m); } if (m.legler.length !== 4) continue; assert.deepEqual([k.d().skor[1], k.d().skor[2], k.d().kalan[1], k.d().kalan[2]], [...m.skor, ...m.kalan]); gorulen++; while (!m.bitti) { if (!m.dolu) m.at(); else m.cek(); k.al(m); } assert.deepEqual([k.d().skor[1], k.d().skor[2]], m.skor); }
+  assert.ok(gorulen > 15 && ilkOk > 3, `${gorulen} maç, ${ilkOk} kez turun ortasında`);
+});
+test('yarım set öbür evde sürer: yeni Autodarts maçının legleri kaldığı yerden sayılır', () => {
+  let l = bas(); const m1 = mac({}, 0, 5), k1 = kur(l); while (m1.legler.length < 4) { if (!m1.dolu) m1.at(); else m1.cek(); k1.al(m1); } l = k1.s.l; const once = macHesapla(l).skor; assert.equal(once[1] + once[2], 3);
+  const m2 = mac({ yerDegis: true }, 1, 6), k2 = kur(l, [1, 2], { a: 0, b: 3 }); k2.al(m2); assert.equal(k2.d().skor[1] + k2.d().skor[2], 3); while (!k2.d().kazanan && !m2.bitti) { if (!m2.dolu) m2.at(); else m2.cek(); k2.al(m2); assert.equal(k2.s.neden, undefined); }
+  assert.ok(k2.d().kazanan); assert.deepEqual([k2.d().skor[1], k2.d().skor[2]], [once[1] + m2.skor[0], once[2] + m2.skor[1]].map((x, i) => (m2.kazanan === i && !m2.bitti ? x + 1 : x)));
+});
+test('yarım kalan leg: yeni maçta ilk ok atılana kadar durur, sonra o leg baştan başlar', () => {
+  const l = at(bas(), 60, 45, 100, 85), k = kur(l), m = mac({}, 1); k.al(m); assert.deepEqual(k.s.isler, []); assert.equal(k.d().kalan[1], 341); m.at('20'); k.al(m); assert.deepEqual([k.d().kalan[1], k.d().kalan[2], k.d().sira, k.d().oyunlar[0].turlar.length], [501, 501, 2, 0]);
+});
+test('eski setin legleri yeni sete sayılmaz', () => {
+  const m = mac({}, 0, 21, 9); while (m.legler.length < 4) { if (!m.dolu) m.at(); else m.cek(); } const k = kur(bas(), [1, 2], { a: 3, b: 0 }); k.al(m); assert.deepEqual([k.d().skor[1], k.d().skor[2]], [0, 0]);
+});
+test('elle girilmiş leg bozulmaz; kazanan başkaysa yazılmaz, sorulur', () => {
+  const m = mac({}, 0, 33), tur = (...o: string[]) => { for (const x of o) m.at(x); if (m.kazanan === null) m.cek(); }; tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T7', 'D10'); tur('1'); tur('D20'); const w = 1 as No; assert.equal(m.kazanan, 0); m.cek(); m.at('5');
+  const elle = (n: No): MacOlayi[] => { let l = bas(n); l = at(l, 180, 26, 180, 26, 141); return [...l, { tur: 'oyun-bitti', zaman: 0, oyuncu: n, ok: 3 }]; };
+  const k = kur(elle(w)), once = JSON.stringify(k.d().oyunlar[0]); k.al(m); assert.equal(JSON.stringify(k.d().oyunlar[0]), once); assert.equal(k.s.neden, undefined); const z = kur(elle(2)); z.al(m); assert.equal(z.s.neden, 'kazanan'); assert.equal(z.d().skor[2], 1);
+});
+test('tuşla yanlış girilen son tur düzelir, elle girilen doğru turlar kalır', () => {
+  const m = mac(), izle = new MacIzleyici(), tur = (...o: string[]) => { for (const x of o) { m.at(x); izle.al(m.durum()); } m.cek(); izle.al(m.durum()); }; tur('T20', '20', '20'); tur('20', '5', '1'); tur('T20', 'T20', '0');
+  const kurY = (l: MacOlayi[]) => { const k = kur(l); k.s.kare = izle.kare(); return k; }, iz = kurY(at(bas(), 100, 26, 120)); iz.esle(); assert.deepEqual(iz.s.isler, []); const y = kurY(at(bas(), 100, 26, 60)); y.esle(); assert.deepEqual(y.s.isler, [{ t: 'duzelt', oyuncu: 1, puan: 120 }]); assert.equal(y.d().kalan[1], 281);
+  const f = kurY(at(bas(), 100, 26, 120, 45)); f.esle(); assert.deepEqual([f.d().sira, f.d().kalan[2]], [2, 475], 'fazla girilen tur geri alınır');
+});
+test('leg bitişi geri alınırsa bizde de geri alınır', () => {
+  const m = mac(), k = kur(bas()), tur = (...o: string[]) => { for (const x of o) { m.at(x); k.al(m); } if (m.kazanan === null) { m.cek(); k.al(m); } }; tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T20', 'T20'); tur('1'); tur('T20', 'T7', '20'); tur('1'); tur('D20'); assert.equal(k.d().skor[1], 1);
+  m.duzelt(0, '20'); k.al(m); assert.deepEqual([k.d().skor[1], k.d().kalan[1], k.d().sira], [0, 40, 1]); m.at('D10'); k.al(m); assert.deepEqual([k.d().skor[1], k.d().oyunlar[0].ok], [1, 2]);
+});

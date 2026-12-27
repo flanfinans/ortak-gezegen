@@ -1,6 +1,7 @@
 /**
  * Yayın dalı (gh-pages) işlemleri — GitHub Actions çalıştırır:
  *   node scripts/yayinla.mjs yayinla 1.0.42   → dist/ içeriğini s/1.0.42/ altına koyar, kanal.json'da güncel sürüm yapar
+ *     (tarayıcı eklentisinin zip'i dist/eklenti/ → dalın kökündeki eklenti/: adresi sürümden bağımsızdır)
  *     (büyük dosyalar dist/v/ → dalın kökündeki v/<sha256>.bin; sürümler paylaşır, aynı özet yeniden kopyalanmaz)
  *   node scripts/yayinla.mjs geri-al [1.0.40] → kanal.json'daki güncel sürümü öncekine (ya da verilene) döndürür
  * kanal.json: { guncel, gecmis: [daha eski çalışan sürümler, yeniden eskiye], geriAlinan: [...], zaman }
@@ -28,8 +29,9 @@ if (islem === 'yayinla') {
   const s = surumArg; if (!KALIP.test(s ?? '')) throw new Error('Sürüm geçersiz');
   mkdirSync(`${YER}/s/${s}`, { recursive: true });
   // v/ (ortak varlıklar) ve yerel deneme artıkları (s/, kanal.json) sürüm klasörüne girmez
-  const disarida = new Set(['dist/v', 'dist/s', 'dist/kanal.json']);
+  const disarida = new Set(['dist/v', 'dist/s', 'dist/eklenti', 'dist/kanal.json']);
   cpSync('dist', `${YER}/s/${s}`, { recursive: true, filter: (yol) => !disarida.has(yol.replace(/\\/g, '/')) });
+  const zip = 'istanbul-dart-skoru.zip'; if (existsSync(`dist/eklenti/${zip}`)) { mkdirSync(`${YER}/eklenti`, { recursive: true }); cpSync(`dist/eklenti/${zip}`, `${YER}/eklenti/${zip}`); }
   const varliklar = existsSync('dist/varliklar.json') ? JSON.parse(readFileSync('dist/varliklar.json', 'utf8')) : {};
   mkdirSync(`${YER}/v`, { recursive: true });
   for (const { h } of Object.values(varliklar)) {

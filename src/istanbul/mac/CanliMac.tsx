@@ -126,7 +126,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   // —— skor kaynağı
   useEffect(() => ortak ? undefined : kaynakBul(ayar.kaynak).basla({ oku: () => dRef.current, yay: (o) => void yay(o), hiz: () => hizRef.current, zorla: () => { const v = zor.current; zor.current = false; return v; }, bekle: () => basRef.current || sahneRef.current.some((g) => !kademeMi(g.tur)) || performance.now() < durSon.current }), [ayar.kaynak, yay]);
   // —— otomatik kaynak: ortak maçta okuma okuyucu.ts'te, ekrandan bağımsız sürer; burada yalnız tek cihazlı maç okunur
-  const okundu = (i: OtoIs) => { if (i.t !== 'atis') return; if (erken.current?.p !== i.puan) sahneKoy((g) => g.filter((x) => x.tur === 'mac')); setUyari(''); if (i.oklar?.length === 3 && i.oklar.every(Boolean)) netRef.current = performance.now(); };
+  const okundu = (i: OtoIs) => { if (i.t !== 'atis') return; if (erken.current?.p !== i.puan) sahneKoy((g) => g.filter((x) => x.tur === 'mac')); setUyari(''); if (okuyucu.kaynak === 'autodarts' || (i.oklar?.length === 3 && i.oklar.every(Boolean))) netRef.current = performance.now(); };
   const otoUygula = (isler: OtoIs[]) => {
     for (const i of isler) {
       if (i.t === 'bitti' && !dRef.current.bekleyen) continue; okundu(i);
@@ -250,7 +250,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   useEffect(() => { if (!davetVar || izle || (!iz.davet && !ortak)) return; const y = yayinYap(l, oyun.durum, { ev: evSemt, yeni, ...(buyukYapi ? { y: buyukYapi } : {}), l: yayinLegleri(legler) }); if (y) yay2(y, om && burada(om, rakip(ben), ortak!.simdi())); }, [l, oyun.durum, evSemt, yeni, buyukYapi, legler, davetVar, iz.davet, yay2]);
   // kim izliyor: daveti öbür panel açtıysa da görünür; başka maçın daveti sayılmaz
   // tahtanın görüntüsünü ev sahibi yollar (ekran-oku.ts); burası yalnız açar kapatır
-  const okuyorum = !!oto.current?.yazar && ayar.kaynak !== 'oto-dene' && kopru.yetenek('ekran-oku'), tahtaVar = TAHTA_YAYINI_ACIK && davetVar && !!iz.tahta && iz.b === d.baslangic && !bitti, tahtaAc = okuyorum && tahtaVar, tahtaResim = tahtaAc && !iz.tahta!.kapali;
+  const adOku = !!ortak && (okuyucu.kaynak === 'autodarts' || (!okuyucu.oturum && ortak.oto)), okuyorum = !!oto.current?.yazar && ayar.kaynak !== 'oto-dene' && !adOku && kopru.yetenek('ekran-oku'), tahtaVar = TAHTA_YAYINI_ACIK && davetVar && !!iz.tahta && iz.b === d.baslangic && !bitti, tahtaAc = okuyorum && tahtaVar, tahtaResim = tahtaAc && !iz.tahta!.kapali;
   useEffect(() => { if (!tahtaAc) return; void kopru.istek('ekran-oku', { is: 'tahta', ac: true, resim: tahtaResim }).catch(() => null); }, [tahtaAc, tahtaResim]);
   useEffect(() => { if (!tahtaAc) return; return () => { void kopru.istek('ekran-oku', { is: 'tahta', ac: false, resim: false }).catch(() => null); }; }, [tahtaAc]);
   const dinler = davetVar && !!ortak && ortak.s >= 2, izDinle = iz.dinle; useEffect(() => { if (!dinler) return; izDinle(true); return () => izDinle(false); }, [dinler, izDinle]);
@@ -274,11 +274,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
             : y.length ? <p className="mc-yol" aria-label="Bitiriş önerisi">{y.map((o, k) => <b key={k}>{okYaz(o)}</b>)}</p>
             : sira ? (siraOlur ? <button type="button" className="mc-sirada" title="Sırayı düzelt (D)" onClick={() => setSiraSor(true)}>{ortak && t === ben && yazarMi(n) ? 'Sıra sende' : `Sıra ${adida(t)}`}<i>değiştir</i></button> : <p className="mc-sirada">{`Sıra ${adida(t)}`}</p>) : sa?.oklar ? <p className="mc-oklar">{sa.oklar.map((o, k) => <span key={k}>{okYaz(o)}</span>)}</p> : null}
           {ozelSec(n).length > 0 && <p className="mc-ozel">{ozelSec(n).map((x) => <button key={x} type="button" onClick={() => ozelYaz(x)}>{x === 't' ? 'Üç triple' : 'Üç double'}</button>)}</p>}
-          <p className="mc-kira">Seti alırsa <b>{setAkcesi(n).toLocaleString('tr-TR')}</b> akçe</p>
+          <p className="mc-kira"><span>Seti alırsa</span> <span><b>{setAkcesi(n).toLocaleString('tr-TR')}</b> akçe</span></p>
         </div>
       </section>);
   };
-  const tuslu = elle && !bitti && !izle && !okunuyor && !basAcik, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), okumaAyagi = elle && okunuyor && !bitti && !izle && !basAcik, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla('ekran'), siraOlur);
+  const tuslu = elle && !bitti && !izle && !okunuyor && !basAcik, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), okumaAyagi = elle && okunuyor && !bitti && !izle && !basAcik, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla(ortak?.oto ? 'autodarts' : 'ekran'), siraOlur);
   return (<>
     <div className={`mc${tv ? ' is-tv' : ''}${sohbetAcik && !basAcik ? ' is-sohbetli' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${basAcik ? ' is-bas' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}`} lang="tr">
       <div className={`mc-gok${perde ? ' is-kapali' : ''}`} />
@@ -295,7 +295,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         {ortak && om && !ilkSahne && (!seriti || !!om.bek || !!om.duz) && <OrtakSerit o={ortak} m={om} ben={ben} izle={izle} sira={siradaki} uyari={uyari} />}
       </main>
       {basAcik && !ilkSahne && !buyukSahne && <MacBasi durum={oyun.durum} baslik={baslik!} bas={bas} legler={legler} ben={ben} hepsi={!izle && hepsiBende} izle={izle} bekleyen={ortak && om && om.kip !== 'tek' && !hepsiBende && !om.gorulme[rakip(ben)] ? rakip(ben) : null} basla={kimdir(d.sira)} onBaslayan={siraOlur ? () => siraVer(digerNo(d.sira)) : undefined} onIs={basYap} onBasla={() => setBasKapali(true)} />}
-      {okumaAyagi && <footer className="mc-tuslar is-kapali is-okuma"><p><b>{oto.current?.hal === 'seciliyor' ? 'Pencere seçiliyor' : 'Puanlar ekrandan okunuyor'}</b><button type="button" onClick={tuslaGec}>Tuşla gir</button>{oto.current && ayar.kaynak !== 'oto-dene' && <button type="button" onClick={() => oto.current?.ayarla()}>Yeniden ayarla</button>}{tahtaVar && <button type="button" role="switch" aria-checked={!iz.tahta!.kapali} className={`mc-goster${iz.tahta!.kapali ? '' : iz.tahta!.resim ? ' is-gidiyor' : ' is-acik'}`} onClick={() => iz.tahtaAyar(!iz.tahta!.kapali)}><i />Tahtayı izleyicilere göster</button>}</p></footer>}
+      {okumaAyagi && <footer className="mc-tuslar is-kapali is-okuma"><p><b>{adOku ? (oto.current?.hal === 'bekliyor' ? 'Autodarts bekleniyor' : 'Skor Autodarts’tan geliyor') : oto.current?.hal === 'seciliyor' ? 'Pencere seçiliyor' : 'Puanlar ekrandan okunuyor'}</b><button type="button" onClick={tuslaGec}>Tuşla gir</button>{oto.current && ayar.kaynak !== 'oto-dene' && !adOku && <button type="button" onClick={() => oto.current?.ayarla()}>Yeniden ayarla</button>}{tahtaVar && !adOku && <button type="button" role="switch" aria-checked={!iz.tahta!.kapali} className={`mc-goster${iz.tahta!.kapali ? '' : iz.tahta!.resim ? ' is-gidiyor' : ' is-acik'}`} onClick={() => iz.tahtaAyar(!iz.tahta!.kapali)}><i />Tahtayı izleyicilere göster</button>}</p></footer>}
       {tuslu && kapali && <footer className="mc-tuslar is-kapali"><p className={kimdir(siradaki)}><Isaret kim={kimdir(siradaki)} buyuk /><b>{om?.kip === 'tek' ? `Puanları ${adi(om.yazan ?? 'ferhat')} giriyor` : `Sıra ${adida(kimdir(siradaki))}`}</b>{geriOlur && !om?.bek && <button type="button" onClick={geri}>{siraSonda ? 'Geri al' : 'Son turumu geri al'}</button>}{siraOlur && <button type="button" onClick={() => setSiraSor(true)}>Sıra yanlış mı?</button>}</p></footer>}
       {tuslu && !kapali && <footer className="mc-tuslar">
         <div>{HIZLI.map((p) => <button key={p} type="button" onClick={() => gir(p)}>{p}</button>)}<button type="button" className="is-soz" onClick={() => gir(0)}>Boş</button>{enAzOk(d.kalan[d.sira]) > 0 && !d.bekleyen && <button type="button" className="is-soz is-ana" onClick={() => gir(d.kalan[d.sira])}>Bitirdi</button>}</div>
@@ -305,7 +305,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         {ayar.kaynak === 'sim' && <span className="mc-hiz">Simülatör{[1, 3, 8].map((h) => <button key={h} type="button" aria-pressed={hiz === h} onClick={() => { hizRef.current = h; setHiz(h); }}>{h}×</button>)}</span>}
         {izle && <button type="button" onClick={onKatil}>Puan gir</button>}
         {!!baslik && atisYok && basKapali && (() => { const r = rakip(ben), t = !!ortak && !izle && (bas.t ?? []).some((x) => x.k === r && !x.r), o = !!ortak && !izle && !!bas.oy?.[r] && bas.oy[r] !== bas.oy[ben]; return <button type="button" className={t || o ? 'is-teklifli' : ''} onClick={() => setBasKapali(false)}>{t ? `${adinin(r)} düello teklifi` : o ? `${adinin(r)} büyük maç teklifi` : 'Düello'}</button>; })()}
-        {elle && !izle && !bitti && !okumaDurdu && (!oto.current || oto.current.hal === 'kapali') && (!om || !okunuyor) && kopru.yetenek('ekran-oku') && <button type="button" onClick={() => otoBasla('ekran')}>Ekrandan oku</button>}
+        {elle && !izle && !bitti && !okumaDurdu && (!oto.current || oto.current.hal === 'kapali') && (!om || !okunuyor) && (ortak?.oto ? <button type="button" onClick={() => otoBasla('autodarts')}>Autodarts’tan oku</button> : kopru.yetenek('ekran-oku') && <button type="button" onClick={() => otoBasla('ekran')}>Ekrandan oku</button>)}
         {davetVar && !izle && <button type="button" aria-pressed={davetAcik} onClick={() => setDavetAcik((v) => !v)}>{iz.davet || izleyen ? 'Seyirciler' : 'Davet et'}</button>}
         <button type="button" aria-pressed={sesAcik} onClick={sesSec} title="S">{sesAcik ? 'Ses açık' : 'Ses kapalı'}</button>
         <button type="button" aria-pressed={tv} onClick={() => tvSec(!tv)} title="T">{tv ? 'Televizyondan çık' : 'Televizyon'}</button>

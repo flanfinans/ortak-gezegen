@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'; import { createRequire } from 'node:
 export const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function pencereKur({ klasor, port, ileri = 0 }) {
   const { chromium } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright'); mkdirSync(klasor, { recursive: true }); const say = { yanlis: 0 };
-  const s = spawn(process.execPath, ['deneme/sunucu.mjs'], { env: { ...process.env, DENEME_PORT: String(port) }, stdio: 'ignore' }); await bekle(2500);
+  const s = spawn(process.execPath, ['deneme/sunucu.mjs'], { env: { ...process.env, DENEME_PORT: String(port) }, stdio: 'ignore' }); process.on('exit', () => s.kill()); await bekle(2500);
   const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
   const olc = (ad, v, h) => { const t = h instanceof RegExp ? h.test(String(v)) : typeof h === 'function' ? h(v) : JSON.stringify(v) === JSON.stringify(h); if (!t) say.yanlis++; console.log(t ? 'TAMAM ' : 'YANLIŞ', ad, t && typeof v !== 'number' ? '' : `→ ${JSON.stringify(v)}`); };
   const bekleKi = async (ad, f, ms = 8000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return Date.now() - t; if (Date.now() - t > ms) { olc(ad, 'gelmedi', 'geldi'); return -1; } await bekle(50); } };
