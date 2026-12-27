@@ -197,3 +197,10 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 - [x] **4 Kademeli kutlamalar.** `src/istanbul/mac/kademe.ts`: 100–119 ışıkla yazılan puan ve tek halka (1,25 sn) · 120–139 Boğaz dalgası ve iki çeşme (1,6) · 140–159 üç küçük fişek ve köprü ışıkları (2,1) · 160–179 lale, martı, yıldız ve dönen Kız Kulesi feneri (2,6) · 180 bütün ekran, bir adım büyütüldü (5,8). Her kademenin üç çeşidi sırayla gelir. 170 "Big Fish" gösterisini korur. İzleyicide legi bitiren atışta yalnız bitiriş görünür. Akıcılık: işlemci yaklaşık 3 kat yavaşken telefon boyunda bütün kademeler saniyede 59–61 kare (en uzun tek kare 180'de 117 ms); gerçek zayıf telefonda ölçülmedi. Sesin toplam gücü 12 → 40 → 70 → 224 → 497 (`inceleme/ses-olc.mjs`). Görüntü ve video: `inceleme/kutlama-cek.mjs`.
 - [x] **Kapanış (25.12.2026).** `teslim-5/` görselleri ve videoları, `KARARLAR.md`, `KOPRU.md`, `YAYIN.md` (ikinci yayının adımları). `inceleme/panel-api.mjs` yeni kurallara uyarlandı: gerçek panel sunucusu, iki SQL ile ve yalnız ilk SQL ile (`ilk`) baştan sona geçer. Yayın, push, Supabase ve Render'a dokunulmadı.
 - Denenemeyen: gerçek Autodarts penceresinde canlı tahta yayını · gerçek dart tablosundaki seri tetikleyicisi · WhatsApp önizlemesi · gerçek zayıf telefonda akıcılık. Çalıştırılmayan eski betikler: `mac-senaryo`, `kayit`, `teslim-2`.
+
+## Dördüncü yayın (27.12.2026)
+- [x] Birinci aşama yazıldı ve bu Mac'te sınandı: tek tuş, süren maç, dokunmadan leg geçişi ve kayıt, kalıcı sohbet, sesler, küçük ekran, eşit yetki, değişiklik kaydı, bekleyen okuma düzeltmesi.
+- [x] Sızma denemesi: Volkan'ın, seyircinin ve oturumsuz birinin yetkisiyle panelin bütün yolları ve veritabanının bütün tabloları denendi, ofis verisi çıkmadı.
+- [ ] Yayın: `Istanbul-Yayinla-15.command` (Ferhat).
+- [ ] İkinci aşama: Autodarts eklentisi. Gerçek maçta birlikte denenmeden ana yol olmaz.
+- Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.

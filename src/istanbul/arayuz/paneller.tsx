@@ -1,4 +1,4 @@
-/** Oyun ekranları: tapu kartı, ev seçimi, Genişle, Big Fish ve yapı seçimi, varlıklar, başkanlık, geçmiş, arama. */
+/** Oyun ekranları: tapu kartı, ev seçimi, Genişle, Big Fish ve yapı seçimi, varlıklar, başkanlık, arama. */
 import { GelirAyrinti } from './kart';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GECISLER, ORANLAR, apartmanKirasi, alimDene, alimTutari, alinabilir, bigFishSemtleri, bosOtel, cogunluk, evMi, otelFiyati, otelKirasi, otelSayisi, otelleri, rakip, semtKirasi, yapiGeliri, type Olay, type Taraf } from '../../ortak/istanbul/kurallar';
@@ -80,13 +80,13 @@ export function Tapu({ oyun, id, onKapat, onGenisle, rozetler, alt }: { oyun: Oy
 
 /** Başlangıç semtleri: Ferhat önce kendininkini, sonra Volkan'ınkini işaretler; Volkan kendisininkini ilk sete kadar değiştirebilir */
 export function EvSecimi({ oyun, onKapat, onBak, onAl, mesgul, hata }: { oyun: Oyun; onKapat: () => void; onBak: (id: string | null) => void; onAl: (v: { semt?: string; konan?: string }) => void; mesgul: boolean; hata: string }) {
-  const { durum: d, ben } = oyun, ikisi = ben === 'ferhat' && d.evSecen !== 'volkan', sira: Taraf[] = ikisi ? ['ferhat', 'volkan'] : [ben], [secim, setSecim] = useState<Record<Taraf, string | null>>({ ...d.evler }), [adim, setAdim] = useState<Taraf>(sira[0]), [ara, setAra] = useState('');
+  const { durum: d, ben } = oyun, ikisi = (ben === 'ferhat' ? d.evSecen : d.evSecenF) !== rakip(ben), sira: Taraf[] = ikisi ? [ben, rakip(ben)] : [ben], [secim, setSecim] = useState<Record<Taraf, string | null>>({ ...d.evler }), [adim, setAdim] = useState<Taraf>(sira[0]), [ara, setAra] = useState('');
   const olur = (id: string) => { const s = semtBul(id); return secim[rakip(adim)] !== id && !evMi({ evler: { ...d.evler, [adim]: null } }, id) && (otelleri(d, s, rakip(adim)) === 0 || d.evler[rakip(adim)] === id); }, sec = (id: string) => { if (!olur(id)) return; setSecim({ ...secim, [adim]: id }); onBak(id); }; useHaritaSec(sec);
   const l = useMemo(() => { const q = sade(ara).trim(); return YERLER.filter((s) => !q || sade(s.ad).includes(q) || sade(s.ilce).startsWith(q)).sort((a, b) => a.ad.localeCompare(b.ad, 'tr')).slice(0, q ? 40 : 257); }, [ara]), sonraki = sira[sira.indexOf(adim) + 1], degisti = sira.some((t) => secim[t] !== d.evler[t]), s = secim[adim] ? semtBul(secim[adim]!) : null;
   return (
     <Panel sinif="ist-ev-sec" ust="Başlangıç" baslik={adim === ben ? 'Kendi semtini seç' : `${adinin(adim)} semtini seç`} onKapat={onKapat}
       alt={<>{hata && <p className="ist-hata" role="alert">{hata}</p>}{sonraki ? <button type="button" className="ist-dugme is-ana is-genis" disabled={!secim[adim]} onClick={() => { setAdim(sonraki); setAra(''); if (secim[sonraki]) onBak(secim[sonraki]); }}>{s ? `Devam: ${adinin(sonraki)} semti` : 'Haritadan ya da listeden seç'}</button> : <button type="button" className="ist-dugme is-ana is-genis" disabled={sira.some((t) => !secim[t]) || !degisti || mesgul} onClick={() => onAl({ ...(secim.ferhat !== d.evler.ferhat && sira.includes('ferhat') ? { semt: secim.ferhat! } : {}), ...(secim.volkan !== d.evler.volkan && sira.includes('volkan') ? { konan: secim.volkan! } : {}) })}>{mesgul ? 'Kaydediliyor' : d.evler[ben] ? 'Değiştir' : 'Başlat'}</button>}</>}>
-      {ben === 'volkan' && d.evSecen === 'ferhat' && d.evler.volkan && <p className="ist-not">{adi('ferhat')} başlangıç semtini {semtBul(d.evler.volkan).ad} olarak işaretledi. İlk set oynanana kadar değiştirebilirsin.</p>}
+      {(ben === 'volkan' ? d.evSecen : d.evSecenF) === rakip(ben) && d.evler[ben] && <p className="ist-not">{adi(rakip(ben))} başlangıç semtini {semtBul(d.evler[ben]!).ad} olarak işaretledi. İlk set oynanana kadar değiştirebilirsin.</p>}
       {ikisi && <div className="ist-sekmeler" role="tablist">{sira.map((t) => <button key={t} type="button" role="tab" aria-selected={adim === t} onClick={() => { setAdim(t); if (secim[t]) onBak(secim[t]); }}><Isaret kim={t} />{secim[t] ? semtBul(secim[t]!).ad : adi(t)}</button>)}</div>}
       <p className="ist-aciklama">Harita buradan büyür. Semtin çoğunluğu bedava gelir ve hiç kaybedilmez; kalan otellerini yalnız sahibi alabilir. Yalnız semt adı saklanır.</p>
       <input className="ist-suz" value={ara} placeholder="Semt ara" aria-label="Semt ara" autoComplete="off" spellCheck={false} onChange={(e) => setAra(e.target.value)} />
@@ -183,16 +183,6 @@ export function Baskanlik({ oyun, ozet, onKapat }: { oyun: Oyun; ozet: Record<Ta
 }
 
 export const olayYeriVar = (o: Olay) => o.tur === 'simge' || o.tur === 'buyuk-mac' || (o.tur !== 'kira' && !!(o.s?.length || o.p?.length));
-export function Gecmis({ oyun, onKapat, onIzle }: { oyun: Oyun; onKapat: () => void; onIzle: (o: Olay) => void }) {
-  const l = useMemo(() => { const g: { gun: string; o: Olay[] }[] = []; for (const o of [...oyun.durum.olaylar].reverse()) { if (o.tur === 'kira' && !(o.otel.ferhat + o.otel.volkan + o.yapi.ferhat + o.yapi.volkan)) continue; const gun = new Date(o.zaman).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' }); if (g[g.length - 1]?.gun !== gun) g.push({ gun, o: [] }); g[g.length - 1].o.push(o); } return g; }, [oyun.durum]);
-  return (
-    <Panel ust={`${oyun.durum.sayilanMac} set`} baslik="Oyunun geçmişi" onKapat={onKapat}>
-      {!l.length && <p className="ist-aciklama">Oyun ilk setle başlar.</p>}
-      {l.map((g) => <div key={g.gun}><h3>{g.gun}</h3><ol className="ist-zaman">{g.o.map((o, i) => { const m = olayMetni(o); const ic = <><Isaret kim={m.kim} /><span>{m.metin}{m.ek ? <small>{m.ek}</small> : null}</span><time>{new Date(o.zaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })}</time></>; return <li key={i} className={o.tur === 'mac' ? 'is-mac' : ''}>{olayYeriVar(o) ? <button type="button" onClick={() => onIzle(o)} title="Haritada göster">{ic}</button> : <div>{ic}</div>}</li>; })}</ol></div>)}
-    </Panel>
-  );
-}
-
 export function Arama({ oyun, onKapat, onSemt, onSimge }: { oyun: Oyun; onKapat: () => void; onSemt: (id: string) => void; onSimge: (id: string) => void }) {
   const [m, setM] = useState(''), [i, setI] = useState(0), g = useRef<HTMLInputElement>(null); useEffect(() => g.current?.focus(), []);
   const l = useMemo(() => { const q = sade(m).trim(); if (!q) return []; const puan = (ad: string, ek = '') => { const a = sade(ad); return a.startsWith(q) ? 0 : a.split(' ').some((k) => k.startsWith(q)) ? 1 : a.includes(q) ? 2 : sade(ek).startsWith(q) ? 3 : 9; };

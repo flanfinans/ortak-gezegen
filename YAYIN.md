@@ -1,3 +1,18 @@
+# Dördüncü yayın: tek tuşla maç (birinci aşama)
+
+Autodarts eklentisi bu yayında yoktur; skor bugünkü gibi ekrandan okunur ya da tuşla girilir.
+
+1. Süren set yokken `Istanbul-Yayinla-15.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-4.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `sohbetteki_mesaj` (bulunan eski mesaj), `yedekteki_mac`, `tamam`.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül.
+
+SQL çalışmadan yayınlanırsa oyun eskisi gibi çalışır; kalıcı sohbet, bitiren ok düzeltmesi ve değişiklik listesi görünmez.
+`istanbul.sql`, `-2` ya da `-3` bir daha çalıştırılırsa ardından `istanbul-4.sql` de çalıştırılır.
+
+**Geri dönüş (hiçbir kayıt silinmez):** modül: GitHub'daki `Geri al` işi, bir önceki sürüm. Panel: Render'da önceki yayın (sürümü yedek klasöründeki `panel-onceki-surum.txt`).
+Veritabanı: `yayin/istanbul-4-geri-al.sql`, ardından `istanbul-2.sql` ve `istanbul-3.sql`. Kayıtların kopyası veritabanında `ortak_yedek_4_*` adıyla kilitli durur.
+
+---
 # Üçüncü yayın: ileri tarihli davetiye
 
 Sıra: süren maç yokken `yayin/istanbul-3.sql` çalıştırılır ("Success") → `Istanbul-Yayinla-3.command` (panel, sonra modül). SQL çalışmadan yayınlanırsa bölüm hiç görünmez, gerisi çalışır.

@@ -879,7 +879,7 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
     bas = an(o["baslangic"])
     d = {
         "semtler": {s["id"]: {"sahip": None, "ferhat": 0, "volkan": 0} for s in semtler}, "simgeler": {},
-        "bakiye": {t: o["baslangicBakiyesi"] for t in TARAFLAR}, "evler": {"ferhat": None, "volkan": None}, "evSecen": None, "evKilit": False,
+        "bakiye": {t: o["baslangicBakiyesi"] for t in TARAFLAR}, "evler": {"ferhat": None, "volkan": None}, "evSecen": None, "evSecenF": None, "evKilit": False,
         "alimlar": [], "eskiler": eski_sonuclar(g["hamleler"], g["seriler"]), "haklar": [], "kilit": None,
         "olaylar": [], "reddedilen": [], "sayilanMac": 0,
         "etkiler": [], "ekler": {t: {"yarim": 0, "duelloRed": 0} for t in TARAFLAR}, "itirazli": {t: False for t in TARAFLAR},
@@ -1083,7 +1083,7 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
         deg = [k for k in TARAFLAR if yeni[k] != ev[k]]
         if not semt and not konan:
             return "gecersiz"
-        if bool(semt) if h["kim"] == "volkan" else bool(konan) and d["evSecen"] == "volkan":
+        if (bool(semt) and d["evSecenF"] == "ferhat") if h["kim"] == "volkan" else (bool(konan) and d["evSecen"] == "volkan"):
             return "senin-degil"
         if d["evKilit"]:
             return "ev-kilitli"
@@ -1108,6 +1108,8 @@ def hesapla(g, semtler=None, simgeler=None, o=None):
             ev[k] = yeni[k]
         if konan:
             d["evSecen"] = h["kim"]
+        if semt:
+            d["evSecenF"] = h["kim"]
         b.yaz(tur="ev-sec", zaman=h["zaman"], kim=h["kim"], evler=dict(ev))
         return None
 

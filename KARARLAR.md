@@ -257,3 +257,31 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Planlı maç varsa İstanbul'un üstünde "Sıradaki maç" ilanı durur (`Siradaki.tsx`); saatinden bir saat sonra ya da maç başlayınca kalkar. Eski panelde çıkmaz.
 - Davet bağlantılarının adresi istanbuldarts.com (Natro, Render). `IZLE_ADRESI` ortam değişkeniyle değişir, boş bırakılırsa panelin adresi kullanılır. O adresten yalnız `/izle` açılır.
 - WhatsApp'ta görselin çıkmaması Ferhat'ın telefonundaki "bağlantı önizlemelerini kapat" ayarındandı (26 Aralık 2026).
+
+## Ekrandan okumada ikinci set (26 Aralık 2026)
+- Ferhat: "İkinci sete geçince çalışmıyor. Durdu." Okuyucu, skor programındaki leg sayısını oyundakiyle birebir aynı bekliyordu; ikinci sette orada 5–3 yazarken burada 0–0 olunca hiçbir tur yazılmıyordu.
+- Artık aradaki fark öğrenilir. Kaçmış leg olamayacağı belliyse kendiliğinden (önceki set bitmiş, orada maç yeniden açılmış ya da legin ortasında kalanlar aynı); belli değilse "Aynı leg'i mi oynuyorsunuz?" diye bir kez sorulur.
+- Maçı öbür panel açtıysa ilk leg'e başlayanı `canli-ac` değiştirmiyordu; okuyan panel artık sırayı çevirir (`baslayanSec`).
+- Hesap tutmazken tuşla girişe geçilip dönülünce soru bir daha çıkmıyor, okuma sessizce duruyordu; artık yeniden sorulur.
+- "Ekranda ne varsa onu okusun ve onu girsin" (Ferhat, 26 Aralık 2026): hesap tutmayınca "Ekrandaki skoru al" düğmesi çıkar; süren leg'in kalanları ve sırası ekrandakine getirilir. Aradaki turlar bilinmediği için puan en çok 60'lık turlara bölünür: toplam doğrudur, o leg'in ortalaması yaklaşıktır, kaçan 180 ya da özel atış sayılmaz.
+- Oyunda hiç olmayan leg kendiliğinden yazılmaz, kazananı düğmeyle seçilir. Seti bitirecek leg böyle yazılmaz, tuşla girilir.
+- Bilinen sınır: önceki set 5–2 bitip yeni setin ilk leg'i okunmadan oynandıysa ekrandaki 5–3 önceki setin sonucu sanılır, kaçan leg sorulmaz.
+
+# Dördüncü yayın · birinci aşama (27.12.2026)
+
+## Maç
+- "Başlat" son maçtaki tutarı, rakibi ve skor kaynağını kullanır. Düello, davet ve ayarlar kendiliğinden açılmaz. Rakip düello teklif ederse düğmenin yazısı "Ferhat'ın düello teklifi" olur ve sararır; ekranı kaplamaz.
+- "Ana ekran"a dönmek maçı kapatmaz. Ekrandan okuma maç ekranı kapalıyken ve gezegendeyken de sürer.
+- Atış girilmiş maç kendiliğinden kapanmaz (günler sonra da açılır). Atış girilmemiş maç 6 saatte kapanır.
+- Set bitince 15 saniye sonra kendiliğinden kaydedilir; öbür panel açıksa ve ilki kaydetmediyse 21. saniyede o kaydeder. Tek kayıt düşer.
+- Kaçıncı okla bitirildiği sorulmaz. Bilinmiyorsa en az ok sayılır, ortalama "~" ile gösterilir. Tek okla bitiriş kartı yalnız kesin bilinince verilir; Geçmiş'ten düzeltilince de verilir.
+
+## Sohbet ve sesler
+- Mesaj 15 saniye büyük durur, sonra küçülüp listede kalır. Yukarı kaydıran okurken liste yerinden oynamaz, "2 yeni mesaj" düğmesi çıkar.
+- Eski maçların mesajları: bu yayına kadar mesajlar bir saat sonra siliniyordu. SQL veritabanında duranları maçına yerleştirir ve sayısını yazar; bulunmayan uydurulmaz.
+- Seyircinin sesi yalnız ilk gelişinde çalar. Kopup dönen için ses hiç çalmaz; bir dakikadan uzun koptuysa yalnız “geri geldi” yazar.
+
+## Eşit yetki
+- Volkan'a kapalı olup açılanlar: öbürünün başlangıç semtini işaretlemek, öbür panelin açtığı daveti yayınlamak ve kapatmak, "öbürü semtini seçti" haberi, "sıradaki maç" ilanı (artık ortak maç cevabından gelir, onun panelinde yeni işlem gerekmez), mesaj silme, bitiren oku düzeltme, değişiklik listesi.
+- Kural kişiye değil iki tarafa yazılır. Sızma denemesi (depoda yok, yalnız Ferhat'ın Mac'inde) veritabanında kişiye özel işlev kalıp kalmadığına da bakar.
+- Bitmiş maçın skoru, silinmesi, para ve ödeme kaydı ile silinen mesajlar değişiklik listesine kendiliğinden düşer; liste silinemez.

@@ -7,13 +7,18 @@ import type { IncomingMessage } from 'node:http';
 import { izleyiciSunucusu, type IzleyiciAyar } from '../ev-sahibi/izleyici-sunucu';
 import { IzleyiciOdasi } from '../src/ortak/istanbul/izleyici';
 import { odalarKur } from './oda';
+import type { EkCevap, EkIs } from '../src/ortak/istanbul/ek';
+import type { Taraf } from '../src/ortak/istanbul/kurallar';
 
 export const ANAHTAR = randomBytes(24).toString('base64url');
 export const yerelMi = (i: IncomingMessage) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(i.socket.remoteAddress ?? '');
 export function izleyiciKur(a: { taban: () => string; dosya: IzleyiciAyar['dosya'] }) {
   const oda = new IzleyiciOdasi({ saat: Date.now, rastgele: () => randomBytes(16).toString('base64url'), ozet: async (s) => createHash('sha256').update(s).digest('hex') });
   const isle = izleyiciSunucusu({ depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t), nabiz: (k, g, c) => oda.nabiz(k, g, c), gorsel: (k, d) => oda.gorsel(k, d), mesaj: (k, b, y) => oda.mesaj(k, b, y), tahta: (k) => oda.tahta(k) }, dosya: a.dosya });
-  const ortak = odalarKur(), anahtarli = (v: unknown) => { const x = Buffer.from(String(v ?? '')), y = Buffer.from(ANAHTAR); return x.length === y.length && timingSafeEqual(x, y); };
+  const ek = (ben: Taraf, o: EkIs): EkCevap | null => {
+    const y = { simdi: Date.now(), ek: true as const, ok: true }; if (o.t === 'sohbet') return { ...y, ...oda.sohbet(o.b, o.son) }; if (o.t === 'sohbet-maclar') return { ...y, maclar: oda.sohbetMaclar() }; if (o.t === 'sohbet-sil') return oda.sohbetSil(ben, o.no) ? y : { ...y, ok: false, neden: 'yok' }; return null;
+  }, plan = () => { const p = oda.planListe()[0]; return p ? { id: p.id, saat: p.saat, final: p.final } : null; };
+  const ortak = odalarKur({ ek, plan }), anahtarli = (v: unknown) => { const x = Buffer.from(String(v ?? '')), y = Buffer.from(ANAHTAR); return x.length === y.length && timingSafeEqual(x, y); };
   return {
     /** Node isteğini Request'e çevirip açık yola verir */
     async acik(i: IncomingMessage, govde: Buffer | null) {

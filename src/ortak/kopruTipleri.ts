@@ -77,7 +77,7 @@ export type IslemVeri = {
   /** Tam ekran ve ekranın uyumaması; ev sahibinin içinde biter. sor: yalnız durumu söyler */
   ekran: { tam?: boolean; uyanik?: boolean; sor?: boolean };
   /** Skoru ekrandan okuma; bütünüyle ev sahibinde biter (ev-sahibi/ekran-oku.ts), sunucuya gitmez. ac: pencere seçtirir · ref: oyunun bildiği skor (ara: elle giriş vardı) · kapat */
-  'ekran-oku': { is: 'ac'; ref: OtoRef } | { is: 'ref'; ref: OtoRef; ara?: boolean } | { is: 'ayar' } | { is: 'kapat' } | { /** davet açıkken dart tahtasının izleyicilere gitmesi */ is: 'tahta'; ac: boolean; resim: boolean };
+  'ekran-oku': { is: 'ac'; ref: OtoRef } | { is: 'ref'; ref: OtoRef; ara?: boolean } | { is: 'ayar' } | { is: 'kapat' } | { /** "Evet, aynı leg": ekrandaki leg sayısı bizimkinden farklı ama leg aynı */ is: 'leg' } | { /** davet açıkken dart tahtasının izleyicilere gitmesi */ is: 'tahta'; ac: boolean; resim: boolean };
   /** Canlı maça izleyici daveti: kodu ve bağlantıyı sunucu üretir; yeni davet eskisini kapatır */
   'izleyici-davet': Record<string, never>;
   /** Canlı skoru izleyicilere yazar; yayin yoksa yalnız izleyici sayısını sorar. Sunucu yayını yeniden denetler */
@@ -141,7 +141,7 @@ export type OtoNo = 1 | 2;
 export type OtoRef = { imza: string; kalan: [number, number]; oyun: [number, number]; sira: OtoNo; onceki: [number | null, number | null]; oncekiOyun: { oyuncu: OtoNo; kalan: [number, number] } | null; /** kaçıncı okla bittiği soruluyor */ bekleyen: boolean; bitti: boolean };
 export type OtoOneri = { oyuncu: OtoNo; puan: number; bitti?: true };
 /** Kaynağın emin olamadığı durum; oneri: onaylanırsa yazılacak turlar (yoksa yalnız elle girilir) */
-export type OtoSoru = { kalan: [number, number]; oyun: [number, number] | null; oneri: OtoOneri[] | null; /** puanlar aynı ama ekranda sıra bu oyuncuda */ sira?: OtoNo };
+export type OtoSoru = { kalan: [number, number]; oyun: [number, number] | null; oneri: OtoOneri[] | null; /** puanlar aynı ama ekranda sıra bu oyuncuda */ sira?: OtoNo; /** kalanlar aynı ama ekranda leg sayısı başka (oyun: ekrandaki sayı); evet denirse 'leg' istenir */ leg?: true; /** ekranın, süren turun başındaki hali: istenirse oyun buna getirilir */ ekran?: { kalan: [number, number]; sira: OtoNo }; /** ekranda bizden fazla görünen legler (eksi: az) */ eksik?: [number, number] };
 export type OtoOlayIcerik =
   /** ok geldi: bu turda şu ana kadar (yalnız gösterim) */
   | { t: 'ok'; oyuncu: OtoNo; tur: number; ok: number | null; oklar: (string | null)[]; kalan: number }

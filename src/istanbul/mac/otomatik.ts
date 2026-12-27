@@ -10,11 +10,11 @@
  */
 import type { OtoNo, OtoOlay, OtoOlayIcerik, OtoOneri, OtoRef, OtoSoru } from '../../ortak/kopruTipleri';
 import { enAzOk } from '../../ortak/istanbul/dokum';
-import { digerNo, etkinOlaylar, macHesapla, simTur, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
+import { BASLANGIC_PUANI, MAC_HEDEF, digerNo, etkinOlaylar, macHesapla, simTur, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 
-export type OtoIs = { t: 'atis'; oyuncu: No; puan: number; oklar?: string[] } | { t: 'bitti'; oyuncu: No; ok: 1 | 2 | 3 } | { t: 'duzelt'; oyuncu: No; puan: number } | { t: 'geri' } | { t: 'baslayan'; oyuncu: No } | /** sıra bu oyuncuda olsun */ { t: 'sira'; oyuncu: No };
+export type OtoIs = { t: 'atis'; oyuncu: No; puan: number; oklar?: string[] } | { t: 'bitti'; oyuncu: No; /** 0: kaçıncı ok olduğu bilinmiyor; sorulmaz, leg yaklaşık sayılır */ ok: 0 | 1 | 2 | 3 } | { t: 'duzelt'; oyuncu: No; puan: number } | { t: 'geri' } | { t: 'baslayan'; oyuncu: No } | /** sıra bu oyuncuda olsun */ { t: 'sira'; oyuncu: No };
 /** ac: kaynağı başlatır · ref: oyunun bildiği skor değişti (ara: arada tuşla giriş vardı) · ayar: yeniden ayarla */
-export type OtoKaynak = { dinle: (f: (o: OtoOlay) => void) => () => void; ac: (r: OtoRef) => void; ref: (r: OtoRef, ara: boolean) => void; ayar?: () => void; kapat: () => void };
+export type OtoKaynak = { dinle: (f: (o: OtoOlay) => void) => () => void; ac: (r: OtoRef) => void; ref: (r: OtoRef, ara: boolean) => void; ayar?: () => void; /** ekrandaki leg sayısı başka olsa da aynı leg */ leg?: () => void; kapat: () => void };
 
 const tur0 = (d: MacDurumu, n: No) => d.oyunlar.at(-1)?.turlar.filter((t) => t[0] === n) ?? [];
 /** Oyuncunun süren oyundaki son turundan önceki kalanı; hiç atmadıysa null */
@@ -36,9 +36,9 @@ export function karar(o: OtoOlayIcerik, d: MacDurumu): OtoIs[] | 'zaten' | 'uyma
     return tur0(d, n).length && d.sira !== n && d.kalan[n] === o.kalan ? 'zaten' : 'uymadi';
   }
   if (o.t === 'oyun') {
-    const n = o.oyuncu, az = enAzOk(o.puan), ok = az === 3 ? 3 : o.ok && o.ok >= az ? o.ok : null;
-    if (d.bekleyen) return d.bekleyen.oyuncu === n && d.bekleyen.puan === o.puan && ok ? [{ t: 'bitti', oyuncu: n, ok }] : 'uymadi';
-    if (!d.kazanan && d.sira === n && d.kalan[n] === o.puan && turSonucu(d.kalan[n], o.puan) === 'bitti') return [{ t: 'atis', oyuncu: n, puan: o.puan }, ...(ok ? [{ t: 'bitti', oyuncu: n, ok } as const] : [])];
+    const n = o.oyuncu, az = enAzOk(o.puan), ok = az === 3 ? 3 : o.ok && o.ok >= az ? o.ok : 0;
+    if (d.bekleyen) return d.bekleyen.oyuncu === n && d.bekleyen.puan === o.puan ? [{ t: 'bitti', oyuncu: n, ok }] : 'uymadi';
+    if (!d.kazanan && d.sira === n && d.kalan[n] === o.puan && turSonucu(d.kalan[n], o.puan) === 'bitti') return [{ t: 'atis', oyuncu: n, puan: o.puan }, { t: 'bitti', oyuncu: n, ok }];
     const b = bitenOyun(d); return b?.oyuncu === n && b.kalan[n - 1] === o.puan && (d.kazanan || !d.oyunlar.at(-1)!.turlar.length) ? 'zaten' : 'uymadi';
   }
   if (o.t === 'duzelt') {
@@ -56,14 +56,30 @@ export function karar(o: OtoOlayIcerik, d: MacDurumu): OtoIs[] | 'zaten' | 'uyma
 /** Önerilen turlar bugünkü skora uyuyorsa yapılacaklar */
 export function oneriIsleri(l: OtoOneri[], d: MacDurumu): OtoIs[] | null {
   const y: OtoIs[] = [], k = [...d.kalan]; let n = d.sira; if (d.bekleyen || d.kazanan) return null;
-  for (const o of l) { const s = turSonucu(k[n], o.puan); if (o.oyuncu !== n || s === 'gecersiz' || (s === 'bitti') !== !!o.bitti) return null; y.push({ t: 'atis', oyuncu: n, puan: o.puan }); if (s === 'bitti') { if (enAzOk(o.puan) === 3) y.push({ t: 'bitti', oyuncu: n, ok: 3 }); break; } k[n] = sonra(k[n], o.puan); n = digerNo(n); } return y;
+  for (const o of l) { const s = turSonucu(k[n], o.puan); if (o.oyuncu !== n || s === 'gecersiz' || (s === 'bitti') !== !!o.bitti) return null; y.push({ t: 'atis', oyuncu: n, puan: o.puan }); if (s === 'bitti') { y.push({ t: 'bitti', oyuncu: n, ok: enAzOk(o.puan) === 3 ? 3 : 0 }); break; } k[n] = sonra(k[n], o.puan); n = digerNo(n); } return y;
 }
+/** Ekrandan alınan puan tur tur bilinmez: en çok bu kadarlık turlara bölünür. 100'ün altında kaldığı için kutlama, kart, rozet doğurmaz */
+const PARCA = 60;
+/** Süren leg'i ekrandaki skora getiren işler: oyun ilerideyse fazla turlar geri alınır, eksik puan turlara bölünüp yazılır. Olmuyorsa null */
+export function ekranaGetir(d: MacDurumu, e: NonNullable<OtoSoru['ekran']>): OtoIs[] | null {
+  if (d.bekleyen || d.kazanan || !d.basladi || e.kalan.some((x) => x < 2 || x > BASLANGIC_PUANI)) return null; const y: OtoIs[] = [], t = [...d.oyunlar.at(-1)!.turlar], k = [...d.kalan], K = [0, ...e.kalan]; let s = d.sira;
+  while (k[1] < K[1] || k[2] < K[2]) { const x = t.pop(); if (!x || d.cevir.some((q) => q[0] === d.oyunlar.length - 1)) return null; k[x[0]] += x[1]; s = x[0]; y.push({ t: 'geri' }); }
+  const o = digerNo(s), fazla = e.sira === s ? 0 : 1, D = k.map((x, i) => x - K[i]), n = Math.max(Math.ceil(D[s] / PARCA) - fazla, Math.ceil(D[o] / PARCA), 0), pay = (p: No, kac: number, i: number) => Math.floor(D[p] / kac) + (i < D[p] % kac ? 1 : 0);
+  for (let i = 0; i < n + fazla; i++) { y.push({ t: 'atis', oyuncu: s, puan: pay(s, n + fazla, i) }); if (i < n) y.push({ t: 'atis', oyuncu: o, puan: pay(o, n, i) }); } return y;
+}
+/** Ekranda biten, burada hiç yazılmamış leg: kazananı bellidir, turları bilinmez, düz turlarla kapatılır. Seti bitirecekse null (o leg tuşla girilir) */
+export function eksikLeg(d: MacDurumu, kazanan: No): OtoIs[] | null {
+  if (d.bekleyen || d.kazanan || !d.basladi || d.skor[kazanan] + 1 >= MAC_HEDEF) return null; const y: OtoIs[] = [], k = [...d.kalan];
+  for (let n = d.sira; ; n = digerNo(n)) { const x = k[n], biter = n === kazanan && x <= PARCA, puan = n !== kazanan ? (x > 120 ? 45 : 0) : biter ? x : x > 100 ? PARCA : x - 40; y.push({ t: 'atis', oyuncu: n, puan }); if (biter) return [...y, { t: 'bitti', oyuncu: n, ok: 0 }]; k[n] -= puan; }
+}
+/** ok 0: kaçıncı ok olduğu bilinmiyor → üçüncü sayılır, leg yaklaşık işaretlenir */
+export const legBitti = (oyuncu: No, ok: 0 | 1 | 2 | 3, zaman: number): MacOlayi => ({ tur: 'oyun-bitti', zaman, oyuncu, ok: ok || 3, ...(ok ? {} : { yak: true as const }) });
 /** İşleri yalnız bu cihazdaki maça uygular (ortak maçta aynı işler CanliIs olarak gider) */
 export function yereleUygula(l: readonly MacOlayi[], isler: readonly OtoIs[], zaman: number): MacOlayi[] {
   let y = [...l];
   for (const i of isler) {
     if (i.t === 'atis') y.push({ tur: 'atis', zaman, oyuncu: i.oyuncu, puan: i.puan, ...(i.oklar ? { oklar: i.oklar } : {}) });
-    else if (i.t === 'bitti') y.push({ tur: 'oyun-bitti', zaman, oyuncu: i.oyuncu, ok: i.ok }); else if (i.t === 'geri') y.push({ tur: 'duzeltme', zaman });
+    else if (i.t === 'bitti') y.push(legBitti(i.oyuncu, i.ok, zaman)); else if (i.t === 'geri') y.push({ tur: 'duzeltme', zaman });
     else if (i.t === 'sira') { const d = macHesapla(y); if (d.sira !== i.oyuncu && !d.bekleyen && !d.kazanan) { if (d.oyunlar.length === 1 && !d.oyunlar[0].turlar.length) y = yereleUygula(y.filter((o) => o.tur !== 'sira'), [{ t: 'baslayan', oyuncu: i.oyuncu }], zaman); else y.push({ tur: 'sira', zaman }); } }
     else if (i.t === 'baslayan') y = y.map((o) => (o.tur === 'mac-basladi' ? { ...o, baslayan: i.oyuncu } : o));
     else { const e = etkinOlaylar(y); let k = e.length - 1; while (k > 0 && !(e[k].tur === 'atis' && (e[k] as { oyuncu: No }).oyuncu === i.oyuncu)) k--; if (k > 0) y = [...e.slice(0, k), { tur: 'atis', zaman, oyuncu: i.oyuncu, puan: i.puan }, ...e.slice(k + 1)]; }
@@ -91,6 +107,12 @@ export class OtoOturum {
   private yeniden() { const r = refYap(this.a.oku()); this.imza = r.imza; this.a.kaynak.ref(r, true); }
   /** Sorudaki öneri doğru: yazılır */
   evet() { const s = this.soru, l = s?.oneri ? oneriIsleri(s.oneri, this.a.oku()) : null; this.soru = null; if (l) this.a.uygula(l); this.a.degisti(); this.yeniden(); }
+  /** Leg sayısı ekranda başka ama oynanan leg aynı: okuma sürer */
+  legEvet() { this.soru = null; this.a.kaynak.leg?.(); this.a.degisti(); }
+  /** Ekranda ne yazıyorsa oyun ona getirilir. Leg sayısı başkaysa buradaki kalır, fark öğrenilir */
+  ekraniAl() { const s = this.soru, l = s?.ekran ? ekranaGetir(this.a.oku(), s.ekran) : null; if (!l) return; this.soru = null; this.canli = null; if (s!.eksik) this.a.kaynak.leg?.(); if (l.length) this.a.uygula(l); this.a.degisti(); this.yeniden(); }
+  /** Ekranda görünen, burada olmayan leg'i bu oyuncu aldı; başka eksik leg kalmadıysa süren leg de ekrana getirilir */
+  legAldi(n: No) { const s = this.soru, l = eksikLeg(this.a.oku(), n); if (!s || !l) return; this.soru = null; this.canli = null; this.a.uygula(l); const e = s.eksik; if (s.ekran && e && e[n - 1] === 1 && !e[2 - n]) { const y = ekranaGetir(this.a.oku(), s.ekran); if (y?.length) this.a.uygula(y); } this.a.degisti(); this.yeniden(); }
   /** Ekrandaki sıra doğru: puanlar yerinde kalır, yalnız sıra döner */
   siraEvet() { const s = this.soru?.sira; this.soru = null; if (s) this.a.uygula([{ t: 'sira', oyuncu: s }]); this.a.degisti(); }
   /** Oyundaki sıra doğru: skor değişene kadar bir daha sorulmaz */

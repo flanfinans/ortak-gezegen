@@ -5,6 +5,7 @@ import { CanliOda, canliHesap, type CanliCevap, type CanliOlay } from '../src/or
 import { OrtakIstemci, ortakOlaylar, tahminEt, type OrtakIstek } from '../src/istanbul/mac/ortak';
 import { macHesapla, macKaydi, simTur } from '../src/ortak/istanbul/mac';
 import type { Taraf } from '../src/ortak/istanbul/kurallar';
+import { ekranaGetir, eksikLeg, type OtoIs } from '../src/istanbul/mac/otomatik';
 
 const rastgele = (t: number) => () => { t = (t * 48271) % 2147483647; return t / 2147483647; };
 /** Ağ: istek kaybolabilir, cevap kaybolabilir, iki kez ulaşabilir, geç ulaşabilir */
@@ -45,3 +46,15 @@ test('bağlantı yokken girilen puan saklanır, dönünce bir kez yazılır; ist
 });
 test('cihaz saatleri kaymış olsa da sunucu saati bulunur', async () => { const w = dunya(7, 0), v = w.kur('volkan', 'vvvv'); await v.ac({ ba: 1, kip: 'telefon', u: 1 }); assert.ok(Math.abs(v.simdi() - w.s.t) < 100); });
 test('tahmin sunucunun yapacağıyla aynıdır', () => { assert.deepEqual(tahminEt(1, [180, 26, 180, 26], { t: 'atis', p: 141 })!.slice(-2), [141, -3]); assert.equal(tahminEt(1, [], { t: 'geri' }), null); assert.deepEqual(tahminEt(1, [60, 45], { t: 'geri' }), [60]); });
+test('maçı öbür panel açtıysa da ekrandan okuyan, ilk leg’e başlayanı ekrana uydurur', async () => {
+  for (const acan of ['volkan', 'ferhat'] as const) {
+    const w = dunya(9, 0), f = w.kur('ferhat', 'ffff'), v = w.kur('volkan', 'vvvv'); await (acan === 'ferhat' ? f : v).ac({ ba: 1, kip: 'telefon', u: 1 }); await f.adim(); await v.adim(); void f.yaz({ t: 'kip', kip: 'ekran' }); await f.adim(); const id = f.mac!.id;
+    void f.baslayanSec(2); await f.adim(); await v.adim(); assert.deepEqual([f.mac!.id, f.mac!.ba, v.mac!.ba, f.mac!.kip, f.mac!.yazan], [id, 2, 2, 'ekran', 'ferhat'], acan); void f.yaz({ t: 'atis', p: 60 }); await f.adim(); assert.deepEqual([f.e(), f.uyari], [[60], '']);
+  }
+});
+test('ekrandan alınan skor ortak maça da yazılır, iki panel aynı skoru görür', async () => {
+  const w = dunya(11, 0.2), f = w.kur('ferhat', 'ffff'), v = w.kur('volkan', 'vvvv'), ad: [string, string] = ['Ferhat', 'Volkan'], d = (i: OrtakIstemci) => macHesapla(ortakOlaylar(i.mac!, i.e(), ad)!); while (!f.mac) await f.ac({ ba: 1, kip: 'ekran', u: 1 }).catch(() => null);
+  const uygula = async (l: OtoIs[]) => { for (const i of l) { if (i.t === 'bitti' && !d(f).bekleyen) continue; void f.yaz(i.t === 'atis' ? { t: 'atis', p: i.puan } : i.t === 'bitti' ? { t: 'bitti', ok: i.ok } : { t: 'geri' }); } for (let n = 0; n < 400 && f.bekleyen; n++) { w.s.t += 300; await f.adim(); } };
+  await uygula([{ t: 'atis', oyuncu: 1, puan: 60 }, { t: 'atis', oyuncu: 2, puan: 180 }]); await uygula(eksikLeg(d(f), 2)!); await uygula(ekranaGetir(d(f), { kalan: [341, 447], sira: 2 })!); await uygula(ekranaGetir(d(f), { kalan: [401, 447], sira: 1 })!); for (let n = 0; n < 9; n++) await v.adim();
+  for (const i of [f, v]) { const x = d(i); assert.deepEqual([x.skor[1], x.skor[2], x.kalan[1], x.kalan[2], x.sira, i.uyari], [0, 1, 401, 447, 1, '']); } assert.deepEqual(w.oda.bak('volkan').mac!.e, f.e());
+});

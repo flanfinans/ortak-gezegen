@@ -6,10 +6,11 @@
  */
 import { ORANLAR, SEMTLER, SIMGELER, alimTutari, alinabilir, bosOtel, cogunluk, hamleDene, hesapla, otelleri, rakip, an, type Girdi, type Hamle, type HamleTur, type SehirOlayi, type Taraf } from '../src/ortak/istanbul/kurallar';
 import type { DartMacDTO, DartSeriDTO } from '../src/ortak/dart';
+import type { Degisiklik } from '../src/ortak/istanbul/ek';
 import { istenebilir, karsiliklar } from '../src/istanbul/mac/bas';
 import { enAzOk, type Dokum, type MacBasi } from '../src/ortak/istanbul/dokum';
 
-export type Alan = { maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hamleler: Hamle[]; olaylar?: SehirOlayi[] };
+export type Alan = { maclar: DartMacDTO[]; seriler: DartSeriDTO[]; hamleler: Hamle[]; olaylar?: SehirOlayi[]; degisiklikler?: Degisiklik[] };
 export const AD: Record<Taraf, string> = { ferhat: 'Ferhat', volkan: 'Volkan' };
 
 /** Sıradaki maçın oyun dökümü: kaybedenin oyunları araya serpilir, son oyunu kazanan alır */

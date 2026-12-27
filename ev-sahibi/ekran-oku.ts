@@ -190,18 +190,19 @@ export async function alanBul(al: (k: Kutu) => Goruntu, W: number, H: number, ne
 export const turAtilir = (p: number) => Number.isInteger(p) && p >= 0 && p <= 180 && ![163, 166, 169, 172, 173, 175, 176, 178, 179].includes(p);
 export const enAzOk = (p: number) => (p === 50 || (p >= 2 && p <= 40 && p % 2 === 0) ? 1 : (p >= 2 && p <= 98) || [100, 101, 104, 107, 110].includes(p) ? 2 : p >= 99 && p <= 170 && ![159, 162, 163, 165, 166, 168, 169].includes(p) ? 3 : 0);
 const patlar = (kalan: number, p: number) => p > 0 && (kalan - p < 0 || kalan - p === 1 || (kalan === p && !enAzOk(p)));
-export const IZCI = { /** aynı değer bu kadar kare ve süre görünmeden sayılmaz */ kare: 3, sure: 420, /** okunamazsa bu süre sonra "koptu"; oyun arasında ekranı kutlama kaplayabilir, daha çok beklenir */ kopma: 4000, araKopma: 45_000, /** hesap tutmazsa bu süre sonra sorulur */ soru: 1600, /** kalan okunuyor ama sıra ya da toplam okunmuyorsa */ yarim: 9000, cevap: 2500 };
+export const IZCI = { /** aynı değer bu kadar kare ve süre görünmeden sayılmaz */ kare: 3, sure: 420, /** okunamazsa bu süre sonra "koptu"; oyun arasında ekranı kutlama kaplayabilir, daha çok beklenir */ kopma: 4000, araKopma: 45_000, /** hesap tutmazsa bu süre sonra sorulur */ soru: 1600, /** kalan okunuyor ama sıra ya da toplam okunmuyorsa */ yarim: 9000, cevap: 2500, /** skor programında maç yeniden açıldıysa: bu kadar kısa arada kaçmış bir leg olamaz */ yeniMac: 120_000, /** bir set bu kadar leg'le biter */ set: 5 };
 
 const yeniMi = (r: OtoRef) => r.kalan[0] === 501 && r.kalan[1] === 501 && r.onceki[0] === null && r.onceki[1] === null;
 
 export class Izci {
   ref: OtoRef | null = null; calisiyor = false; private anahtar = ''; private ayni = 0; private ilk = 0; private okundu = 0; private bekle = 0; private son: Gozlem | null = null; private sonOk = ''; private uymaz = { a: '', t: 0 }; /** hesabın tutmadığı ilk an; tutunca sıfırlanır */ private suphe = 0; private yarim = 0; private soruAcik = ''; /** kopma ya da ara: arada tur kaçmış olabilir */ private bosluk = true;
   /** oyun sayısı bu düzende bir kez okunduysa hep okunmalı; kaybolduysa başka bir ekran açılmıştır */ private oyunlu = false; /** ok simgeleri bu ekranda görülüyor; görülmüyorsa atılan ok sayısına güvenilmez */ private simge = false;
+  /** ekrandaki leg sayısı eksi bizdeki: skor programının maçı bizim setten uzun ya da kısa olabilir; set biter, oradaki sayı sürer ya da sıfırlanır */ private taban: [number, number] = [0, 0]; private tabanAday: [number, number] | null = null; /** son soruda ekranla aramızdaki leg farkı */ private tabanSon: [number, number] | null = null; /** ekranla oyunun son uyuştuğu an */ private uydu = -1;
   private yay: (o: OtoOlayIcerik) => void;
   constructor(yay: (o: OtoOlayIcerik) => void, basla: number) { this.yay = yay; this.okundu = basla; }
   /** oyunda sıra elle çevrildi: ekrandaki eski sıra oyuna geri yazılmaz, ekran ilerlerse sorulur */ private elden = ''; private kendi = false;
   /** Oyunun bildiği skor (her değişiklikte). ara: elle giriş vardı, baştan karşılaştır */
-  refKoy(r: OtoRef, ara = false) { const o = this.ref; if (o && o.imza !== r.imza) { const tur = (q: OtoRef) => JSON.stringify([q.imza.split('.').slice(0, 2), q.kalan, q.oyun, q.onceki]); this.elden = !this.kendi && !r.bekleyen && !o.bekleyen && o.sira !== r.sira && tur(o) === tur(r) ? r.imza : ''; this.kendi = false; } if (!this.ref || ara || r.imza !== this.ref.imza) { this.bekle = 0; this.son = null; this.uymaz.a = ''; this.sonOk = ''; this.suphe = 0; } this.ref = r; if (ara) this.bosluk = true; }
+  refKoy(r: OtoRef, ara = false) { const o = this.ref; if (o && o.imza !== r.imza) { const tur = (q: OtoRef) => JSON.stringify([q.imza.split('.').slice(0, 2), q.kalan, q.oyun, q.onceki]); this.elden = !this.kendi && !r.bekleyen && !o.bekleyen && o.sira !== r.sira && tur(o) === tur(r) ? r.imza : ''; this.kendi = false; } if (!this.ref || ara || r.imza !== this.ref.imza) { this.soruAcik = ''; this.tabanAday = null; /* oyun soruyu kapattı: durum sürüyorsa yeniden sorulur, sessizce beklenmez */ this.bekle = 0; this.son = null; this.uymaz.a = ''; this.sonOk = ''; this.suphe = 0; } this.ref = r; if (ara) this.bosluk = true; }
   /** Pencere kapandı ya da görüntü durdu */
   koptu(neden: 'kapandi' | 'okunmuyor' | 'kucuk') { if (this.calisiyor) { this.calisiyor = false; this.bosluk = true; this.son = null; this.ayni = 0; this.yay({ t: 'koptu', neden }); } }
   kare(g: Gozlem | null, an: number) {
@@ -210,19 +211,37 @@ export class Izci {
     this.okundu = an; const a = JSON.stringify([g.kalan, g.oyun, g.sira, g.toplam, g.atilan]); if (a !== this.anahtar) { this.anahtar = a; this.ayni = 1; this.ilk = an; } else this.ayni++;
     if (this.ayni < IZCI.kare || an - this.ilk < IZCI.sure) return; if (!this.calisiyor) { this.calisiyor = true; this.yay({ t: 'dondu' }); } if (this.ref && !this.ref.bitti && !this.ref.bekleyen && an >= this.bekle) this.karsilastir(g, this.ref, an);
   }
-  private uyumlu() { this.uymaz.a = ''; this.suphe = 0; if (this.soruAcik) { this.soruAcik = ''; this.yay({ t: 'soru', soru: null }); } }
-  private olay(o: OtoOlayIcerik, an: number) { this.uyumlu(); this.bekle = an + IZCI.cevap; this.son = null; this.sonOk = ''; this.yay(o); }
+  private uyumlu(an: number) { this.uydu = an; this.tabanAday = null; this.uymaz.a = ''; this.suphe = 0; if (this.soruAcik) { this.soruAcik = ''; this.yay({ t: 'soru', soru: null }); } }
+  private olay(o: OtoOlayIcerik, an: number) { this.uyumlu(an); this.bekle = an + IZCI.cevap; this.son = null; this.sonOk = ''; this.yay(o); }
   private sor(g: Gozlem, oneri: OtoOneri[] | null, an: number, sira?: OtoNo) {
     this.suphe ||= an; const a = JSON.stringify([g.kalan, g.oyun, g.sira, oneri, sira]); if (an - this.suphe < IZCI.soru || this.soruAcik === a) return;
-    this.soruAcik = a; this.yay({ t: 'soru', soru: { kalan: g.kalan as [number, number], oyun: g.oyun[0] === null || g.oyun[1] === null ? null : (g.oyun as [number, number]), oneri, ...(sira ? { sira } : {}) } });
+    const r = this.ref!, top = g.toplam, bas = (i: 0 | 1) => g.kalan[i]! + (g.sira === i + 1 ? (top as number) : 0); this.tabanSon = g.oyun[0] === null || g.oyun[1] === null ? null : [g.oyun[0] - r.oyun[0], g.oyun[1] - r.oyun[1]];
+    this.soruAcik = a; this.yay({ t: 'soru', soru: { kalan: g.kalan as [number, number], oyun: g.oyun[0] === null || g.oyun[1] === null ? null : [g.oyun[0] - this.taban[0], g.oyun[1] - this.taban[1]], oneri, ...(sira ? { sira } : {}), ...(/* patlamış olabilecek tur ve biten leg belirsizdir: sıra değişince verilir */ g.sira !== null && typeof top === 'number' && g.kalan[0]! > 1 && g.kalan[1]! > 1 && !patlar(g.kalan[g.sira - 1]!, top) && Math.max(bas(0), bas(1)) <= 501 ? { ekran: { kalan: [bas(0), bas(1)], sira: g.sira } } : {}), ...this.eksik() } });
   }
+  /**
+   * Kalanlar tutuyor, yalnız leg sayısı tutmuyor: skor programında yeni bir maç ya da yeni bir set başlamıştır. Kaçmış bir leg olamayacağı belliyse
+   * fark öğrenilir, belli değilse sorulur. true: soruldu, bu karede başka işlem yok
+   */
+  private tabanBak(g: Gozlem, r: OtoRef, an: number): boolean {
+    const f: [number, number] = [g.oyun[0]! - r.oyun[0], g.oyun[1]! - r.oyun[1]], top = g.toplam; if ((f[0] === this.taban[0] && f[1] === this.taban[1]) || g.sira === null || typeof top !== 'number') return false;
+    const yeni = yeniMi(r), geriKoy = (i: 0 | 1) => g.kalan[i]! + (g.sira === i + 1 ? top : 0); if (geriKoy(0) !== r.kalan[0] || geriKoy(1) !== r.kalan[1] || (!yeni && g.sira !== r.sira)) return false;
+    const kesin = (!f[0] && !f[1]) /* ekran bizimle aynı */ || (!yeni && r.onceki[0] !== null && r.onceki[1] !== null) /* legin ortasındaki kalanlar aynı: aynı leg */
+      || (this.uydu < 0 && Math.min(...f) >= 0 && Math.min(...f) < IZCI.set && Math.max(...f) === IZCI.set) /* tam bir set sonucu (5–3): önceki setin legleri üstüne sayıyor. 6–3 olsaydı bir leg kaçmış olabilirdi, sorulur */ || (this.uydu >= 0 && !g.oyun[0] && !g.oyun[1] && an - this.uydu < IZCI.yeniMac) /* az önce uyuyordu, orada maç yeniden açıldı */;
+    if (kesin) { if (!this.onayli(g, an, 700)) return true; this.taban = f; this.uyumlu(an); return false; }
+    this.suphe ||= an; const a = `leg${JSON.stringify(g.oyun)}`; if (an - this.suphe < IZCI.soru || this.soruAcik === a) return true;
+    this.soruAcik = a; this.tabanAday = this.tabanSon = f; this.yay({ t: 'soru', soru: { kalan: g.kalan as [number, number], oyun: g.oyun as [number, number], oneri: null, leg: true, ...this.eksik() } }); return true;
+  }
+  private eksik(): { eksik?: [number, number] } { const f = this.tabanSon, e: [number, number] = f ? [f[0] - this.taban[0], f[1] - this.taban[1]] : [0, 0]; return e[0] || e[1] ? { eksik: e } : {}; }
+  /** "Evet, aynı leg": ekrandaki leg sayısı artık bu farkla okunur */
+  legAyni() { const f = this.tabanSon; if (!f) return; this.taban = f; this.tabanAday = null; this.suphe = 0; this.uymaz.a = ''; this.soruAcik = ''; }
   private karsilastir(g: Gozlem, r: OtoRef, an: number) {
     const p = r.sira, q = (3 - p) as OtoNo, P = p - 1, Q = q - 1, kp = g.kalan[P]!, kq = g.kalan[Q]!, RP = r.kalan[P], RQ = r.kalan[Q], top = typeof g.toplam === 'number' ? g.toplam : null, yeniOyun = yeniMi(r);
     if (g.sira === null || top === null && g.toplam === null) { this.yarim ||= an; if (an - this.yarim > IZCI.yarim) { this.yarim = 0; this.koptu('okunmuyor'); return; } } else this.yarim = 0;
-    const oyunVar = g.oyun[0] !== null && g.oyun[1] !== null, fark = oyunVar ? [g.oyun[0]! - r.oyun[0], g.oyun[1]! - r.oyun[1]] : [0, 0], bosluk = this.bosluk;
+    const oyunVar = g.oyun[0] !== null && g.oyun[1] !== null; if (oyunVar && this.tabanBak(g, r, an)) return; const aday = this.tabanAday; if (oyunVar && aday && g.oyun[0]! - r.oyun[0] === aday[0] && g.oyun[1]! - r.oyun[1] === aday[1]) return; // leg sorusu cevap bekliyor; bu arada atılan tur sonra sorulur
+    const fark = oyunVar ? [g.oyun[0]! - this.taban[0] - r.oyun[0], g.oyun[1]! - this.taban[1] - r.oyun[1]] : [0, 0], bosluk = this.bosluk;
     // biten oyun hâlâ ekranda (oyun bizde yazıldı, orada "sıradaki" beklenir) ya da o oyun geri alındı
     if (yeniOyun && r.oncekiOyun) {
-      const w = r.oncekiOyun.oyuncu - 1, k = r.oncekiOyun.kalan; if (g.kalan[w] === 0 && g.kalan[1 - w] === k[1 - w]) { this.uyumlu(); return; }
+      const w = r.oncekiOyun.oyuncu - 1, k = r.oncekiOyun.kalan; if (g.kalan[w] === 0 && g.kalan[1 - w] === k[1 - w]) { this.uyumlu(an); return; }
       if (fark[w] === -1 && fark[1 - w] === 0 && g.kalan[w]! > 0 && g.kalan[1 - w] === k[1 - w]) { if (g.kalan[w]! + (top ?? 0) === k[w] || (g.sira === 2 - w && g.kalan[w] === k[w])) { this.olay({ t: 'geri', oyuncu: r.oncekiOyun.oyuncu, kalan: k[w] }, an); return; } this.sor(g, null, an); return; }
     }
     // oyun bitti: kalan 0 görünüyor
@@ -235,7 +254,7 @@ export class Izci {
     if (g.sira === null) return;
     if (g.sira === p) {
       const bust = kp === RP && ((top !== null && patlar(RP, top)) || g.toplam === 'yazi'), uyar = kq === RQ && (bust || kp + (top ?? -1) === RP);
-      if (uyar) { this.uyumlu(); this.bosluk = false; this.son = g; const a = `${p}|${top}|${g.atilan}`; if (a !== this.sonOk) { if (this.sonOk || g.atilan) this.yay({ t: 'ok', oyuncu: p, tur: bust ? 0 : (top ?? 0), ok: g.atilan, oklar: g.oklar, kalan: kp }); this.sonOk = a; } return; }
+      if (uyar) { this.uyumlu(an); this.bosluk = false; this.son = g; const a = `${p}|${top}|${g.atilan}`; if (a !== this.sonOk) { if (this.sonOk || g.atilan) this.yay({ t: 'ok', oyuncu: p, tur: bust ? 0 : (top ?? 0), ok: g.atilan, oklar: g.oklar, kalan: kp }); this.sonOk = a; } return; }
       if (top === null) return; const op = r.onceki[P], oq = r.onceki[Q];
       if (kp + top === RP && kq !== RQ && oq !== null && turAtilir(oq - kq) && !patlar(oq, oq - kq) && kq > 0) { this.duzelt(g, q, oq - kq, kq, an); return; }                     // rakibin son turu düzeltildi
       if (kq === RQ && top === 0 && op !== null && turAtilir(op - kp) && !patlar(op, op - kp) && kp > 0) { this.duzelt(g, p, op - kp, kp, an); return; }                      // kendi önceki turu düzeltildi
@@ -349,7 +368,7 @@ export function ekranOkuyucu(a: { kap: HTMLElement; olay: (o: OtoOlay) => void; 
     /** Modülün isteği ('ekran-oku') */
     istek(v: Record<string, unknown>) {
       const r = v.ref as OtoRef | undefined, tamam = !!r && Array.isArray(r.kalan) && Array.isArray(r.oyun) && (r.sira === 1 || r.sira === 2) && Array.isArray(r.onceki);
-      if (v.is === 'tahta') yayin?.ayar(v.ac === true, v.resim === true); else if (v.is === 'kapat') { yayin?.ayar(false, false); ref = null; kapaKatman(); durdur(); } else if (v.is === 'ayar') { if (ref && akis) isaretle(); else if (ref) basla(); } else if (v.is === 'ac' && tamam) { ref = r; izci = null; basla(); if (navigator.userActivation?.isActive) void sec(); }
+      if (v.is === 'tahta') yayin?.ayar(v.ac === true, v.resim === true); else if (v.is === 'kapat') { yayin?.ayar(false, false); ref = null; kapaKatman(); durdur(); } else if (v.is === 'leg') izci?.legAyni(); else if (v.is === 'ayar') { if (ref && akis) isaretle(); else if (ref) basla(); } else if (v.is === 'ac' && tamam) { ref = r; izci = null; basla(); if (navigator.userActivation?.isActive) void sec(); }
       else if (v.is === 'ref' && tamam) { ref = r; izci?.refKoy(r, v.ara === true); if (r.bitti) { kapaKatman(); durdur(); } } else if (v.is !== 'kapat') throw new Error('İstek geçersiz.');
       return { durum: izci && !katman ? 'calisiyor' : katman || akis ? 'seciliyor' : 'kapali' };
     },

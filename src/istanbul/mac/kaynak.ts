@@ -37,7 +37,7 @@ const simulator: SkorKaynagi = {
 const istek = (v: Parameters<typeof kopru.istek<'ekran-oku'>>[1]) => { void kopru.istek('ekran-oku', v).catch(() => null); };
 const ekran: SkorKaynagi = {
   id: 'ekran', ad: 'Ekrandan oku', aciklama: 'Autodarts penceresini seçersin, puanı ekrandan okuyup yazar.', acik: true, yetenek: 'ekran-oku', basla: () => () => {},
-  oto: () => ({ dinle: (f) => kopru.ekranDinle(f), ac: (ref) => istek({ is: 'ac', ref }), ref: (ref, ara) => istek({ is: 'ref', ref, ara }), ayar: () => istek({ is: 'ayar' }), kapat: () => istek({ is: 'kapat' }) }),
+  oto: () => ({ dinle: (f) => kopru.ekranDinle(f), ac: (ref) => istek({ is: 'ac', ref }), ref: (ref, ara) => istek({ is: 'ref', ref, ara }), ayar: () => istek({ is: 'ayar' }), leg: () => istek({ is: 'leg' }), kapat: () => istek({ is: 'kapat' }) }),
 };
 const otoDene: SkorKaynagi = { id: 'oto-dene', ad: 'Sahte otomatik kaynak', aciklama: 'Bilerek zorluk çıkarır: düzeltilen ok, patlayan tur, çift olay, kopma.', acik: true, yetenek: 'deneme', basla: () => () => {}, oto: () => sahteKaynak() };
 

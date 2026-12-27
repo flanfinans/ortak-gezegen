@@ -99,7 +99,7 @@ test('gelen giden yazısı: telefonunu kısa süre kilitleyen için çıkmaz, to
   assert.deepEqual(izci.bak(z(0, k(1))), bos, 'ekran açıldığında içeride olan yazılmaz'); assert.deepEqual(izci.bak(z(1, k(1), k(2), k(3))).geldi, ['K2', 'K3']);
   assert.deepEqual(izci.bak(z(30_000, k(1, { burada: false }))), bos); assert.deepEqual(izci.bak(z(40_000, k(1))), bos, 'kısa kilitlenme'); assert.deepEqual(izci.bak(z(61_000, k(1, { burada: false }))).cikti, ['K1']); assert.deepEqual(izci.bak(z(90_000, k(1, { donus: 90_000 }))).dondu, ['K1']);
   assert.deepEqual(izci.bak(z(100_000, k(2, { burada: false, acik: true, son: 98_000 }))), bos, 'yenilenen sayfa için bir an beklenir'); assert.deepEqual(izci.bak(z(105_000, k(2, { burada: false, acik: true, son: 98_000 }))).cikti, ['K2']); assert.deepEqual(izci.bak(z(110_000, k(2))), bos, '60 saniyeden kısa ayrılıktan dönüş yazılmaz');
-  assert.equal(gelenGidenYazi('geldi', ['Ada']), 'Ada izlemeye geldi'); assert.equal(gelenGidenYazi('geldi', ['Ada', 'Can', 'Ece']), 'Ada ve 2 kişi geldi'); assert.equal(gelenGidenYazi('cikti', ['Ada']), 'Ada çıktı');
+  assert.equal(gelenGidenYazi('geldi', ['Ada']), 'Ada izliyor'); assert.equal(gelenGidenYazi('geldi', ['Ada', 'Can', 'Ece']), 'Ada ve 2 kişi izliyor'); assert.equal(gelenGidenYazi('cikti', ['Ada']), 'Ada çıktı');
 });
 test('sunucu: görülme seyrek yazılır, sahte çıkış sayılmaz, çıkış sınırı var', async () => {
   const { s, oda } = kur(), nab: [string[], string[]][] = [], isle = izleyiciSunucusu({ saat: () => s.t, dosya: async () => '', depo: { bak: (k, b) => oda.bak(k, b), sec: (k, b, ad, t) => oda.sec(k, b, ad, t), nabiz: async (k, g, c) => { nab.push([g, c]); return oda.nabiz(k, g, c); } } }), a = await oda.ac('ferhat'), l = Array.from({ length: 50 }, kod);
@@ -119,4 +119,11 @@ test('ileri tarihli davetiye: günü gelince aynı bağlantı maçı gösterir, 
 test('ileri tarih yazıları İstanbul saatiyle; maç başlarken en yakın plan bağlanır', () => {
   const an = planAni('2026-12-27', '21:00')!; assert.equal(an, Date.UTC(2026, 11, 27, 18)); assert.equal(gunYazi(an), '27 Aralık Pazar'); assert.equal(saatYazi(an), '21.00'); assert.equal(saatYazi(planAni('2027-01-01', '00:05')!), '00.05'); for (const [g, t] of [['', '21:00'], ['2026-12-27', ''], ['27.12.2026', '21:00'], ['2026-13-40', '21:00']]) assert.equal(planAni(g, t), null);
   assert.equal(ayniGun(an, an + 2 * SAAT), true); assert.equal(ayniGun(an, an + 4 * SAAT), false); const l = [{ saat: an }, { saat: an + 24 * SAAT }]; assert.equal(yakinPlan(l, an - SAAT), l[0]); assert.equal(yakinPlan(l, an + 5 * SAAT), l[0]); assert.equal(yakinPlan(l, an + 23 * SAAT), l[1]); assert.equal(yakinPlan(l, an + 12 * SAAT), null);
+});
+test('seyirci sayfası: arada silinen mesaj varsa duranların listesi gider, yoksa gitmez', async () => {
+  const kod = 'A'.repeat(21) + 'A'; let l = [4, 5, 6].map((no) => ({ no, ad: 'Ada', t: 'ferhat' as const, y: `m${no}`, yas: 100 }));
+  let t = 0; const isle = izleyiciSunucusu({ saat: () => (t += 5000), depo: { bak: async () => ({ surum: 1, yayin: null, kilit: false, bitti: false, kapanir: 0, sayi: { ferhat: 0, volkan: 0 }, adlar: null, ben: null, mesaj: { kapali: false, l } }) } as never, dosya: async () => null } as never);
+  const bak = async (v: object) => (await (await isle(new Request('http://x/izle/bak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: kod, s: 1, t: 0, ...v }) }), '1.1.1.1'))!.json()) as { mesaj?: { l: { no: number }[]; duran?: number[] } };
+  assert.deepEqual((await bak({ m: 0, h: 0 })).mesaj!.l.map((x) => x.no), [4, 5, 6]); assert.equal((await bak({ m: 6, h: 15 })).mesaj, undefined, 'değişiklik yok'); assert.equal((await bak({ m: 0, h: 0 })).mesaj!.duran, undefined);
+  l = l.filter((x) => x.no !== 5); assert.deepEqual((await bak({ m: 6, h: 15 })).mesaj, { kapali: false, l: [], duran: [4, 6] }, 'silinen sayfadan kalkar'); assert.equal((await bak({ m: 6, h: 10 })).mesaj, undefined);
 });

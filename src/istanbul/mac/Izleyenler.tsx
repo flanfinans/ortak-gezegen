@@ -34,9 +34,9 @@ export const gelenYaziOku = () => yerelBellek.oku(GELEN_YEREL) !== '0';
 export const gelenYaziSec = (v: boolean) => yerelBellek.yaz(GELEN_YEREL, v ? null : '0');
 
 /** "Ada izlemeye geldi": ekranın kenarında, tek satır. dur: atış, kutlama ya da düello varken sırada bekler */
-export function GelenGidenYazisi({ z, acik, dur }: { z: Izleyen | null; acik: boolean; dur: boolean }) {
+export function GelenGidenYazisi({ z, acik, dur, onGeldi }: { z: Izleyen | null; acik: boolean; dur: boolean; /** biri ilk kez girdi (kopup dönen sayılmaz) */ onGeldi?: () => void }) {
   const izci = useRef(new GelenGidenIzci()), sira = useRef<GelenGiden>({ geldi: [], dondu: [], cikti: [] }), [, ciz] = useState(0), [su, setSu] = useState<{ no: number; yazi: string } | null>(null), no = useRef(0);
-  useEffect(() => { if (!z) return; const y = izci.current.bak(z), s = sira.current; for (const ad of y.cikti) { const i = s.geldi.indexOf(ad); if (i >= 0) s.geldi.splice(i, 1); else s.cikti.push(ad); } s.geldi.push(...y.geldi); s.dondu.push(...y.dondu); if (y.geldi.length || y.dondu.length || y.cikti.length) ciz((n) => n + 1); }, [z]);
+  useEffect(() => { if (!z) return; const y = izci.current.bak(z), s = sira.current; for (const ad of y.cikti) { const i = s.geldi.indexOf(ad); if (i >= 0) s.geldi.splice(i, 1); else s.cikti.push(ad); } s.geldi.push(...y.geldi); s.dondu.push(...y.dondu); if (y.geldi.length) onGeldi?.(); if (y.geldi.length || y.dondu.length || y.cikti.length) ciz((n) => n + 1); }, [z]);
   useEffect(() => { if (!acik) { sira.current = { geldi: [], dondu: [], cikti: [] }; setSu(null); return; } if (su || dur) return; const s = sira.current, t = (['geldi', 'dondu', 'cikti'] as const).find((k) => s[k].length); if (!t) return; const l = s[t]; s[t] = []; setSu({ no: ++no.current, yazi: gelenGidenYazi(t, l) }); });
   useEffect(() => { if (!su) return; const t = setTimeout(() => setSu(null), 3600); return () => clearTimeout(t); }, [su]);
   return su && !dur ? <p className="iz-gelen" key={su.no} role="status">{su.yazi}</p> : null;

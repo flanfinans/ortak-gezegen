@@ -3,10 +3,12 @@
  * Aynı anda en çok 4; gerisi sırada bekler, 15 saniyeden eskisi atlanır. Sessizdir. Maç ekranı ve izleyici sayfası aynı bileşeni kullanır.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { MESAJ, type Mesaj, type MesajEki } from '../../ortak/istanbul/izleyici';
+import { type Mesaj, type MesajEki } from '../../ortak/istanbul/izleyici';
 import './baloncuk.css';
 
 export const BALON_SURE = 4800;
+/** Bundan eskisi baloncuk olarak çıkmaz; mesaj zaten sohbette durur */
+const BEKLEME = 15_000;
 type Balon = { m: Mesaj; serit: number; x: number; y: number };
 /** Mesajın numarasından sabit seçim: iki panelde aynı semtin üstünden çıksın */
 export const balonSec = <T,>(l: readonly T[], no: number): T | null => (l.length ? l[(no * 7919) % l.length] : null);
@@ -21,7 +23,7 @@ export function Baloncuklar({ ek, yer, dur, sutun, bas = 0, az, onSus }: { ek: M
   useEffect(() => { if (!kapali) return; sira.current = []; setL([]); }, [kapali]);
   useEffect(() => {
     if (dur || kapali || !sira.current.length || l.length >= sutun) return;
-    const t = performance.now(); sira.current = sira.current.filter((x) => t - x.an < MESAJ.bekleme); const x = sira.current.shift(); if (!x) return;
+    const t = performance.now(); sira.current = sira.current.filter((x) => t - x.an < BEKLEME); const x = sira.current.shift(); if (!x) return;
     const p = yer(x.m), X = (i: number) => bas + ((i + 0.5) / sutun) * (1 - bas), bos = Array.from({ length: sutun }, (_, i) => i).filter((i) => !l.some((b) => b.serit === i)).sort((a, b) => Math.abs(X(a) - p.x) - Math.abs(X(b) - p.x));
     setL([...l, { m: x.m, serit: bos[0], x: p.x, y: p.y }]);
   }, [uyan, l, dur, kapali]); // eslint-disable-line react-hooks/exhaustive-deps

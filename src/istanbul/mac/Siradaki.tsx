@@ -1,7 +1,8 @@
 /** Sıradaki maç ilanı: ileri tarihli davetiye varsa şehrin üstünde, en üstte durur. Dokununca Davetler açılır. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { kopru } from '../../kopru';
-import { ayniGun, gunYazi, saatYazi, type Plan } from '../../ortak/istanbul/izleyici';
+import type { SiradakiPlan } from '../../ortak/istanbul/canli';
+import { ayniGun, gunYazi, saatYazi } from '../../ortak/istanbul/izleyici';
 import { adi } from '../arayuz/mantik';
 import { kalanYazi, siradakiPlan } from './ilan';
 
@@ -12,10 +13,10 @@ const Ok = ({ ters }: { ters?: boolean }) => (
     <path d="M29 8.2H15v1.6h14z" fill="#767e7c" /><path d="M18 9 13 1.5H3.5L1 4l3 5-3 5 2.5 2.5H13z" fill={ters ? '#c3172c' : '#121516'} stroke={ters ? '#f0a0a4' : '#dcdcd2'} strokeWidth=".9" /><path d="M1.5 9H18" stroke="rgba(0,0,0,.45)" strokeWidth=".9" />
   </svg>);
 
-export function SiradakiMac({ yenile, onAc }: { /** değişince liste yeniden okunur */ yenile: unknown; onAc: () => void }) {
-  const [l, setL] = useState<Plan[]>([]), [an, setAn] = useState(Date.now), kok = useRef<HTMLButtonElement>(null);
-  useEffect(() => { let bitti = false; const oku = () => { setAn(Date.now()); if (document.visibilityState === 'visible') kopru.istek('plan-liste', {}).then((v) => { if (!bitti) setL(v); }).catch(() => null); /* panel eskiyse ilan çıkmaz */ }; oku(); const z = setInterval(oku, 30_000); return () => { bitti = true; clearInterval(z); }; }, [yenile]);
-  const p = siradakiPlan(l, an);
+export function SiradakiMac({ yenile, plan, onAc }: { /** ortak alanın bildirdiği ilk maç; undefined: bildirmiyor. Panelin kendi listesi eskiyse de ilan bununla çıkar */ plan?: SiradakiPlan | null; /** değişince liste yeniden okunur */ yenile: unknown; onAc: () => void }) {
+  const [l, setL] = useState<SiradakiPlan[]>([]), [an, setAn] = useState(Date.now), kok = useRef<HTMLButtonElement>(null);
+  useEffect(() => { let bitti = false; const oku = () => { setAn(Date.now()); if (document.visibilityState === 'visible') kopru.istek('plan-liste', {}).then((v) => { if (!bitti) setL(v); }).catch(() => null); /* panel eskiyse ortak alanın bildirdiği maç kalır */ }; oku(); const z = setInterval(oku, 30_000); return () => { bitti = true; clearInterval(z); }; }, [yenile]);
+  const p = siradakiPlan(plan && !l.some((x) => x.id === plan.id) ? [...l, plan] : l, an);
   // Sahiplik kartlarıyla araçların arasına sığıyorsa oraya, sığmıyorsa hemen altlarına yerleşir
   useLayoutEffect(() => {
     const k = kok.current, ust = k?.parentElement; if (!k || !ust) return;

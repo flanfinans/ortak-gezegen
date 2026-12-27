@@ -33,7 +33,7 @@ const komsu = (id: string, f: (s: (typeof SEMTLER)[number]) => boolean = () => t
 // —— evler
 test('iki ev: her biri çoğunluğu alır, semt onların olur; ilk setten sonra değişmez', () => {
   const o = new Oyun(); let d = o.d(); assert.deepEqual(d.reddedilen, []); assert.deepEqual(d.evler, { ferhat: EF, volkan: EV }); for (const [t, e] of [['ferhat', EF], ['volkan', EV]] as [Taraf, string][]) { assert.equal(d.semtler[e][t], cogunluk(S(e))); assert.equal(d.semtler[e].sahip, t); }
-  assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata', konan: 'galata' }), 'ev-ayni'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'yok' }), 'semt-yok'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'volkan', semt: 'galata' }), 'senin-degil');
+  assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata', konan: 'galata' }), 'ev-ayni'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'yok' }), 'semt-yok'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'volkan', semt: 'galata' }), 'senin-degil', 'Ferhat kendi evini seçtiyse Volkan değiştiremez');
   assert.equal(o.dene({ tur: 'ev-sec', kim: 'volkan', konan: 'bebek' }), null, 'Volkan kendi evini düzeltebilir'); o.h('ev-sec', 'volkan', { konan: 'bebek' }); d = o.d(); assert.equal(d.semtler[EV].volkan, 0); assert.equal(d.semtler.bebek.sahip, 'volkan'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', konan: EV }), 'senin-degil');
   o.mac('ferhat'); assert.equal(o.dene({ tur: 'ev-sec', kim: 'ferhat', semt: 'galata' }), 'ev-kilitli');
 });
@@ -131,4 +131,11 @@ test('kayıt sırası sonucu değiştirmez; kasa eksiye, otel sayısı sınırı
   const v = JSON.parse(readFileSync('testler/istanbul-vektorler.json', 'utf8')) as { semtler: typeof SEMTLER; simgeler: typeof SIMGELER; oranlar: Oranlar; vakalar: { ad: string; girdi: Girdi; beklenen: Durum; oranlar?: Oranlar }[] }, k = <X,>(l: X[]) => l.map((x) => ({ x, s: r(1e6) })).sort((a, b) => a.s - b.s).map((x) => x.x), sade = (d: Durum) => ({ ...d, reddedilen: [...d.reddedilen].sort((a, b) => a.id - b.id) });
   for (const x of v.vakalar) { const o = x.oranlar ?? v.oranlar, d = hesapla({ ...x.girdi, maclar: k(x.girdi.maclar), hamleler: k(x.girdi.hamleler), olaylar: k(x.girdi.olaylar ?? []) }, v.semtler, v.simgeler, o); assert.deepEqual(sade(d), sade(x.beklenen), x.ad); for (const t of T) assert.ok(d.bakiye[t] >= 0); for (const s of v.semtler) { const q = d.semtler[s.id]; assert.ok(q.ferhat >= 0 && q.volkan >= 0 && q.ferhat + q.volkan <= otelSayisi(s)); } for (const t of T) if (d.evler[t]) assert.equal(d.semtler[d.evler[t]!].sahip, t, 'ev her zaman sahibinindir'); }
   assert.equal(rakip('ferhat'), 'volkan');
+});
+test('ev seçimi iki tarafa eşit: kim önce gelirse ikisini de koyar, sonra herkes yalnız kendisininkini değiştirir', () => {
+  for (const [ilk, alanI, alanD] of [['ferhat', 'semt', 'konan'], ['volkan', 'konan', 'semt']] as [Taraf, 'semt' | 'konan', 'semt' | 'konan'][]) {
+    const o = new Oyun(zengin, false), d = rakip(ilk); o.h('ev-sec', ilk, { semt: EF, konan: EV }); assert.deepEqual(o.d().evler, { ferhat: EF, volkan: EV });
+    assert.equal(o.dene({ tur: 'ev-sec', kim: d, [alanD]: 'bebek' }), null, 'öteki kendisininkini düzeltir'); o.h('ev-sec', d, { [alanD]: 'bebek' });
+    assert.equal(o.dene({ tur: 'ev-sec', kim: ilk, [alanD]: 'galata' }), 'senin-degil', 'kendi seçtiği evi artık öbürü değiştiremez'); assert.equal(o.dene({ tur: 'ev-sec', kim: ilk, [alanI]: 'galata' }), null);
+  }
 });

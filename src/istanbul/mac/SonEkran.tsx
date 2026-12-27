@@ -1,7 +1,7 @@
 /** Maç sonu: skor, karşılaştırma, şehirde olacaklar ve sonucun kayda yazılması (bir kez, onayla). */
 import type { ReactNode } from 'react';
 import { ORANLAR, type Taraf } from '../../ortak/istanbul/kurallar';
-import { ortalama, type Istatistik, type MacDurumu, type No } from '../../ortak/istanbul/mac';
+import { ortalama, yakIsareti, type Istatistik, type MacDurumu, type No } from '../../ortak/istanbul/mac';
 import { adi, adina, adinin, para, semtBul, simgeBul } from '../arayuz/mantik';
 import { ATIS_ADI } from '../arayuz/mantik';
 import { ekli } from '../arayuz/ekler';
@@ -11,9 +11,9 @@ import { RozetCizim, rozetTanim } from '../arayuz/rozet';
 import { ondalik, type SonHesap } from './CanliMac';
 
 const SATIR: [string, (i: Istatistik) => string][] = [
-  ['Üç ok ortalaması', (i) => ondalik(ortalama(i))], ['180', (i) => String(i.yuzSeksen)], ['140 ve üstü', (i) => String(i.yuzKirk)], ['100 ve üstü', (i) => String(i.yuz)], ['En yüksek bitiriş', (i) => (i.bitisler.length ? String(Math.max(...i.bitisler)) : '–')],
+  ['Üç ok ortalaması', (i) => `${yakIsareti(i)}${ondalik(ortalama(i))}`], ['180', (i) => String(i.yuzSeksen)], ['140 ve üstü', (i) => String(i.yuzKirk)], ['100 ve üstü', (i) => String(i.yuz)], ['En yüksek bitiriş', (i) => (i.bitisler.length ? String(Math.max(...i.bitisler)) : '–')],
 ];
-export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, deneme, izleyen, onKaydet, onDokumsuz, onGeri, onCik }: { d: MacDurumu; kisi: [Taraf, Taraf]; canli: SonHesap | null; kayit: { d: string; m?: string }; yazilir: boolean; /** yalnız izleyen ekran */ izle: boolean; /** son tur buradan geri alınabilir */ geriOlur: boolean; deneme: boolean; izleyen?: ReactNode; onKaydet: () => void; onDokumsuz: () => void; onGeri: () => void; onCik: () => void }) {
+export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, deneme, izleyen, kayda, onKaydet, onDokumsuz, onGeri, onCik, onAna }: { d: MacDurumu; kisi: [Taraf, Taraf]; canli: SonHesap | null; kayit: { d: string; m?: string }; yazilir: boolean; /** yalnız izleyen ekran */ izle: boolean; /** son tur buradan geri alınabilir */ geriOlur: boolean; deneme: boolean; izleyen?: ReactNode; /** kendiliğinden kayda kalan saniye */ kayda: number | null; onKaydet: () => void; onDokumsuz: () => void; onGeri: () => void; onCik: () => void; /** set açık kalır, ana ekrana döner */ onAna: () => void }) {
   const k = d.kazanan as No, kt = kisi[k - 1], mac = canli?.olaylar.find((o) => o.tur === 'mac'), ol = canli?.olaylar ?? [], fish = canli?.durum.haklar.filter((h) => h.tur === 'big-fish' && h.macId === 'canli') ?? [];
   return (
     <div className={`mc-son ${kt}`} role="dialog" aria-label="Maç sonucu">
@@ -32,7 +32,8 @@ export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, denem
       {izleyen}
       <footer>
         {kayit.d === 'oldu' ? <p className="is-tamam" role="status">Kaydedildi</p> : izle ? <p>Sonucu oyuncular kendi panelinden kaydeder.</p> : !yazilir ? <><p>Simülatör maçı kayda yazılmaz.</p><button type="button" className="is-ana" onClick={onCik}>Haritaya dön</button></>
-          : <><button type="button" className="is-ana" disabled={kayit.d === 'suruyor'} onClick={onKaydet}>{kayit.d === 'suruyor' ? 'Kaydediliyor' : deneme ? 'Sonucu kaydet (örnek veri)' : 'Sonucu dart kaydına yaz'}<kbd>Enter</kbd></button>{kayit.d === 'hata' && <button type="button" onClick={onDokumsuz}>Kartlar olmadan kaydet</button>}{geriOlur && <button type="button" onClick={onGeri}>Son turu geri al</button>}<button type="button" onClick={onCik}>Kaydetme, bırak</button></>}
+          : <><button type="button" className="is-ana" disabled={kayit.d === 'suruyor'} onClick={onKaydet}>{kayit.d === 'suruyor' ? 'Kaydediliyor' : deneme ? 'Şimdi kaydet (örnek veri)' : 'Şimdi kaydet'}<kbd>Enter</kbd></button>{kayit.d === 'hata' && <button type="button" onClick={onDokumsuz}>Kartlar olmadan kaydet</button>}{geriOlur && <button type="button" onClick={onGeri}>Son turu geri al</button>}<button type="button" onClick={onAna}>Ana ekran</button><button type="button" className="is-sade" onClick={onCik}>Kaydetmeden bitir</button></>}
+        {kayda !== null && kayit.d !== 'suruyor' && kayit.d !== 'oldu' && <p className="mc-kayda" role="timer">{kayit.d === 'hata' ? `${kayda} saniye sonra yeniden denenecek.` : `${kayda} saniye sonra kendiliğinden kaydedilir.`}</p>}
         {(kayit.d === 'hata' || kayit.d === 'oteki') && <p className="mc-hata" role="alert">{kayit.m}</p>}
       </footer>
       <p className="mc-not">{ORANLAR.paraAdi === 'akçe' ? 'Akçe yalnız oyun parasıdır.' : ''}</p>

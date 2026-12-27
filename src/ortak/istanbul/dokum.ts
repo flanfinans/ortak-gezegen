@@ -25,6 +25,8 @@ export type Dokum = {
   d?: [number, number][];
   /** özel atışlar */
   x?: OzelAtis[];
+  /** bitiren oku kesin bilinmeyen leg'ler (0'dan): üçüncü ok sayıldı, ortalama yaklaşıktır. Kurallara girmez, denetlenmez */
+  y?: number[];
   /** eski sürüm: iki tarafın da kabul ettiği fırsatlar */
   f?: Firsat[];
   /** izleyici seçimleri; istemciden gelen okunmaz, sunucu yazar */
@@ -118,6 +120,8 @@ export function dokumAc(v: unknown): AcikDokum | null {
   return { oyunlar, firsatlar, izleyici: i ? { ferhat: i.ferhat, volkan: i.volkan } : { ferhat: 0, volkan: 0 }, bas, ozel };
 }
 
+/** Bitiren oku kesin bilinmeyen leg'ler; bozuksa boş */
+export const yaklasikLegler = (v: unknown): number[] => { const y = (v as Dokum | null)?.y; return Array.isArray(y) ? [...new Set(y.filter((o) => tam(o, 0, 8)))].sort((a, b) => a - b) : []; };
 /** Yazıdan 32 bit sayı (FNV-1a + son karıştırma); tarayıcı ve Python'da aynı */
 export function karma32(s: string): number {
   let h = 0x811c9dc5;

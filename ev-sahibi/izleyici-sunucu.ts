@@ -92,8 +92,10 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
         const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
         if (b) nabiz(k, b, false, adres);
         const { mesaj, tahta, ...skor } = d, tn = typeof v.t === 'number' ? v.t : 0, tv = tahta !== undefined && (tahta?.no ?? 0) !== tn ? { tahta } : {}, m = typeof v.m === 'number' ? v.m : 0, yeni = mesaj?.l.filter((x) => x.no > m) ?? [];   // mesajlar küçük ektir: yalnız görmedikleri
-        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length ? { mesaj: { kapali: false, l: yeni } } : {}), ...tv });
-        return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni } } : {}), ...tv });
+        // h: sayfadaki mesajların numaralarının toplamı; tutmuyorsa arada silinen vardır, duranların listesi gider
+        const eksik = !!mesaj && !mesaj.kapali && typeof v.h === 'number' && v.h !== mesaj.l.reduce((q, x) => q + (x.no > m ? 0 : x.no), 0), duran = eksik ? { duran: mesaj!.l.map((x) => x.no) } : {};
+        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length || eksik ? { mesaj: { kapali: false, l: yeni, ...duran } } : {}), ...tv });
+        return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni, ...duran } } : {}), ...tv });
       }
       if (yol === '/izle/tahta') {
         if (!sinir.gec(`h|${adres}|${b ?? ''}`, SINIR.kisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });

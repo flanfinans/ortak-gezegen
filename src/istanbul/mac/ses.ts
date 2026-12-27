@@ -28,6 +28,11 @@ export class Ses {
   private patla(t: number, guc: number) { this.ton(92, t, guc, 0.004, 0.75, 'sine', 34); this.hisir(t, guc * 0.5, 0.004, 0.5, 'lowpass', 900, 0.5, 160); for (let i = 0; i < 9; i++) this.hisir(t + 0.25 + Math.random() * 0.8, guc * 0.1, 0.002, 0.05, 'highpass', 3800); }
   /** Davet geldi: iki kısa çan */
   davet() { const c = this.hazir; if (!c) return; const t = c.currentTime + 0.03; for (const [f, x] of [[659.25, 0], [987.77, 0.16]]) { this.ton(f, t + x, 0.13, 0.006, 0.7, 'triangle'); this.ton(f * 2, t + x, 0.03, 0.006, 0.4); } }
+  private sonBalon = -9; private sonGelen = -9;
+  /** Seyirci mesajı: hafif baloncuk. Arka arkaya gelenlerde sesler üst üste binmez; kutlamalardan kısıktır */
+  baloncuk() { const c = this.hazir; if (!c || c.currentTime - this.sonBalon < 1.2) return; const t = (this.sonBalon = c.currentTime) + 0.02; this.ton(420, t, 0.045, 0.012, 0.09, 'sine', 760); this.ton(880, t + 0.07, 0.018, 0.008, 0.12, 'sine', 1180); }
+  /** Seyirci girdi: kısa, yumuşak iki nota */
+  geldi() { const c = this.hazir; if (!c || c.currentTime - this.sonGelen < 4) return; const t = (this.sonGelen = c.currentTime) + 0.02; this.ton(523.25, t, 0.038, 0.05, 0.4, 'sine'); this.ton(783.99, t + 0.13, 0.03, 0.05, 0.55, 'sine'); }
   /** Her tur: tahtaya saplanan ok */
   tur() { const c = this.hazir; if (!c) return; const t = c.currentTime; this.ton(150, t, 0.16, 0.002, 0.07, 'sine', 62); this.hisir(t, 0.09, 0.001, 0.04, 'lowpass', 1400); }
   yuz() { const c = this.hazir; if (!c) return; const t = c.currentTime + 0.03; for (const [f, g] of [[587.33, 0.12], [880, 0.09], [1174.66, 0.045]]) this.ton(f, t, g, 0.008, 1, 'triangle'); this.salon(t, 0.035, 1.3); }

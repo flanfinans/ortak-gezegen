@@ -136,7 +136,7 @@ export type Durum = {
   semtler: Record<string, SemtDurum>;
   simgeler: Record<string, Taraf>;
   bakiye: Record<Taraf, number>;
-  evler: Evler; /** Volkan evini kendisi seçtiyse Ferhat değiştiremez */ evSecen: Taraf | null; /** evler seçildikten sonra set oynandı: artık değişmez */ evKilit: boolean;
+  evler: Evler; /** Volkan evini kendisi seçtiyse Ferhat değiştiremez */ evSecen: Taraf | null; /** Ferhat evini kendisi seçtiyse Volkan değiştiremez */ evSecenF: Taraf | null; /** evler seçildikten sonra set oynandı: artık değişmez */ evKilit: boolean;
   alimlar: Alim[]; eskiler: EskiKayit[];
   haklar: Hak[];
   /** İlk oyunu kaydedilmiş, henüz bitmemiş maç var mı (satın alma kilidi) */
@@ -485,7 +485,7 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
   const tanim = new Map(semtler.map((s) => [s.id, s])), yapi = new Map(simgeler.filter((s) => s.tur !== 'ibadet').map((s) => [s.id, s])), bas = an(o.baslangic);
   const d: Durum = {
     semtler: Object.fromEntries(semtler.map((s) => [s.id, { sahip: null, ferhat: 0, volkan: 0 } as SemtDurum])), simgeler: {},
-    bakiye: { ferhat: o.baslangicBakiyesi, volkan: o.baslangicBakiyesi }, evler: { ferhat: null, volkan: null }, evSecen: null, evKilit: false, alimlar: [], eskiler: eskiSonuclar(g.hamleler, g.seriler), haklar: [], kilit: null, olaylar: [], reddedilen: [], sayilanMac: 0,
+    bakiye: { ferhat: o.baslangicBakiyesi, volkan: o.baslangicBakiyesi }, evler: { ferhat: null, volkan: null }, evSecen: null, evSecenF: null, evKilit: false, alimlar: [], eskiler: eskiSonuclar(g.hamleler, g.seriler), haklar: [], kilit: null, olaylar: [], reddedilen: [], sayilanMac: 0,
     etkiler: [], ekler: { ferhat: { yarim: 0, duelloRed: 0 }, volkan: { yarim: 0, duelloRed: 0 } }, itirazli: { ferhat: false, volkan: false }, yapiMac: {}, sonBuyuk: false, baskan: null, baskanlar: [], bas: null, an: bas,
   };
   const b = new Defter(d, semtler, o), setAkce = (m: KuralMac) => o.setAkce[Math.max(1, Math.min(5, Math.abs(m.skor1 - m.skor2)))];
@@ -578,12 +578,12 @@ export function hesapla(g: Girdi, semtler: SemtTanim[] = SEMTLER, simgeler: Simg
 
   const evSec = (h: Hamle, t: number): RedNeden | null => {
     const yeni: Evler = { ferhat: h.semt || d.evler.ferhat, volkan: h.konan || d.evler.volkan }, deg = TARAFLAR.filter((k) => yeni[k] !== d.evler[k]);
-    if (!h.semt && !h.konan) return 'gecersiz'; if (h.kim === 'volkan' ? !!h.semt : !!h.konan && d.evSecen === 'volkan') return 'senin-degil';
+    if (!h.semt && !h.konan) return 'gecersiz'; if (h.kim === 'volkan' ? !!h.semt && d.evSecenF === 'ferhat' : !!h.konan && d.evSecen === 'volkan') return 'senin-degil';
     if (d.evKilit) return 'ev-kilitli'; if (!kilitAcik(t)) return 'mac-basladi'; if ((yeni.ferhat && !tanim.has(yeni.ferhat)) || (yeni.volkan && !tanim.has(yeni.volkan))) return 'semt-yok'; if (yeni.ferhat === yeni.volkan) return 'ev-ayni';
     if (deg.some((k) => d.alimlar.some((x) => x.kim === k))) return 'ev-alim-var'; if (deg.some((k) => d.semtler[yeni[k]!][rakip(k)] > (d.evler[rakip(k)] === yeni[k] && deg.length === 2 ? cogunluk(tanim.get(yeni[k]!)!, o) : 0))) return 'semt-dolu';
     for (const k of deg) if (d.evler[k]) b.otel(tanim.get(d.evler[k]!)!, k, -Math.min(d.semtler[d.evler[k]!][k], cogunluk(tanim.get(d.evler[k]!)!, o)));
     for (const k of deg) { const s = tanim.get(yeni[k]!)!; b.otel(s, k, Math.min(cogunluk(s, o), bosOtel(d, s, o))); d.evler[k] = yeni[k]; }
-    if (h.konan) d.evSecen = h.kim; b.yaz({ tur: 'ev-sec', zaman: h.zaman, kim: h.kim, evler: { ...d.evler } }); return null;
+    if (h.konan) d.evSecen = h.kim; if (h.semt) d.evSecenF = h.kim; b.yaz({ tur: 'ev-sec', zaman: h.zaman, kim: h.kim, evler: { ...d.evler } }); return null;
   };
   const hamleIsle = (h: Hamle, t: number): RedNeden | null => {
     switch (h.tur) {

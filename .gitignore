@@ -5,6 +5,8 @@ dist/
 .yerel-veri/
 .yerel-arac/
 teslim/
+# Ofis panelinin yollarını içerir, bu depo herkese açık: yalnız bu Mac'te kalır
+inceleme/sizma-dene.mjs
 teslim-2/
 teslim-3/
 teslim-5/

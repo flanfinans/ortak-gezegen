@@ -1,11 +1,11 @@
-/** İzleyici mesajları: üç telefon yazar, iki panel ve izleyiciler görür; susturma, kapatma, süzgeç.   node inceleme/mesaj-cek.mjs [klasör] [telefon] */
+/** İzleyici mesajları: üç telefon yazar, iki panel ve izleyiciler görür; kalıcı sohbet, kaydırma, yenileme, susturma, kapatma, süzgeç.   node inceleme/mesaj-cek.mjs [klasör] [telefon] */
 import { bekle, pencereKur } from './pencere.mjs';
 const KL = process.argv[2] ?? '.yerel-arac/mesaj', TEL = process.argv[3] === 'telefon', { b, cihaz, olc, bekleKi, say, kapat } = await pencereKur({ klasor: KL, port: 3273 }), boy = TEL ? [390, 844] : [1280, 720];
 try {
   const F = await cihaz('ferhat', '&oda=mes1', ...boy), V = await cihaz('volkan', '&oda=mes1&ben=volkan', ...boy); await F.ac(); await V.ac();
-  await F.dugme('Canlı maç'); await bekle(600); await F.f.evaluate(() => [...document.querySelectorAll('.ist-yan-mac .ist-sekmeler button')].find((x) => x.textContent.trim() === 'Ferhat').click()); await F.dugme('Maçı başlat');
-  await bekleKi('Volkan’da kart', async () => /Maça katıl/.test(await V.yazi('.ist-cagri')), 9000); await V.dugme('Maça katıl'); await bekle(2500); await F.p.focus('iframe'); await V.p.focus('iframe');
-  await F.at(60); await bekle(700); await F.dugme('İzleyici davet et'); await bekle(400); await F.f.evaluate(() => [...document.querySelectorAll('.is-davet button')].find((x) => x.textContent.trim() === 'İzleyici davet et')?.click());
+  await F.dugme('Maç ayarı'); await bekle(600); await F.f.evaluate(() => [...document.querySelectorAll('.ist-yan-mac .ist-sekmeler button')].find((x) => x.textContent.trim() === 'Ferhat').click()); await F.f.evaluate(() => { const d = document.querySelector('.ist-yan-mac footer .is-ana'); d?.click(); return !!d; });
+  await bekleKi('Volkan’da kart', async () => /maçı başlattı|Süren maç/.test(await V.yazi('.bs-suren')), 9000); await V.f.evaluate(() => { const d = document.querySelector('.bs-suren'); d?.click(); return !!d; }); await bekle(2500); await F.p.focus('iframe'); await V.p.focus('iframe');
+  await F.at(60); await bekle(700); await F.dugme('Davet et'); await bekle(400); await F.f.evaluate(() => [...document.querySelectorAll('.is-davet button')].find((x) => x.textContent.trim() === 'İzleyici davet et')?.click());
   await F.f.waitForSelector('.is-davetiye img', { timeout: 15000 }); const adres = await F.p.evaluate(() => window.__davet?.()); await F.dugme('Maça dön');
   const telefon = async (ad, t) => {
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage(); p.on('pageerror', (e) => { say.yanlis++; console.log('HATA telefon', e.message); });
@@ -14,21 +14,18 @@ try {
   const hazir = (p, m) => p.evaluate((x) => [...document.querySelectorAll('.iz-mesaj > div button')].find((d) => d.textContent === x).click(), m);
   const yaz = async (p, m) => { await p.fill('.iz-mesaj input', m); await p.click('.iz-mesaj button[type=submit]'); await bekle(400); return p.evaluate(() => document.querySelector('.iz-mesaj [role=status]').innerText); };
   const ada = await telefon('Ada', 'ferhat'), mert = await telefon('Mert', 'volkan'), can = await telefon('Can', 'ferhat');
-  olc('uyarı yazısı', await ada.evaluate(() => document.querySelector('.iz-mesaj [role=status]').innerText), 'Mesajın adınla maç ekranında görünür.'); await bekle(5000);
-  await hazir(ada, 'Haydi Ferhat'); const s1 = await bekleKi('Ferhat’ta baloncuk', async () => /Ada Haydi Ferhat/.test(await F.yazi('.bl'))); await bekleKi('Volkan’da baloncuk', async () => /Ada Haydi Ferhat/.test(await V.yazi('.bl')), 9000); console.log('mesajın maç ekranına gelmesi (ms)', s1);
-  await hazir(mert, 'Ohooo'); olc('elle yazılan', await yaz(can, 'Kadıköy’den selam, bu leg senin'), 'Gönderildi.'); await bekleKi('baloncuk', async () => /Can/.test(await F.yazi('.bl'))); await bekle(900); await F.cek('1-baloncuk'); await V.cek('1-baloncuk-volkan');
-  await ada.evaluate(() => document.querySelector('.iz-harita').scrollIntoView({ block: 'end' })); await bekle(300); await ada.screenshot({ path: `${KL}/2-izleyici.png` });
-  const ara = await F.f.evaluate(() => { const g = document.querySelector('.bl-alan').getBoundingClientRect(), k = [...document.querySelectorAll('.mc-kalan, .mc-orta strong, .mc-tuslar')].map((e) => e.getBoundingClientRect().top); return Math.min(...k) - g.bottom; }); olc('baloncuk alanı skora girmez', ara >= 0, true); console.log('skorla ara (px)', ara);
-  await bekle(6500); olc('baloncuk dağıldı', await F.var('.bl li'), false);
-  olc('süzgeç', await yaz(mert, 'siktir git'), 'Gönderilemedi.'); olc('bağlantı', await yaz(mert, 'gel bak site.com'), 'Bağlantı, telefon ve e-posta yazılamaz.'); await bekle(3000); olc('uygunsuz mesaj görünmez', await F.var('.bl li'), false);
-  // susturma: baloncuğa dokun
-  await hazir(can, 'Bravo'); await bekleKi('Can baloncuk', async () => /Can Bravo/.test(await V.yazi('.bl'))); await bekle(700);
-  await V.f.evaluate(() => [...document.querySelectorAll('.bl li')].find((x) => /Can/.test(x.innerText)).querySelector('.bl-ic').click()); await bekle(300); await V.cek('3-sustur'); await V.dugme('Sustur'); await bekle(600); olc('baloncuk gitti', /Can/.test(await V.yazi('.bl')), false);
-  await bekle(8500); olc('susturulan', await yaz(can, 'Duyuyor musun'), 'Gönderilemedi.');
-  await F.dugme('İzleyiciler'); await bekle(2600); await F.cek('4-liste'); olc('listede', await F.yazi('.iz-liste'), /Can.*Sesini aç/); await F.dugme('Mesajları kapat'); await bekle(3200);
+  olc('uyarı yazısı', await ada.evaluate(() => document.querySelector('.iz-mesaj [role=status]').innerText), 'Mesajın adınla maç ekranında ve maçın sohbetinde kalır.'); await bekle(5000);
+  await hazir(ada, 'Haydi Ferhat'); const s1 = await bekleKi('Ferhat’ta sohbette', async () => /Ada.*Haydi Ferhat/.test(await F.yazi('.sh ol'))); await bekleKi('Volkan’da sohbette', async () => /Ada.*Haydi Ferhat/.test(await V.yazi('.sh ol')), 9000); console.log('mesajın maç ekranına gelmesi (ms)', s1);
+  await hazir(mert, 'Ohooo'); olc('elle yazılan', await yaz(can, 'Kadıköy’den selam, bu leg senin'), 'Gönderildi.'); await bekleKi('arka arkaya gelenler birbirini silmez', async () => /Ada.*Haydi Ferhat.*Mert.*Ohooo.*Can.*Kadıköy/.test(await F.yazi('.sh ol'))); await bekle(900); await F.cek('1-sohbet'); await V.cek('1-sohbet-volkan');
+  olc('sohbet skora girmez', await F.f.evaluate(() => { const g = document.querySelector('.sh').getBoundingClientRect(); return [...document.querySelectorAll('.mc-kalan, .mc-orta strong, .mc-tuslar')].every((e) => { const r = e.getBoundingClientRect(); return Math.min(r.right, g.right) - Math.max(r.left, g.left) < 2 || Math.min(r.bottom, g.bottom) - Math.max(r.top, g.top) < 2; }); }), true);
+  olc('süzgeç', await yaz(mert, 'siktir git'), 'Gönderilemedi.'); olc('bağlantı', await yaz(mert, 'gel bak site.com'), 'Bağlantı, telefon ve e-posta yazılamaz.'); await bekle(3000); olc('uygunsuz mesaj görünmez', /siktir|site\.com/.test(await F.yazi('.sh ol')), false);
+  // çok mesaj: yukarı kaydıran okurken yerinden oynamaz, düğmeyle dibe iner
+  await bekle(6000); for (let t = 0; t < 4; t++) { for (const [p, m] of [[ada, 'Bravo'], [mert, 'Haydi Volkan'], [can, 'Alkış']]) await hazir(p, m); await bekle(9000); } await bekleKi('on beş mesaj', async () => (await F.f.$$('.sh ol li')).length === 15);
+  const kaydi = await F.f.evaluate(() => { const k = document.querySelector('.sh ol'); k.scrollTop = 0; return k.scrollHeight > k.clientHeight; }); olc('liste taşıyor', kaydi, true); if (kaydi) { await bekle(9000); await hazir(can, 'Son ok'); if ((await bekleKi('yeni mesaj düğmesi', async () => /yeni mesaj/.test(await F.yazi('.sh-asagi')))) === -1) { console.log('   ', await F.f.evaluate(() => { const k = document.querySelector('.sh ol'); return [k.scrollTop, k.scrollHeight, k.clientHeight, k.children.length, k.innerText.slice(-80)].join(' | '); }), await can.evaluate(() => document.querySelector('.iz-mesaj').innerText.slice(-160))); await F.cek('hata-kaydir'); } olc('okuyan yerinde kalır', await F.f.evaluate(() => document.querySelector('.sh ol').scrollTop), 0); await F.f.click('.sh-asagi'); await bekle(300); olc('dibe indi', await F.f.evaluate(() => { const k = document.querySelector('.sh ol'); return k.scrollHeight - k.scrollTop - k.clientHeight < 4; }), true); }
+  // sayfa yenilenince bütün mesajlar durur
+  await bekle(7000); const say1 = (await F.f.$$('.sh ol li')).length; await F.p.reload(); await F.hazir(); await bekleKi('maça döndü', () => F.var('.mc'), 15000); await bekleKi('mesajlar duruyor', async () => (await F.f.$$('.sh ol li')).length === say1); olc('eskiler yeniden büyümez', await F.var('.sh li.is-buyuk'), false);
+  // susturma ve kapatma: izleyiciler listesinden
+  await F.f.click('.sh-kim'); await bekle(2600); await F.dugme('Can: sustur'); await bekle(600); await F.cek('4-liste'); olc('listede', await F.yazi('.iz-liste'), /Can.*Sesini aç/); await bekle(6000); olc('susturulan', await yaz(can, 'Duyuyor musun'), 'Gönderilemedi.'); await F.dugme('Mesajları kapat'); await bekle(3200);
   olc('izleyicide kapalı', await ada.evaluate(() => document.body.innerText), /Mesajlar şu an kapalı/); await F.dugme('Mesajları aç'); await F.dugme('Can: sesini aç'); await bekle(3000); await F.dugme('Maça dön'); olc('izleyicide yeniden açık', await ada.evaluate(() => !!document.querySelector('.iz-mesaj')), true);
-  if (!TEL) {
-    await F.dugme('Televizyon modu'); await bekle(1200); await hazir(ada, 'Son ok'); await hazir(mert, 'Haydi Volkan'); await hazir(can, 'Bravo'); await bekleKi('televizyonda', async () => (await F.f.$$('.bl li')).length >= 3); await bekle(900); await F.cek('5-tv');
-  }
 } catch (e) { say.yanlis++; console.log('HATA', e.stack); }
 await kapat();

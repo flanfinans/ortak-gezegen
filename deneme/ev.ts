@@ -13,6 +13,7 @@ import {
 import { AD, SIMGE_SECIMI, denemeVerisi, hamleEkle, macKur, otoAl, type Alan } from './veri';
 import type { Dokum } from '../src/ortak/istanbul/dokum';
 import { ORNEK_OLAYLAR, ornekHava } from './olaylar';
+import { okDuzelt, type Degisiklik, type EkCevap, type EkIs } from '../src/ortak/istanbul/ek';
 import type { HavaDTO } from '../src/ortak/istanbul/hava';
 
 const sorgu = new URLSearchParams(location.search);
@@ -109,15 +110,23 @@ const OKUYAN = new Set(['plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 
 async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
   if (eskiPanel && (ad.startsWith('istanbul-') || ad.startsWith('canli-'))) throw new Error('Bu işleme izin yok.');
   if (kopuk) throw new Error('Bağlantı yok.');
+  if (ad === 'canli-yaz') { const o = v.o as EkIs, y = { simdi: saat(), ek: true as const, ok: true }; if (o.t === 'degisiklikler') return { ...y, degisiklikler: [...(alan.degisiklikler ?? [])].reverse() }; if (o.t === 'ok-duzelt') return paylasim ? (islemSirasi = islemSirasi.then(() => paylasarak(ad, v), () => paylasarak(ad, v))) : okDuzeltDeneme(o); if (!denemeAnahtari && (o.t === 'sohbet' || o.t === 'sohbet-maclar')) return { ...y, l: [], sil: [], maclar: [] }; }
   if (ad.startsWith('canli-')) return odaIste({ ne: ad, ...v });
   if (paylasim && !OKUYAN.has(ad)) return (islemSirasi = islemSirasi.then(() => paylasarak(ad, v), () => paylasarak(ad, v)));
   const c = await islemYap(ad, v); if (ad === 'dart-mac' && denemeAnahtari) await odaIste({ ne: 'kayit', b: Date.parse(String(v.baslangic)) }); return c;
 }
 let islemSirasi: Promise<unknown> = Promise.resolve();
+/** Kimin neyi değiştirdiği (gerçekte veritabanı yazar) */
+function kaydaGec(tur: Degisiklik['tur'], b: number | null, eski: Degisiklik['eski'], yeni: Degisiklik['yeni']) { const l = (alan.degisiklikler ??= []); l.push({ id: l.length + 1, an: saat(), kim: BEN, tur, b, eski, yeni }); }
+function okDuzeltDeneme(o: Extract<EkIs, { t: 'ok-duzelt' }>): EkCevap {
+  const y = { simdi: saat(), ek: true as const, ok: true }, h = alan.hamleler.find((x) => x.tur === 'dokum' && Date.parse(x.baslangic ?? '') === o.b); if (!h || !alan.maclar.some((m) => Date.parse(m.baslangic) === o.b)) return { ...y, ok: false, neden: 'yok' };
+  const eski = (h.veri as Dokum).l[o.o]?.[1] ?? null, d = okDuzelt(h.veri as Dokum, o.o, o.ok); if (typeof d === 'string') return { ...y, ok: false, neden: d }; if (JSON.stringify(d) === JSON.stringify(h.veri)) return y; h.veri = d; kaydaGec('ok-duzelt', o.b, { o: o.o, ok: eski }, { o: o.o, ok: o.ok }); kay++; degisti(); return y;
+}
 async function paylasarak(ad: string, v: Record<string, unknown>): Promise<unknown> {
   islemde = true; try { for (let i = 0; i < 6; i++) { await alanOku(); const c = await islemYap(ad, v); if (await alanYaz()) { if (ad === 'dart-mac') await odaIste({ ne: 'kayit', b: Date.parse(String(v.baslangic)) }); return c; } } throw new Error('Yazılamadı, tekrar dene.'); } finally { islemde = false; }
 }
 async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown> {
+  if (ad === 'canli-yaz') return okDuzeltDeneme(v.o as Extract<EkIs, { t: 'ok-duzelt' }>); // ötekiler odaya gider
   switch (ad) {
     case 'yapi-ekle': yapilar = [...yapilar, { id: `y${surum}`, tur: metin(v.tur, 20), renk: metin(v.renk, 7), ad: metin(v.ad, 24), aci: Number(v.aci), uzaklik: Number(v.uzaklik), kim: AD[BEN], benim: true, zaman: simdiIso() } as DurumDTO['yapilar'][number]]; break;
     case 'yapi-sil': yapilar = yapilar.filter((y) => y.id !== v.id); break;
@@ -137,7 +146,7 @@ async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown
       alan.maclar.push(yeni); break;
     }
     case 'dart-seri-odendi': alan.seriler = alan.seriler.map((s) => (s.id === v.id ? { ...s, odendi: v.odendi === true, odemeTarihi: v.odendi ? simdiIso() : null, odeyen: AD.ferhat } : s)); break;
-    case 'dart-sil': alan.maclar = alan.maclar.map((m) => (m.id === v.id ? { ...m, silindi: v.silindi === true, silen: v.silindi ? AD.ferhat : null, silmeZamani: v.silindi ? simdiIso() : null } : m)); break;
+    case 'dart-sil': { const m = alan.maclar.find((x) => x.id === v.id); if (m) kaydaGec(v.silindi ? 'mac-sil' : 'mac-geri', Date.parse(m.baslangic), null, null); } alan.maclar = alan.maclar.map((m) => (m.id === v.id ? { ...m, silindi: v.silindi === true, silen: v.silindi ? AD.ferhat : null, silmeZamani: v.silindi ? simdiIso() : null } : m)); break;
     case 'sahne-degistir': {
       const anahtar = metin(v.anahtar, 30);
       const b = { anahtar, surum: (sahneBilgi.find((x) => x.anahtar === anahtar)?.surum ?? 0) + 1, degistiren: AD.ferhat, zaman: simdiIso() };

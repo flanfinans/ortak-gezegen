@@ -103,7 +103,7 @@ export async function ortakAlan() {
     try { cevap(...(await isle(i.method, u, govde, ben && HESAP[ben], i.headers.prefer))); } catch (e) { cevap(kod(e, ben), { code: e.code, message: e.message }); }
   });
   s.on('connection', () => { d.baglanti++; }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); d.adres = `http://127.0.0.1:${s.address().port}`;
-  d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
+  d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3, 4]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
   /** Bir oyuncu adına biten maç yazar (dart programının yaptığı gibi) */
   d.say = async (sql, p) => (await db.query(sql, p)).rows; return d;
 }
@@ -115,11 +115,11 @@ export function totp(anahtar, kay = 0) {
 }
 
 /** Panelin kendi app.py'si; hesap: ortak alandaki taraf */
-export async function panelAc({ klasor, alan, hesap, port }) {
+export async function panelAc({ klasor, alan, hesap, port, ek = {}, hazirla }) {
   const depo = mkdtempSync(join(tmpdir(), 'panel-sinama-')), sifre = randomBytes(9).toString('hex'), tuz = randomBytes(16), kodAnahtari = [...randomBytes(32)].map((x) => B32[x & 31]).join('');
   const env = { PATH: process.env.PATH, HOME: depo, PORT: String(port), YEREL_DEPO: depo, PYTHONDONTWRITEBYTECODE: '1', GIRIS_EPOSTA: 'sinama@ornek.invalid', GIRIS_SIFRE_OZETI: `pbkdf2$sha256$1000$${tuz.toString('base64')}$${pbkdf2Sync(sifre, tuz, 1000, 32, 'sha256').toString('base64')}`,
     GIRIS_KOD_ANAHTARI: kodAnahtari, OTURUM_ANAHTARI: randomBytes(16).toString('hex'), AJAN_ANAHTARI_OZETI: createHash('sha256').update(randomBytes(16)).digest('hex'), HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', NO_PROXY: '127.0.0.1,localhost',
-    ...(alan ? { ORTAK_ALAN_URL: alan.adres, ORTAK_ALAN_ANAHTAR: alan.anahtar, ORTAK_ALAN_EPOSTA: hesap, ORTAK_ALAN_SIFRE: alan.hesaplar[hesap] } : {}) };
+    ...(alan ? { ORTAK_ALAN_URL: alan.adres, ORTAK_ALAN_ANAHTAR: alan.anahtar, ORTAK_ALAN_EPOSTA: hesap, ORTAK_ALAN_SIFRE: alan.hesaplar[hesap] } : {}), ...ek }; hazirla?.(depo);
   const s = spawn('python3', ['app.py'], { cwd: klasor, env, stdio: ['ignore', 'pipe', 'pipe'] }), p = { kok: `http://127.0.0.1:${port}`, gunluk: '', cerez: '', env, pid: s.pid };
   s.stdout.on('data', (x) => { p.gunluk += x; }); s.stderr.on('data', (x) => { p.gunluk += x; }); for (let i = 0; !/paneli açık/.test(p.gunluk); i++) { if (i > 100) throw new Error(`panel açılmadı: ${p.gunluk.slice(0, 600)}`); await bekle(100); }
   p.kapat = () => s.kill(); p.girisBilgisi = () => ({ eposta: env.GIRIS_EPOSTA, sifre, kod: totp(kodAnahtari) });

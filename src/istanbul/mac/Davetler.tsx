@@ -36,7 +36,7 @@ export function DavetListesi({ d, onGir, onKapat }: { d: Davetler; onGir: (izle:
     <section className="dv" ref={kutu} tabIndex={-1} aria-label="Davetler" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onKapat(); } }}>
       <header><h2>Davetler</h2><button type="button" onClick={onKapat}>Kapat</button></header>
       {!d.ortak.bagli && <p className="dv-uyari">Bağlantı koptu, yeniden deneniyor.</p>}
-      {!d.satirlar.length && <p className="dv-bos">Açık davet yok. İstanbul’da “Canlı maç”tan maç başlatınca burada görünür.</p>}
+      {!d.satirlar.length && <p className="dv-bos">Açık davet yok. “Başlat”a basınca süren maç burada görünür.</p>}
       <ul>{d.satirlar.map((s) => (
         <li key={s.id} className={s.acik ? '' : 'is-kapali'}>
           <Isaret kim={s.acan} buyuk /><div><b>{s.baslik}</b><small>{neZaman(s.an, an)} · <Skor s={s} /></small><small className="dv-durum">{s.durum}</small>{s.karsi && <small>{s.karsi}</small>}</div>

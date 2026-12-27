@@ -143,6 +143,9 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
 - İkinci yayınla cevaba eklenenler (sunucu olduğu gibi aktarır): `davet` (öbür panel gezegendeyken de görünen çağrı), `duz` (son düzeltme; öbür ekranda haber ve "Geri al"),
   maçın içinde `m` (maç başı: Büyük Maç, düellolar, özel leg), `panel` (kimin paneli açık). Yeni işler: `sira`, `son-diger`, `duzelt-geri`, `bas-oy`, `teklif`, `teklif-sil`, `itiraz`, `ozel`. Eski panel bilmediği alanı yok sayar.
 - Tablo ve işlevler kurulu değilse ya da sunucu bu üç işlemi bilmiyorsa `canli` bildirilmez; maç hazırlığında yalnız "Tek ekrandan" kalır.
+- **Dördüncü yayın (`yayin/istanbul-4.sql`).** Panelde yeni işlem gerekmez. Cevapta `v: 4` varsa yeni işler açılır (`s` hep 2 kalır; panel sunucusu yalnız 2'yi tanır). Cevaba `plan` (sıradaki maç),
+  maçın içine `ok` (süren turun okları) ve `yak` (bitiren oku bilinmeyen leg'ler) eklendi. `canli-yaz` ile giden yeni işler: `oklar`, `kip: 'tek'`; maça bağlı olmayanlar `mac: 1, n: 0` ile:
+  `sohbet`, `sohbet-maclar`, `sohbet-sil`, `ok-duzelt`, `degisiklikler` (`src/ortak/istanbul/ek.ts`). Sunucu hepsini olduğu gibi aktarır.
 
 ### Skoru ekrandan okuma (yetenek: `ekran-oku`, `kopru-ev.ts` kendisi bildirir)
 
@@ -154,6 +157,9 @@ güvenli adres) yetenek bildirilir; telefonda ve eski panelde bildirilmez, seçe
 | `{ is: 'ac', ref }` | kullanıcıya pencere seçtirir, yerleri doğrulatır, okumaya başlar |
 | `{ is: 'ref', ref, ara? }` | oyunun bildiği skor; okuyucu her turu buna göre denetler. `ara`: arada tuşla giriş vardı |
 | `{ is: 'ayar' }` · `{ is: 'kapat' }` | yeniden ayarla · paylaşımı bitir |
+| `{ is: 'leg' }` | "Evet, aynı leg": ekrandaki leg sayısı oyundakinden farklı olsa da okuma sürer (eski panel bu soruyu hiç sormaz) |
+
+`soru` olayında iki isteğe bağlı alan: `ekran` (süren turun başındaki kalanlar ve sıra; varsa oyun "Ekrandaki skoru al" düğmesini gösterir) ve `eksik` (ekranda bizden fazla görünen leg'ler).
 | `{ is: 'tahta', ac, resim }` | izleyicilere tahta: açık mı, görüntü de gitsin mi (kapalıyken yalnız ok adları) |
 
 Ev sahibi modüle yalnız `ekran-olay` gönderir (`OtoOlay`: ok, tur, düzeltme, geri alma, oyun, koptu, döndü, soru, sıra). Görüntü modüle hiç gelmez,

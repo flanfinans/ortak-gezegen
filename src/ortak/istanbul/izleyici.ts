@@ -9,6 +9,8 @@
  */
 import { ORANLAR, SEMTLER, SIMGELER, taraf, type Taraf } from './kurallar';
 import { macAc, macHesapla, type MacDurumu, type No, type SiraOlayi } from './mac';
+import { canliHesap } from './canli';
+import { EK, type SohbetMesaji } from './ek';
 
 export const KOD = /^[A-Za-z0-9_-]{22}$/;
 export const IZLEYICI = { azamiSaat: 12, yayinAzami: 14_000, olayAzami: 900,
@@ -45,7 +47,7 @@ export type Adlar = Record<Taraf, string[]>;
 export type IzleyenKisi = { n: number; ad: string; taraf: Taraf; geldi: number; /** en az 60 saniye aradan sonra dönüş */ donus: number | null; /** son görülme; çıktıysa çıkış anı */ son: number; burada: boolean; /** sayfayı kapatarak çıktı (ses kesilmesiyle değil) */ acik: boolean; /** oyuncular susturdu */ sus?: boolean };
 /** İzleyici mesajı: no artan numara · yas ms · n: yazanın numarası (yalnız oyunculara gider, susturmak için) */
 export type Mesaj = { no: number; ad: string; t: Taraf; y: string; yas: number; n?: number };
-export type MesajEki = { /** oyuncular mesajları kapattı */ kapali: boolean; l: Mesaj[] };
+export type MesajEki = { /** oyuncular mesajları kapattı */ kapali: boolean; l: Mesaj[]; /** arada silinen olduysa duran mesajların sıraları */ duran?: number[] };
 export type Izleyen = { simdi: number; toplam: number; enCok: number; /** adını yazmamış, şu an bakan */ bakan: number; kisiler: IzleyenKisi[]; /** yalnız maç bitince: sonuna kadar kalanlar */ kaldi: string[] | null };
 /** İleri tarihli davetiye: maç başlayınca aynı bağlantıyla o maçın davetine dönüşür */
 export type Plan = { id: number; saat: number; final: boolean; acan: Taraf; baglanti: string };
@@ -121,8 +123,8 @@ export const SEC_METNI: Record<SecNeden, string> = {
 };
 
 // ---------------------------------------------------------------- mesaj
-/** harf · iki mesaj arası · dakikada kişi başına ve toplam · ekranda en çok bekleme · saklama (maç boyunca bile bir saatten eskisi durmaz) */
-export const MESAJ = { uzunluk: 60, ara: 8_000, dakikada: 5, toplam: 120, bekleme: 15_000, saklama: 3_600_000 };
+/** harf · iki mesaj arası · dakikada kişi başına ve toplam. Mesajlar maçın sohbetinde kalır; sayfaya son 20'si gider */
+export const MESAJ = { uzunluk: 60, ara: 8_000, dakikada: 5, toplam: 120 };
 export const HAZIR_MESAJ = ['Haydi Ferhat', 'Haydi Volkan', 'Bravo', 'Ohooo', 'Alkış', 'Son ok'];
 /** Her yerde · kelime başında (Türkçe ekler sona gelir) · yalnız tek başına kelime · harfleri bitişik yazılınca. Aynı listeler SQL'de: ortak_istanbul_mesaj_nedeni */
 const M_HER = liste('orospu pezevenk serefsiz gotveren amcik kahpe kaltak surtuk hastir fuck nigger hitler porno vajina yavsak dangalak gerizekali embesil');
@@ -153,6 +155,8 @@ export class IzleyiciOdasi {
   private n = 0;
   private planlar: { id: number; kod: string; gorsel: string; acan: Taraf; saat: number; final: boolean; yatay: string | null; dikey: string | null }[] = [];
   private gorseller = new Map<GorselAd, { veri: string; an: number }>();
+  /** Maçların kalıcı sohbeti (yayin/istanbul-4.sql → ortak_istanbul_sohbet) */
+  private arsiv: (SohbetMesaji & { b: number; silen: Taraf | null })[] = [];
   private azami(d: Davet) { return Math.max(d.acildi + IZLEYICI.azamiSaat * 3_600_000, d.saat === null ? 0 : d.saat + IZLEYICI.saatSonrasi); }
   constructor(private a: OdaAyar) {}
   private acik(d: Davet) { return !d.iptal && this.a.saat() < d.kapanir; }
@@ -207,8 +211,8 @@ export class IzleyiciOdasi {
   /** İki oyuncu da kapatıp açabilir */
   tahtaAyar(dur: unknown) { const d = this.son(); if (!d || typeof dur !== 'boolean') return false; d.tahtaKapali = dur; const e = this.tahtaSu(d); if (dur && e?.veri) d.tahta = e.ok.length ? { ...e, no: ++this.n, veri: null } : null; return true; }
   private mesajlar(d: Davet, oyuncu: boolean): MesajEki {
-    const t = this.a.saat(); d.mesaj = d.mesaj.filter((m) => t - m.an < MESAJ.saklama); if (d.mesajKapali) return { kapali: true, l: [] };
-    return { kapali: false, l: d.mesaj.flatMap((m) => { const i = d.izleyici.find((x) => x.n === m.n); return i && !i.sus && t - m.an < MESAJ.bekleme ? [{ no: m.no, ad: i.ad, t: i.taraf, y: m.y, yas: t - m.an, ...(oyuncu ? { n: i.n } : {}) }] : []; }).slice(-20) };
+    const t = this.a.saat(); if (d.mesajKapali) return { kapali: true, l: [] };
+    return { kapali: false, l: d.mesaj.flatMap((m) => { const i = d.izleyici.find((x) => x.n === m.n); return i && !i.sus ? [{ no: m.no, ad: i.ad, t: i.taraf, y: m.y, yas: t - m.an, ...(oyuncu ? { n: i.n } : {}) }] : []; }).slice(-20) };
   }
   /** n: o izleyiciyi sustur ya da sesini aç · n yok: bütün mesajları kapat ya da aç */
   mesajAyar(n: unknown, dur: unknown) { const d = this.son(); if (!d || typeof dur !== 'boolean') return false; if (n === null || n === undefined) { if (d.mesajKapali !== dur) { d.mesajKapali = dur; d.surum++; } return true; } const i = d.izleyici.find((x) => x.n === n); if (i) i.sus = dur; return !!i; }
@@ -230,6 +234,14 @@ export class IzleyiciOdasi {
   }
   /** Maçın dökümüne yazılacak seçimler: yalnız o maça bağlı, iptal edilmemiş davetten */
   secimler(baslangic: number): { i: Sayi; a: Adlar } | null { const d = this.l.find((x) => x.b === baslangic && !x.iptal); return d && d.izleyici.length ? { i: this.sayi(d), a: this.adlar(d) } : null; }
+
+  // —— kalıcı sohbet: iki oyuncu okur, ikisi de siler
+  sohbet(b: number, son = 0): { l: SohbetMesaji[]; sil: number[] } {
+    const l = this.arsiv.filter((m) => m.b === b); return { l: l.filter((m) => !m.silen && m.no > son).slice(-EK.mesaj).map(({ b: _b, silen: _s, ...m }) => m), sil: l.filter((m) => m.silen).slice(-EK.silinen).map((m) => m.no) };
+  }
+  sohbetMaclar() { const y = new Map<number, number>(); for (const m of this.arsiv) if (!m.silen) y.set(m.b, (y.get(m.b) ?? 0) + 1); return [...y].map(([b, n]) => ({ b, n })).sort((p, q) => q.b - p.b); }
+  /** Seyirciden de kalkar. Silinen mesaj döner (değişiklik kaydı için) */
+  sohbetSil(kim: Taraf, no: unknown) { const m = this.arsiv.find((x) => x.no === no && !x.silen); if (!m) return null; m.silen = kim; for (const d of this.l) d.mesaj = d.mesaj.filter((x) => x.no !== no); return m; }
 
   private burada(i: Izleme) { return i.cikti === null && this.a.saat() - i.son < IZLEYICI.sessiz; }
   private izleyen(d: Davet): Izleyen {
@@ -260,7 +272,7 @@ export class IzleyiciOdasi {
     const o = await this.a.ozet(kimlik), t = this.a.saat(), i = d.izleyici.find((x) => x.kimlik === o); if (!d.yayin || d.bitti) return red('mac-yok'); if (d.mesajKapali) return red('kapali'); if (!i) return red('secilmedi');
     const m = mesajDenetle(metin); if ('neden' in m) return red(m.neden); if (i.sus) return red('uygunsuz');
     const son = d.mesaj.filter((x) => t - x.an < 60_000), benim = son.filter((x) => x.n === i.n); if (benim.length >= MESAJ.dakikada || benim.some((x) => t - x.an < MESAJ.ara)) return red('hizli'); if (son.length >= MESAJ.toplam) return red('kalabalik');
-    d.mesaj.push({ no: ++this.n, n: i.n, y: m.y, an: t }); return { ok: true };
+    d.mesaj.push({ no: ++this.n, n: i.n, y: m.y, an: t }); const h = canliHesap(d.yayin.ba, d.yayin.e); this.arsiv.push({ no: this.n, ad: i.ad, t: i.taraf, y: m.y, an: t, l: h && [h.skor[1], h.skor[2]], b: d.yayin.b, silen: null }); return { ok: true };
   }
   async sec(kod: unknown, kimlik: unknown, ad: unknown, t: unknown): Promise<{ ok: true } | { ok: false; neden: SecNeden }> {
     const d = await this.bul(kod); if (!d) return { ok: false, neden: 'davet-yok' };
@@ -290,4 +302,4 @@ export class GelenGidenIzci {
   }
 }
 const kisiler = (l: string[]) => (l.length === 1 ? l[0] : l.length === 2 ? `${l[0]} ve ${l[1]}` : `${l[0]} ve ${l.length - 1} kişi`);
-export const gelenGidenYazi = (tur: keyof GelenGiden, l: string[]) => `${kisiler(l)} ${{ geldi: l.length === 1 ? 'izlemeye geldi' : 'geldi', dondu: 'geri geldi', cikti: 'çıktı' }[tur]}`;
+export const gelenGidenYazi = (tur: keyof GelenGiden, l: string[]) => `${kisiler(l)} ${{ geldi: 'izliyor', dondu: 'geri geldi', cikti: 'çıktı' }[tur]}`;

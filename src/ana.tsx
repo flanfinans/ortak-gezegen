@@ -24,6 +24,8 @@ import { DunyaDurumu, type DunyaDurum } from './arayuz/DunyaDurumu';
 import { Istanbul } from './istanbul/arayuz/Istanbul';
 import { girisIzi, kartiBosalt, telefonMu } from './ortak/telefon';
 import { useOrtak } from './istanbul/mac/useOrtak';
+import { useOkuyucu } from './istanbul/mac/okuyucu';
+import { useArkaKayit } from './istanbul/mac/arka';
 import { DavetKarti, DavetListesi, useDavetler } from './istanbul/mac/Davetler';
 import './stiller.css';
 
@@ -230,7 +232,7 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
   const az = !!ev.azHareket || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [asama, setAsama] = useState<Asama>(() => (istVar && yerelBellek.oku('ist-ac') === '1' ? 'sehir' : 'yok')), [bulut, setBulut] = useState<{ kapali: boolean; gece: boolean } | null>(null), [ilerleme, setIlerleme] = useState<number | null>(null), [dunyaVar, setDunyaVar] = useState(false), [ayarNo, setAyarNo] = useState(0), [ozet, setOzet] = useState('');
   // Ortak canlı maç burada yoklanır: davet gezegendeyken, İstanbul kapalıyken de görünür
-  const ben = ev.ben.trim().toLocaleLowerCase('tr') === 'volkan' ? 'volkan' as const : 'ferhat' as const, ortak = useOrtak(ben, istVar), [macta, setMacta] = useState(false), davetler = useDavetler(ortak, ben, macta), [davetAcik, setDavetAcik] = useState(false), [giris, setGiris] = useState<{ id: number; izle: boolean } | null>(null);
+  const ben = ev.ben.trim().toLocaleLowerCase('tr') === 'volkan' ? 'volkan' as const : 'ferhat' as const, ortak = useOrtak(ben, istVar), [macta, setMacta] = useState(false), [yazar, setYazar] = useState(false), okuyucu = useOkuyucu(ortak, ben), arka = useArkaKayit(ortak, ben, !yazar), mactaKoy = useCallback((v: boolean, y: boolean) => { setMacta(v); setYazar(y); }, []), davetler = useDavetler(ortak, ben, macta), [davetAcik, setDavetAcik] = useState(false), [giris, setGiris] = useState<{ id: number; izle: boolean } | null>(null);
   const istanbul = asama === 'yukle' || asama === 'sehir' || asama === 'kapan', kisayol = useRef<HTMLButtonElement>(null), odakla = useRef(false);
   useEffect(() => { motor.current?.duraklat(istanbul); }, [istanbul]);
   useEffect(() => { if (!telefonMu()) return; if (asama === 'kapan') { girisIzi.bitir(); return; } if (asama !== 'sehir') return; const z = setTimeout(() => girisIzi.bitir(), 25_000); return () => clearTimeout(z); }, [asama]);
@@ -299,7 +301,7 @@ function Uygulama({ ev, ilkAyar }: { ev: EvBilgi; ilkAyar: SahneAyar }) {
         <div className="og-davet"><button type="button" className="ok-dugme og-davet-ac" aria-pressed={davetAcik} onClick={() => setDavetAcik(!davetAcik)}>Davetler{davetler.sayi > 0 && <em>{davetler.sayi}</em>}</button>{davetAcik && <DavetListesi d={davetler} onGir={davetGir} onKapat={() => setDavetAcik(false)} />}</div>
         {!davetAcik && <div className="og-davet-kart"><DavetKarti d={davetler} onGir={davetGir} /></div>}
       </>}
-      {istanbul && <Istanbul ev={ev} ortak={ortak} davetler={davetler} giris={giris} onMacta={setMacta} gece={bulut?.gece} onKapat={sehirdenDon} onAcilis={acilis} />}
+      {istanbul && <Istanbul ev={ev} ortak={ortak} okuyucu={okuyucu} arka={arka} davetler={davetler} giris={giris} onMacta={mactaKoy} gece={bulut?.gece} onKapat={sehirdenDon} onAcilis={acilis} />}
       {bulut && <Bulutlar kapali={bulut.kapali} gece={bulut.gece} az={az} ilerleme={asama === 'yukle' ? ilerleme : null} onKapandi={kapandi} onAcildi={() => setBulut(null)} />}
       {ayarAcik && !dartAcik && asama === 'yok' && <SahneAyarlari onKapat={() => setAyarAcik(false)} />}
       {dartAcik && <DartSkor onKapat={() => setDartAcik(false)} onKaydedildi={() => k.tazele()} />}

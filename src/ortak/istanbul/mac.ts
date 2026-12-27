@@ -2,7 +2,7 @@
  * Canlı maç: ortak olay biçimi ve ondan hesaplanan skor. Skor nereden gelirse gelsin (elle giriş, simülatör, ileride başka bir
  * kaynak) yalnız bu olayları üretir; ekran, izleyici sayfası ve sunucu aynı işlevle okur. Ekrana ve ağa bağlı kod içermez.
  */
-import { TUR_PUANLARI, UC_DOUBLE, UC_TRIPLE, dokumAc, enAzOk, macBasiAc, type Dokum, type MacBasi, type OzelAtis } from './dokum';
+import { TUR_PUANLARI, UC_DOUBLE, UC_TRIPLE, dokumAc, enAzOk, macBasiAc, yaklasikLegler, type Dokum, type MacBasi, type OzelAtis } from './dokum';
 import { an } from './kurallar';
 
 export const MAC_HEDEF = 5, SERI_HEDEF_MAC = 5, BASLANGIC_PUANI = 501;
@@ -11,8 +11,8 @@ export type MacOlayi =
   | { tur: 'mac-basladi'; zaman: number; oyuncular: [string, string]; baslayan: No; puan: number }
   /** bir atış turu (3 ok); oklar varsa "T20", "D16", "25", "BULL", "0" biçiminde */
   | { tur: 'atis'; zaman: number; oyuncu: No; puan: number; oklar?: string[] }
-  /** ok: turun kaçıncı okunda bitti */
-  | { tur: 'oyun-bitti'; zaman: number; oyuncu: No; ok: 1 | 2 | 3 }
+  /** ok: turun kaçıncı okunda bitti · yak: kesin bilinmiyor, üçüncü ok sayıldı */
+  | { tur: 'oyun-bitti'; zaman: number; oyuncu: No; ok: 1 | 2 | 3; yak?: true }
   | { tur: 'mac-bitti'; zaman: number; oyuncu: No }
   /** son atış turunu geri alır */
   | { tur: 'duzeltme'; zaman: number }
@@ -23,8 +23,8 @@ export type MacOlayi =
   /** son tur üç double (d) ya da üç triple (t) idi */
   | { tur: 'ozel'; zaman: number; x: 'd' | 't' };
 
-export type Istatistik = { puan: number; ok: number; yuz: number; yuzKirk: number; yuzSeksen: number; bitisler: number[]; tekOk: number };
-export type Oyun = { baslayan: No; ok: 0 | 1 | 2 | 3; turlar: [No, number][]; kazanan: No | null };
+export type Istatistik = { puan: number; ok: number; yuz: number; yuzKirk: number; yuzSeksen: number; bitisler: number[]; tekOk: number; /** ortalama yaklaşık: en az bir bitiren ok kesin bilinmiyor */ yak?: true };
+export type Oyun = { baslayan: No; ok: 0 | 1 | 2 | 3; turlar: [No, number][]; kazanan: No | null; yak?: true };
 export type MacDurumu = {
   basladi: boolean; baslangic: number; bitis: number; oyuncular: [string, string]; puan: number;
   /** [_, oyuncu1, oyuncu2] */ kalan: [number, number, number]; skor: [number, number, number];
@@ -75,7 +75,7 @@ export function macHesapla(l: readonly MacOlayi[]): MacDurumu {
       if (s === 'bitti') d.bekleyen = { oyuncu: o.oyuncu, puan: p, enAz: enAzOk(p) as 1 | 2 | 3 }; else d.sira = digerNo(o.oyuncu);
     } else if (o.tur === 'oyun-bitti') {
       const b = d.bekleyen; if (!b || b.oyuncu !== o.oyuncu || o.ok < b.enAz || o.ok > 3) continue;
-      oy.ok = o.ok; oy.kazanan = b.oyuncu; const i = d.ist[b.oyuncu]; i.ok -= 3 - o.ok; i.bitisler.push(b.puan); if (o.ok === 1) i.tekOk++;
+      oy.ok = o.ok; oy.kazanan = b.oyuncu; const i = d.ist[b.oyuncu]; i.ok -= 3 - o.ok; i.bitisler.push(b.puan); if (o.ok === 1) i.tekOk++; if (o.yak && b.enAz < 3) { oy.yak = true; i.yak = true; }
       d.bekleyen = null; if (++d.skor[b.oyuncu] >= MAC_HEDEF) { d.kazanan = b.oyuncu; d.bitis = o.zaman; } else yeniOyun();
     } else if (o.tur === 'sira' && !d.bekleyen) {
       const i = d.oyunlar.length - 1, n = oy.turlar.length, c = d.cevir.findIndex((q) => q[0] === i && q[1] === n); d.sira = digerNo(d.sira); if (c >= 0) d.cevir.splice(c, 1); else d.cevir.push([i, n]);
@@ -85,11 +85,15 @@ export function macHesapla(l: readonly MacOlayi[]): MacDurumu {
 }
 /** Üç ok ortalaması */
 export const ortalama = (i: Istatistik) => (i.ok ? (i.puan / i.ok) * 3 : 0);
+/** Yaklaşık ortalamanın önüne gelen işaret */
+export const yakIsareti = (i: Istatistik) => (i.yak ? '~' : '');
+/** Bitiren oku kesin bilinmeyen leg'ler */
+export const yakLegler = (d: MacDurumu) => d.oyunlar.flatMap((o, i) => (o.yak && o.kazanan ? [i] : []));
 /** Kayda gidecek döküm (yalnız biten oyunlar) */
 export function dokumYap(d: MacDurumu): Dokum {
   const l = d.oyunlar.filter((o) => o.kazanan).map((o) => [o.baslayan, o.ok, ...o.turlar.map((t) => t[1])]);
-  const c = d.cevir.filter((q) => q[0] < l.length), x = d.ozel.filter((q) => q[0] < l.length);
-  return { s: 1, p: d.puan, l, m: d.bas, ...(c.length ? { d: c } : {}), ...(x.length ? { x } : {}) };
+  const c = d.cevir.filter((q) => q[0] < l.length), x = d.ozel.filter((q) => q[0] < l.length), y = yakLegler(d);
+  return { s: 1, p: d.puan, l, m: d.bas, ...(c.length ? { d: c } : {}), ...(x.length ? { x } : {}), ...(y.length ? { y } : {}) };
 }
 /** Biten maçın dart kaydı ('dart-mac' işleminin alanları; maç değeri dışında) */
 export function macKaydi(d: MacDurumu) {
@@ -146,21 +150,21 @@ export const baslangicAni = (iso: string) => an(iso) / 1000;
 // ---------------------------------------------------------------- yarım maçın saklanması (ev sahibinde en çok 20.000 karakter)
 /** Sıradaki olaylar: tur puanı ≥ 0 · bitiren ok −1…−3 · {t:'sira'} sıra çevrildi · {t:'x'} son tur üç double/triple · eski sürümün fırsat kaydı (atlanır) */
 export type SiraOlayi = number | { t: 'sira' } | { t: 'x'; x: 'd' | 't' } | { t: 'duello' | 'kira'; o: number; a?: string; b?: string };
-export type SaklananMac = { s: 1; b: number; z: number; ad: [string, string]; ba: No; p: number; k: string; e: SiraOlayi[]; m?: MacBasi; u: number };
+export type SaklananMac = { s: 1; b: number; z: number; ad: [string, string]; ba: No; p: number; k: string; e: SiraOlayi[]; m?: MacBasi; u: number; /** bitiren oku kesin bilinmeyen leg'ler */ y?: number[] };
 export function macPaketle(l: readonly MacOlayi[], ek: { k: string; u: number }): SaklananMac | null {
   const e = etkinOlaylar(l), b = e.find((o) => o.tur === 'mac-basladi'); if (!b || b.tur !== 'mac-basladi') return null;
   let z = b.zaman, m: MacBasi | undefined; const y: SiraOlayi[] = [];
   for (const o of e) { if (o.tur === 'atis') y.push(o.puan); else if (o.tur === 'oyun-bitti') { y.push(-o.ok); z = o.zaman; } else if (o.tur === 'sira') y.push({ t: 'sira' }); else if (o.tur === 'ozel') y.push({ t: 'x', x: o.x }); else if (o.tur === 'bas') m = o.bas; }
-  return { s: 1, b: b.zaman, z, ad: b.oyuncular, ba: b.baslayan, p: b.puan, k: ek.k, e: y, ...(m ? { m } : {}), u: ek.u };
+  return { s: 1, b: b.zaman, z, ad: b.oyuncular, ba: b.baslayan, p: b.puan, k: ek.k, e: y, ...(m ? { m } : {}), u: ek.u, ...((q) => (q.length ? { y: q } : {}))(yakLegler(macHesapla(e))) };
 }
 /** Saklanan maçı olaylara açar; bozuksa null */
 export function macAc(v: unknown): MacOlayi[] | null {
   const d = v as SaklananMac | null; if (!d || typeof d !== 'object' || d.s !== 1 || !Number.isFinite(d.b) || !Number.isFinite(d.z) || !Array.isArray(d.e) || d.e.length > 2000 || !Array.isArray(d.ad) || d.ad.length !== 2 || (d.ba !== 1 && d.ba !== 2)) return null;
-  const l: MacOlayi[] = [{ tur: 'mac-basladi', zaman: d.b, oyuncular: [String(d.ad[0]), String(d.ad[1])], baslayan: d.ba, puan: Number(d.p) || BASLANGIC_PUANI }], bas = d.m === undefined ? null : macBasiAc(d.m); if (bas) l.push({ tur: 'bas', zaman: d.b, bas });
+  const l: MacOlayi[] = [{ tur: 'mac-basladi', zaman: d.b, oyuncular: [String(d.ad[0]), String(d.ad[1])], baslayan: d.ba, puan: Number(d.p) || BASLANGIC_PUANI }], bas = d.m === undefined ? null : macBasiAc(d.m); if (bas) l.push({ tur: 'bas', zaman: d.b, bas }); const yak = new Set(yaklasikLegler(d));
   for (const x of d.e) {
     if (typeof x === 'object' && x) { if (x.t === 'sira') l.push({ tur: 'sira', zaman: d.b }); else if (x.t === 'x') l.push({ tur: 'ozel', zaman: d.b, x: x.x }); continue; }
     if (typeof x !== 'number' || !Number.isInteger(x) || x < -3 || x > 180) return null; const m = macHesapla(l);
-    if (x >= 0 && !Object.is(x, -0)) l.push({ tur: 'atis', zaman: d.b, oyuncu: m.sira, puan: x }); else if (m.bekleyen) l.push({ tur: 'oyun-bitti', zaman: d.z, oyuncu: m.bekleyen.oyuncu, ok: -x as 1 | 2 | 3 }); else return null;
+    if (x >= 0 && !Object.is(x, -0)) l.push({ tur: 'atis', zaman: d.b, oyuncu: m.sira, puan: x }); else if (m.bekleyen) l.push({ tur: 'oyun-bitti', zaman: d.z, oyuncu: m.bekleyen.oyuncu, ok: -x as 1 | 2 | 3, ...(yak.has(m.oyunlar.length - 1) ? { yak: true as const } : {}) }); else return null;
   }
   return l;
 }

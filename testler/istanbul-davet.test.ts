@@ -36,9 +36,10 @@ test('birkaç kez çıkıp girmek, ikisinin birden yenilemesi ve kopma hiçbir �
   for (let i = 0; i < 5; i++) { w.f.gor = w.f.ekranda = false; w.v.gor = w.v.ekranda = false; w.s.t += 40 * 60_000; const f = w.kur('ferhat', `fyen${i}`), v = w.kur('volkan', `vyen${i}`); f.gor = v.gor = true; await v.adim(); await f.adim(); assert.deepEqual([f.e(), v.e()], [w.f.e(), w.f.e()]); assert.equal(satir(f)[0].dugme, 'Maça dön'); await yaz(i % 2 ? f : v, { t: 'atis', p: 45 }); await w.f.adim(); assert.equal(w.f.e().length, i + 2); }
   await w.v.adim(); w.v.kop.v = true; for (let i = 0; i < 6; i++) await w.v.adim(); assert.equal(w.v.acik(), true, 'yoklama hatası daveti boşaltmaz'); w.v.kop.v = false; await w.v.adim(); assert.equal(w.v.bagli, true);
 });
-test('altı saat hareketsiz davet kapanır; eski yarım maç varken yeni davet açık olana katılır', async () => {
+test('atış girilmemiş davet altı saatte kapanır; atış girilmiş maç günler sonra da açıktır, başka cihaz kaldığı yerden katılır', async () => {
   const w = dunya(); await w.f.ac(DAVET); await yaz(w.f, { t: 'atis', p: 60 }); w.s.t += 5 * 3_600_000; assert.equal((await w.v.ac(DAVET)).vardi, true); assert.deepEqual(w.v.e(), [60]);
-  w.s.t += 1.1 * 3_600_000; await w.f.adim(); assert.equal(satir(w.f)[0].durum, 'Kapandı: 6 saat kimse oynamadı'); const c = await w.v.ac(DAVET); assert.equal(c.vardi, undefined); await w.f.adim(); assert.equal(w.f.mac!.acan, 'volkan');
+  w.s.t += 50 * 3_600_000; await w.f.adim(); assert.equal(satir(w.f)[0].durum, 'Sürüyor'); const diger = w.kur('volkan', 'vdiger'); await diger.adim(); assert.equal((await diger.ac(DAVET)).vardi, true); assert.deepEqual(diger.e(), [60]);
+  const b = dunya(); await b.f.ac(DAVET); b.s.t += 6.1 * 3_600_000; await b.f.adim(); assert.equal(satir(b.f)[0].durum, 'Kapandı: 6 saat kimse oynamadı'); const c = await b.v.ac(DAVET); assert.equal(c.vardi, undefined); await b.f.adim(); assert.equal(b.f.mac!.acan, 'volkan');
 });
 test('eski ortak alanda (istanbul-2.sql yok) liste yine açık maçı gösterir, yeni seçenekleri göstermez', async () => {
   const w = dunya(); w.oda.ac('ferhat', DAVET); const eski = new OrtakIstemci({ cihaz: 'eeee', ben: () => 'volkan', saat: () => w.s.t, degisti: () => {}, istek: (async () => { const { s: _s, ben: _b, kapanan: _k, panel: _p, ...c } = w.oda.bak('volkan'), { gordu: _g, kapanis: _n, ...mac } = c.mac!; return { ...c, mac }; }) as unknown as OrtakIstek });
