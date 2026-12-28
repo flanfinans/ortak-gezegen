@@ -4,12 +4,13 @@
  *
  *  - Davet kodu 128 bit rastgeledir; yalnız özeti (SHA-256) saklanır. Aynı anda tek davet geçerlidir.
  *  - Davet ilk yayınla bir maça bağlanır, başka maçta kullanılamaz. Maç bitince 2 saat, en geç 12 saat sonra kapanır; iptal edilebilir.
- *  - İzleyici yalnız Yayin'daki alanları görür: skor, tur puanları, semtlerin kimde olduğu. Para, ödül, e-posta, başka maç yoktur.
+ *  - İzleyici yalnız Yayin'daki alanları görür: skor, tur puanları, süren turun okları, semtlerin kimde olduğu. Para, ödül, e-posta, başka maç yoktur.
  *  - Seçim ilk oyun bitene kadar yapılır ve değiştirilir; sonra kilitlenir. Kilit geri açılmaz.
  */
 import { ORANLAR, SEMTLER, SIMGELER, taraf, type Taraf } from './kurallar';
 import { macAc, macHesapla, type MacDurumu, type No, type SiraOlayi } from './mac';
-import { canliHesap } from './canli';
+import { canliHesap, OK_ADI } from './canli';
+import { yerListesi, type Yer } from './nokta';
 import { EK, type SohbetMesaji } from './ek';
 
 export const KOD = /^[A-Za-z0-9_-]{22}$/;
@@ -40,7 +41,10 @@ export type Yayin = {
   /** SEMTLER sırasıyla her semt için bir harf: f, v, c (ikisinin de oteli var, sahipsiz) ya da nokta */ sahip: string;
   /** setin ne için oynandığı (yapı) */ y?: string; /** leglerin ne için oynandığı: [leg 0–4, semt, karşısındaki semt] */ l?: [number, string, string | null][];
   /** eski sürüm: düellodaki semtler */ d?: [string, string]; /** maç sonunda ev eklenen semt */ ev?: string;
+  /** süren turun okları (e'nin üstüne): atan, oklar, toplamı, tahtadaki yerleri. Puan daha yazılmamıştır */ ok?: YayinOku;
+  /** ortak maçın sürümü: geride kalan panel yeni yayının üstüne eskisini yazamaz */ v?: number;
 };
+export type YayinOku = { k: No; l: (string | null)[]; p: number; y?: (Yer | null)[] };
 export type Sayi = Record<Taraf, number>;
 export type Adlar = Record<Taraf, string[]>;
 /** Kim izliyor: yalnız iki oyuncuya gider (izleyiciler birbirinin listesini görmez). Zamanlar ms */
@@ -68,6 +72,11 @@ export type Bakis = { /** ileri tarihli davetiye: maç daha başlamadı */ plan?
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
 const SEMT_VAR = new Set(SEMTLER.map((s) => s.id)), semtMi = (v: unknown): v is string => typeof v === 'string' && SEMT_VAR.has(v), YAPI_VAR = new Set(SIMGELER.filter((s) => s.tur !== 'ibadet').map((s) => s.id));
 
+/** Süren turun okları; biçimi bozuksa null */
+export function yayinOku(v: unknown): YayinOku | null {
+  const o = v as YayinOku | null; if (!o || typeof o !== 'object' || (o.k !== 1 && o.k !== 2) || !Array.isArray(o.l) || !o.l.length || o.l.length > 3 || !o.l.every((x) => x === null || (typeof x === 'string' && OK_ADI.test(x))) || !tam(o.p, 0, 180)) return null;
+  const y = yerListesi(o.y, o.l.length); return { k: o.k, l: [...o.l], p: o.p, ...(y ? { y } : {}) };
+}
 /** Oyuncudan gelen yayını denetler; yalnız bilinen alanlardan yeni bir nesne kurar */
 export function yayinDenetle(v: unknown): { yayin: Yayin; mac: MacDurumu } | null {
   const y = v as Partial<Yayin> | null;
@@ -87,6 +96,7 @@ export function yayinDenetle(v: unknown): { yayin: Yayin; mac: MacDurumu } | nul
   if (y.y !== undefined) { if (typeof y.y !== 'string' || !YAPI_VAR.has(y.y)) return null; yayin.y = y.y; }
   if (y.l !== undefined) { if (!Array.isArray(y.l) || y.l.length > 5) return null; yayin.l = []; for (const q of y.l) { if (!Array.isArray(q) || q.length !== 3 || !tam(q[0], 0, 4) || !semtMi(q[1]) || (q[2] !== null && !semtMi(q[2]))) return null; yayin.l.push([q[0], q[1], q[2]]); } }
   if (y.ev !== undefined) { if (!semtMi(y.ev)) return null; yayin.ev = y.ev; }
+  const ok = yayinOku(y.ok); if (ok) yayin.ok = ok; if (tam(y.v, 0, 2_000_000_000)) yayin.v = y.v; // bozuksa yalnız düşer: skor durmasın
   if (JSON.stringify(yayin).length > IZLEYICI.yayinAzami) return null;
   const mac = yayinMaci(yayin); return mac ? { yayin, mac } : null;
 }
@@ -124,25 +134,34 @@ export const SEC_METNI: Record<SecNeden, string> = {
 
 // ---------------------------------------------------------------- mesaj
 /** harf · iki mesaj arası · dakikada kişi başına ve toplam. Mesajlar maçın sohbetinde kalır; sayfaya son 20'si gider */
-export const MESAJ = { uzunluk: 60, ara: 8_000, dakikada: 5, toplam: 120 };
-export const HAZIR_MESAJ = ['Haydi Ferhat', 'Haydi Volkan', 'Bravo', 'Ohooo', 'Alkış', 'Son ok'];
+export const MESAJ = { uzunluk: 120, ara: 8_000, dakikada: 5, toplam: 120 };
+/** İzinli emojiler. Harf gibi görünenler (🅰, tek başına bayrak harfi, daire içinde rakam) yoktur: küfür ve telefon süzgeci atlatılamasın */
+const EMO = '\\u2194-\\u2199\\u21A9\\u21AA\\u231A\\u231B\\u23E9-\\u23FA\\u2600-\\u2764\\u2795-\\u2797\\u27A1\\u27B0\\u27BF\\u2934\\u2935\\u2B05-\\u2B07\\u2B1B\\u2B1C\\u2B50\\u2B55\\u{1F004}\\u{1F0CF}\\u{1F300}-\\u{1F64F}\\u{1F680}-\\u{1F6FF}\\u{1F7E0}-\\u{1F7EB}\\u{1F90C}-\\u{1F9FF}\\u{1FA70}-\\u{1FAFF}';
+/** Emoji (birleşikler dahil), bayrak çifti, "!!" emojisi · tuş emojisi (1️⃣) rakam sayılır. Aynısı SQL'de: ortak_istanbul_mesaj_sade */
+const EMOJI = new RegExp(`[${EMO}]\\uFE0F?(\\u200D(?=[${EMO}]))?|[\\u{1F1E6}-\\u{1F1FF}]{2}|[!?]\\uFE0F`, 'gu'), TUS = /([0-9])\uFE0F?\u20E3/g, AYIP_EMOJI = /\u{1F595}/u;
 /** Her yerde · kelime başında (Türkçe ekler sona gelir) · yalnız tek başına kelime · harfleri bitişik yazılınca. Aynı listeler SQL'de: ortak_istanbul_mesaj_nedeni */
 const M_HER = liste('orospu pezevenk serefsiz gotveren amcik kahpe kaltak surtuk hastir fuck nigger hitler porno vajina yavsak dangalak gerizekali embesil');
 const M_BAS = liste('siktir sikti sikis sikem sikey siker sikik sikec yarak gotun gotler ibne gavat bitch penis terorist fasist tasak godos gerzek salak aptal haysiyetsiz');
 const M_KELIME = new Set(liste('am amk aq amq mk sik got gotu oc pic bok sg pust dalyarak nazi pkk isid feto mal esek kopek ezik anani ananin avradini')), M_BITISIK = liste('gerizekali orospu pezevenk serefsiz');
 export type MesajNeden = 'bos' | 'uzun' | 'harf' | 'baglanti' | 'uygunsuz' | 'hizli' | 'kalabalik' | 'secilmedi' | 'kapali' | 'mac-yok' | 'davet-yok' | 'gecersiz';
-export const MESAJ_METNI: Record<MesajNeden, string> = { bos: 'Bir şey yaz.', uzun: `En çok ${MESAJ.uzunluk} harf olabilir.`, harf: 'Yalnız harf, rakam ve noktalama yaz.', baglanti: 'Bağlantı, telefon ve e-posta yazılamaz.', uygunsuz: 'Gönderilemedi.', hizli: 'Biraz bekle, sonra yeniden yaz.', kalabalik: 'Çok mesaj geldi, biraz bekle.', secilmedi: 'Önce tarafını seç.', kapali: 'Mesajlar şu an kapalı.', 'mac-yok': 'Yalnız maç sürerken yazılabilir.', 'davet-yok': 'Bu davet kapandı.', gecersiz: 'İstek geçersiz.' };
+export const MESAJ_METNI: Record<MesajNeden, string> = { bos: 'Bir şey yaz.', uzun: `En çok ${MESAJ.uzunluk} harf olabilir.`, harf: 'Yalnız harf, rakam, noktalama ve emoji yaz.', baglanti: 'Bağlantı, telefon ve e-posta yazılamaz.', uygunsuz: 'Gönderilemedi.', hizli: 'Biraz bekle, sonra yeniden yaz.', kalabalik: 'Çok mesaj geldi, biraz bekle.', secilmedi: 'Önce tarafını seç.', kapali: 'Mesajlar şu an kapalı.', 'mac-yok': 'Yalnız maç sürerken yazılabilir.', 'davet-yok': 'Bu davet kapandı.', gecersiz: 'İstek geçersiz.' };
 /** "sık dişini", "sıkıştı" gibi gerçek kelimeler süzgece takılmaz */
 const SIK_KELIME = /^sık(?!t[ıi]r)[^ieöü]*$/;
 export function mesajDenetle(v: unknown): { y: string } | { neden: MesajNeden } {
   if (typeof v !== 'string' || v.length > 400) return { neden: 'gecersiz' };
   const y = v.normalize('NFKC').replace(/\s+/g, ' ').trim(), n = [...y].length; if (!n) return { neden: 'bos' }; if (n > MESAJ.uzunluk) return { neden: 'uzun' };
-  if (/@|\/|www|http|\.(com|net|org|tr|io|me|co|app|link|ly|gg|info|biz|xyz)([^A-Za-zÇĞİÖŞÜçğıöşü]|$)| nokta (com|net|org)/i.test(y) || y.replace(/\D/g, '').length > 7) return { neden: 'baglanti' };
-  if (!/^[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû0-9 .,!?:;'"’()+%–-]+$/.test(y) || !/[A-Za-zÇĞİÖŞÜçğıöşü0-9]/.test(y)) return { neden: 'harf' };
-  const kel = y.toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşüâîû0-9]+/).filter(Boolean), l = kel.filter((k) => !SIK_KELIME.test(k)).map(duz), bitisik = kel.map(duz).join(''), tek = kel.filter((k) => k.length === 1).map(duz).join('');
-  if (l.some((k) => M_KELIME.has(k) || M_BAS.some((r) => k.startsWith(r)) || M_HER.some((r) => k.includes(r))) || M_BITISIK.some((r) => bitisik.includes(r)) || (tek.length > 1 && (M_KELIME.has(tek) || [...M_BAS, ...M_HER].some((r) => tek.includes(r))))) return { neden: 'uygunsuz' };
-  return { y };
+  // emoji yerine boşluk konmuş hali ve emoji hiç yokmuş gibi bitişik hali: ikisi de süzgeçten geçer
+  const t = y.replace(TUS, '$1'), ayri = t.replace(EMOJI, ' '), bitisik = t.replace(EMOJI, '');
+  if (y.replace(/\D/g, '').length > 7 || [ayri, bitisik].some((x) => /@|\/|www|http|\.(com|net|org|tr|io|me|co|app|link|ly|gg|info|biz|xyz)([^A-Za-zÇĞİÖŞÜçğıöşü]|$)| nokta (com|net|org)/i.test(x))) return { neden: 'baglanti' };
+  if (!/^[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû0-9 .,!?:;'"’()+%–-]*$/.test(ayri) || (ayri === t && !/[A-Za-zÇĞİÖŞÜçğıöşü0-9]/.test(t))) return { neden: 'harf' };
+  return AYIP_EMOJI.test(y) || ayipMi(ayri) || (bitisik !== ayri && ayipMi(bitisik)) ? { neden: 'uygunsuz' } : { y };
 }
+function ayipMi(y: string): boolean {
+  const kel = y.toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşüâîû0-9]+/).filter(Boolean), l = kel.filter((k) => !SIK_KELIME.test(k)).map(duz), bitisik = kel.map(duz).join(''), tek = kel.filter((k) => k.length === 1).map(duz).join('');
+  return l.some((k) => M_KELIME.has(k) || M_BAS.some((r) => k.startsWith(r)) || M_HER.some((r) => k.includes(r))) || M_BITISIK.some((r) => bitisik.includes(r)) || (tek.length > 1 && (M_KELIME.has(tek) || [...M_BAS, ...M_HER].some((r) => tek.includes(r))));
+}
+/** Yazma kutusu: en çok bu kadar harf (emoji de sayılır) */
+export const mesajKes = (y: string) => [...y].slice(0, MESAJ.uzunluk).join('');
 
 // ---------------------------------------------------------------- oda
 type Izleyici = { n: number; kimlik: string; ad: string; anahtar: string; taraf: Taraf; sus?: boolean };
@@ -195,6 +214,7 @@ export class IzleyiciOdasi {
     if (v !== undefined && v !== null) {
       const y = yayinDenetle(v); if (!y) throw new Error('Yayın geçersiz.');
       if (d.b === null) d.b = y.yayin.b; if (d.b !== y.yayin.b) return { acik: false }; // davet başka maçın
+      if ((d.yayin?.v ?? 0) > (y.yayin.v ?? Infinity)) return this.yay(); // geride kalan panel: yenisinin üstüne yazılmaz
       if (y.mac.skor[1] + y.mac.skor[2] > 0) d.kilit = true;
       const bitti = !!y.mac.kazanan, t = this.a.saat(); if (bitti && !d.bitti) d.kapanir = Math.min(this.azami(d), t + ORANLAR.izleyici.sureSaat * 3_600_000); else if (!bitti && d.bitti) d.kapanir = this.azami(d);
       if (bitti !== d.bitti) d.bitis = bitti ? t : null; d.bitti = bitti; if (JSON.stringify(d.yayin) !== JSON.stringify(y.yayin)) { d.yayin = y.yayin; d.surum++; }

@@ -11,8 +11,9 @@
  *  - "Deneme maçı" ayrı durur: açan kişinin o cihazından başka kimse göremez, gerçek skora hiç karışmaz, süren gerçek maç varken
  *    açılmaz. Veritabanı başlangıcını not eder; o başlangıçla hiçbir maç kaydı yazılamaz (istanbul-6.sql).
  */
-import { OTO_NEDENLER, type OtoKare, type OtoKisi, type OtoNeden, type OtoSoz } from './autodarts';
+import { OTO_NEDENLER, type OtoKare, type OtoKisi, type OtoNeden, type OtoSoz, type OtoTur } from './autodarts';
 import type { Taraf } from './kurallar';
+import { yerListesi } from './nokta';
 
 export type OtoIsleri =
   /** no: elindeki karenin sırası · al: puanı bu cihaz yazabilir (2: maç ekranı önde, 1: arkada), 0: yazmayı bırakır; yoksa yalnız bakar */
@@ -38,12 +39,14 @@ export const OTO = { /** okuyan cihaz bu kadar ses vermezse yerini başkası al�
 
 const kisiMi = (v: unknown): v is OtoKisi => { const k = v as OtoKisi | null; return !!k && typeof k === 'object' && typeof k.k === 'string' && k.k.length >= 2 && k.k.length <= 40 && typeof k.ad === 'string' && k.ad.length <= 40; };
 const tam = (v: unknown, az: number, cok: number) => typeof v === 'number' && Number.isInteger(v) && v >= az && v <= cok;
+const turMu = (v: unknown): v is OtoTur => { const c = v as OtoTur | null; return !!c && typeof c === 'object' && tam(c.p, 0, 1) && Array.isArray(c.o) && c.o.length <= 3 && c.o.every((o) => typeof o === 'string' && /^(0|25|BULL|[DT]?([1-9]|1\d|20))$/.test(o)); };
+const yerEki = (c: OtoTur) => { const y = yerListesi(c.y, c.o.length); return y ? { y } : {}; };
 /** Biçim doğruysa yalnız bilinen alanlardan yeniden kurulmuş kare: eklenti başka bir şey bıraktıramaz */
 export function kareDenetle(v: unknown): OtoKare | null {
   const m = v as OtoKare | null; if (!m || typeof m !== 'object' || !tam(m.e, 1, 99) || typeof m.am !== 'string' || !/^[0-9A-Za-z_-]{4,80}$/.test(m.am) || !tam(m.ta, 2, 1001) || !Array.isArray(m.kisi) || m.kisi.length !== 2 || !m.kisi.every(kisiMi) || m.kisi[0].k === m.kisi[1].k || !Array.isArray(m.l) || m.l.length > 40) return null;
   for (const x of m.l) if (!x || typeof x !== 'object' || !tam(x.s, 0, 1) || !Array.isArray(x.k) || x.k.length !== 2 || !x.k.every((q) => tam(q, 0, 1001)) || !Array.isArray(x.p) || x.p.length > 200 || !x.p.every((q) => tam(q, 0, 180)) || (x.w !== undefined && !tam(x.w, 0, 1)) || (x.o !== undefined && !tam(x.o, 0, 3)) || (x.x !== undefined && (!Array.isArray(x.x) || !x.x.every((q) => Array.isArray(q) && q.length === 2 && tam(q[0], 0, 200) && (q[1] === 't' || q[1] === 'd')))) || (x.g !== undefined && x.g !== 1)) return null;
-  const c = m.c === null || (!!m.c && typeof m.c === 'object' && tam(m.c.p, 0, 1) && Array.isArray(m.c.o) && m.c.o.length <= 3 && m.c.o.every((o) => typeof o === 'string' && /^(0|25|BULL|[DT]?([1-9]|1\d|20))$/.test(o))); if (!c) return null;
-  return { e: m.e, am: m.am, ta: m.ta, kisi: [{ k: m.kisi[0].k, ad: m.kisi[0].ad }, { k: m.kisi[1].k, ad: m.kisi[1].ad }], l: m.l.map((x) => ({ s: x.s, k: x.k, p: x.p, ...(x.x === undefined ? {} : { x: x.x }), ...(x.w === undefined ? {} : { w: x.w }), ...(x.o === undefined ? {} : { o: x.o }), ...(x.g ? { g: 1 as const } : {}) })), c: m.c && { p: m.c.p, o: m.c.o, ...(m.c.b === 1 ? { b: 1 as const } : {}) }, ...(m.bit === 1 ? { bit: 1 as const } : {}), ...(m.bot === 0 || m.bot === 1 ? { bot: m.bot } : {}) };
+  if (m.c !== null && !turMu(m.c)) return null; const f = turMu(m.f) ? m.f : null; // bozuk konum ve bozuk "biten tur" yalnız düşer, skoru durdurmaz
+  return { e: m.e, am: m.am, ta: m.ta, kisi: [{ k: m.kisi[0].k, ad: m.kisi[0].ad }, { k: m.kisi[1].k, ad: m.kisi[1].ad }], l: m.l.map((x) => ({ s: x.s, k: x.k, p: x.p, ...(x.x === undefined ? {} : { x: x.x }), ...(x.w === undefined ? {} : { w: x.w }), ...(x.o === undefined ? {} : { o: x.o }), ...(x.g ? { g: 1 as const } : {}) })), c: m.c && { p: m.c.p, o: m.c.o, ...yerEki(m.c), ...(m.c.b === 1 ? { b: 1 as const } : {}) }, ...(f ? { f: { p: f.p, o: f.o, ...yerEki(f) } } : {}), ...(m.bit === 1 ? { bit: 1 as const } : {}), ...(m.bot === 0 || m.bot === 1 ? { bot: m.bot } : {}) };
 }
 /** Skor yerine gelen kısa söz mü */
 export const sozDenetle = (v: unknown): OtoSoz['n'] | null => { const s = v as OtoSoz | null; return !!s && typeof s === 'object' && !('am' in s) && tam(s.e, 1, 99) && (s.n === 'kapandi' || OTO_NEDENLER.includes(s.n)) ? s.n : null; };

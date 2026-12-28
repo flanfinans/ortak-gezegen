@@ -10,7 +10,7 @@ import { okDegeri, type OtoKare, type OtoKisi, type OtoNeden } from '../../ortak
 import type { EkCevap } from '../../ortak/istanbul/ek';
 import { MAC_HEDEF, type MacDurumu, type No } from '../../ortak/istanbul/mac';
 import { OTO, type OtoDurum, type OtoIsleri } from '../../ortak/istanbul/oto';
-import { esle, surenTur, type EsleSonuc, type OtoYer } from './esle';
+import { esle, surenTur, type EsleSonuc, type OtoYer, type SurenTur } from './esle';
 import type { OtoIs } from './otomatik';
 
 /** Autodarts'ta açık olan maçın skoru neden alınmıyor */
@@ -27,7 +27,7 @@ export type AdYazma = 'okuyor' | 'durdu' | 'elle';
 export type AdBag = { iste: (o: OtoIsleri) => Promise<EkCevap>; oku: () => MacDurumu; /** ortak maça gidecek iş kalmadı */ bos: () => boolean; uygula: (l: OtoIs[]) => Promise<unknown>; yazma: (v: AdYazma) => void; degisti: () => void; /** maç ekranı açık ve önde */ onde: () => boolean; saat: () => number; kur: (f: () => void, ms: number) => unknown; birak: (z: unknown) => void };
 
 export class AutodartsOkuma {
-  hal: AdHal = 'bekliyor'; neden: AdNeden = ''; elle = false; canli: { oyuncu: No; tur: number; oklar: string[] } | null = null; soru: AdSoru | null = null; durum: OtoDurum | null = null; /** Autodarts sayfası en son ne kadar önce açıktı (ms); daha sorulmadıysa null */ sayfaYasi: number | null = null;
+  hal: AdHal = 'bekliyor'; neden: AdNeden = ''; elle = false; canli: SurenTur | null = null; soru: AdSoru | null = null; durum: OtoDurum | null = null; /** Autodarts sayfası en son ne kadar önce açıktı (ms); daha sorulmadıysa null */ sayfaYasi: number | null = null;
   private no = -1; private kare: OtoKare | null = null; private zaman: unknown = null; private dur = false; private tur = 0; private sonCevap = 0; private bitis: { imza: string; an: number } | null = null; private kalsin = new Set<string>(); private zorla: number | undefined; private bitir = false; private sayma = ''; private imza = ''; /** okuma kesilirken süren Autodarts maçı: dönünce tuşla girilenler sormadan silinmez */ private ara = '';
   constructor(private a: AdBag) {}
   /** Puanları şu an bu cihaz mı yazıyor */
@@ -71,7 +71,7 @@ export class AutodartsOkuma {
       this.koy('calisiyor', '', once); if (y.isler[0].t === 'baslayan') { await this.a.uygula([y.isler[0]]); return AD_ARA.sira; } // ilk leg'e başlayan ayrı yoldan gider, puanlar ondan sonra
       void this.a.uygula(y.isler);
     }
-    this.canli = surenTur(this.a.oku(), k, yer, okDegeri); this.koy('calisiyor', '', once); return kalan ? Math.min(AD_ARA.oku, kalan + 20) : AD_ARA.oku;
+    this.canli = surenTur(this.a.oku(), k, yer, okDegeri, kalan > 0); this.koy('calisiyor', '', once); return kalan ? Math.min(AD_ARA.oku, kalan + 20) : AD_ARA.oku;
   }
   private secenek(k: OtoKare) { return { kalsin: (i: number) => this.kalsin.has(`${k.am}|${i}`), ...(this.zorla === undefined ? {} : { zorla: this.zorla }), bitir: this.bitir }; }
   /** Autodarts'ta maç bitmiş: bizde yazılacak bir şey kaldı mı */

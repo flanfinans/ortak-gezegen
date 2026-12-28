@@ -2,11 +2,11 @@
  * "Deneme maçı"nın hesabı: Autodarts'tan gelen kareyi gerçek maçtaki kurallarla işler. Hiçbir yere yazmaz, hiçbir kayıt işlevini tanımaz.
  */
 import { okDegeri, type OtoKare } from '../../ortak/istanbul/autodarts';
-import { macHesapla, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
-import { esle, surenTur, type OtoYer } from './esle';
+import { macHesapla, type MacDurumu, type MacOlayi } from '../../ortak/istanbul/mac';
+import { esle, surenTur, type OtoYer, type SurenTur } from './esle';
 import { yereleUygula } from './otomatik';
 
-export type DenemeGorunen = { d: MacDurumu; canli: { oyuncu: No; tur: number; oklar: string[] } | null; /** Autodarts'ta maç bitti */ bitti: boolean; /** Autodarts'taki puan bizim kurala uymuyor */ uymaz: boolean };
+export type DenemeGorunen = { d: MacDurumu; canli: SurenTur | null; /** Autodarts'ta maç bitti */ bitti: boolean; /** Autodarts'taki puan bizim kurala uymuyor */ uymaz: boolean };
 export class DenemeHesabi {
   private am = ''; private l: MacOlayi[] = [];
   /** kare: Autodarts'ın son hali · yer: hangi hesap hangi oyuncu · adlar: 1. ve 2. oyuncunun adı */

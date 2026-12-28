@@ -37,7 +37,7 @@ export function useSohbet({ b, ek, kalici, acik, skor, simdi, onYeni }: { b: num
 /** Bir mesaj. Dokununca (yetkisi olanda) silme düğmesi açılır */
 function Satir({ m, buyuk, secili, onSec, onSil }: { m: SohbetMesaji; buyuk?: boolean; secili: boolean; onSec?: () => void; onSil?: () => void }) {
   const ic = <><small><b>{m.ad}</b><time>{saat(m.an)}</time>{m.l && <i>{m.l[0]}–{m.l[1]}</i>}</small><span>{m.y}</span></>;
-  return <li className={`${m.t}${buyuk ? ' is-buyuk' : ''}${secili ? ' is-secili' : ''}`}>{onSec ? <button type="button" className="sh-ic" aria-expanded={secili} aria-label={`${m.ad}, ${saat(m.an)}: ${m.y}`} onClick={onSec}>{ic}</button> : <div className="sh-ic">{ic}</div>}{secili && onSil && <button type="button" className="sh-sil" onClick={onSil}>Mesajı sil</button>}</li>;
+  return <li className={`${m.t}${buyuk ? ' is-buyuk' : ''}${[...m.y].length > 60 ? ' is-uzun' : ''}${secili ? ' is-secili' : ''}`}>{onSec ? <button type="button" className="sh-ic" aria-expanded={secili} aria-label={`${m.ad}, ${saat(m.an)}: ${m.y}`} onClick={onSec}>{ic}</button> : <div className="sh-ic">{ic}</div>}{secili && onSil && <button type="button" className="sh-sil" onClick={onSil}>Mesajı sil</button>}</li>;
 }
 /** Maç ekranının kenarındaki alan */
 export function SohbetAlani({ h, izleyen, sayi, kapali, sesAcik, onSes, onListe }: { h: SohbetHali; izleyen: Izleyen | null; sayi: Sayi | null; /** oyuncular mesajları kapattı */ kapali: boolean; sesAcik: boolean; onSes: () => void; onListe?: () => void }) {

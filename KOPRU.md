@@ -179,6 +179,11 @@ Panel `ev-sahibi/izleyici-sunucu.ts` işlevini `/izle` altında sunar; sayfa dos
 Bağlantı `https://<panel>/izle#<22 harflik kod>` biçimindedir; kod sunucuda yalnız SHA-256 özetiyle durur. Yetenek bildirilmezse
 davet düğmesi hiç görünmez.
 
+Yedinci yayından beri `izleyici-yay` isteğindeki `yayin` iki isteğe bağlı alan daha taşır; panel ikisini de geçirir, bozuksa **yalnız o alanı atar**, yayını reddetmez:
+- `ok: { k: 1 | 2, l: (ok adı | null)[], p: 0–180, y?: ([x, y] | null)[] }`: süren turun okları ve tahtadaki yerleri (binde bir, −1500…1500 tam sayı; `yayinOku`).
+- `v`: ortak maçın sürümü; geride kalan panel yenisinin üstüne yazmasın.
+Seyirci mesajı en çok 120 harf ve emojidir.
+
 İkinci yayın (`istanbul-2.sql` ister; yoksa hepsi sessizce kapalıdır, davet ve skor sürer):
 
 | İşlem | İstek | Ne yapar |

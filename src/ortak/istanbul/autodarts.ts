@@ -2,7 +2,8 @@
  * Autodarts sayfasına zaten gelen canlı maç durumundan bizim kısa skor karemiz. Tarayıcı eklentisi (eklenti/) ve sınamalar kullanır.
  *
  *  - Yalnız OKUR: istek atmaz, bir şey değiştirmez. Girdi, sayfanın WebSocket'inden gelen "autodarts.matches" durumudur.
- *  - Yalnız `sade` içindeki alanlara bakılır; ötekiler (adres, oturum, kamera, konum, e-posta) hiç okunmaz.
+ *  - Yalnız `sade` içindeki alanlara bakılır; ötekiler (adres, oturum, kamera, e-posta) hiç okunmaz. Okun tahtadaki yeri (x, y) de alınır:
+ *    yalnız süren turun okları için, elle girilmiş ya da düzeltilmiş ok dışında. Okun nasıl girildiği sayfanın dışına çıkmaz.
  *  - Autodarts her seferinde maçın bütün halini yollar. İzleyici turları biriktirir: arada okunmayan bir an olursa kalan puandan tamamlar.
  *  - Kare de her seferinde bütün maçı taşır: aynı kare iki kez gelse, arada kare kaybolsa sonuç değişmez.
  * Bu dosya bilerek başka hiçbir dosyaya bağlı değildir (eklenti küçük kalsın).
@@ -13,15 +14,18 @@ export type OtoKisi = { k: string; ad: string };
 /** s: p'deki ilk turu atan · k: ilk turdan önce kalanlar (baştan okunduysa ikisi de 501) · p: turların sayılan puanı, sırayla (patlayan 0)
  *  x: üç triple/double turlar [turun sırası, 't'|'d'] · w: leg'i alan · o: kaçıncı okla (0: bilinmiyor) · g: turları görülmedi, yalnız alan belli */
 export type OtoLeg = { s: Taraf01; k: [number, number]; p: number[]; x?: [number, 't' | 'd'][]; w?: Taraf01; o?: 0 | 1 | 2 | 3; g?: 1 };
-/** c: süren tur: atan, okları, patladı mı · bit: Autodarts'ta maç bitti */
-export type OtoKare = { e: number; am: string; ta: number; kisi: [OtoKisi, OtoKisi]; l: OtoLeg[]; c: { p: Taraf01; o: string[]; b?: 1 } | null; bit?: 1; /** bilgisayar oyuncunun kisi'deki yeri: yalnız "Deneme maçı"nda gösterilir, gerçek maça hiç girmez */ bot?: Taraf01 };
+/** c: süren tur: atan, okları, patladı mı · bit: Autodarts'ta maç bitti
+ *  y: okların tahtadaki yeri, binde bir (nokta.ts); bilinmeyen null, hiçbiri bilinmiyorsa yok
+ *  f: leg'i bitiren tur; c boşalır, yeni leg başlayana kadar durur. Yalnız gösterilir, hiçbir hesaba girmez */
+export type OtoTur = { p: Taraf01; o: string[]; y?: ([number, number] | null)[] };
+export type OtoKare = { e: number; am: string; ta: number; kisi: [OtoKisi, OtoKisi]; l: OtoLeg[]; c: (OtoTur & { b?: 1 }) | null; f?: OtoTur; bit?: 1; /** bilgisayar oyuncunun kisi'deki yeri: yalnız "Deneme maçı"nda gösterilir, gerçek maça hiç girmez */ bot?: Taraf01 };
 /** Açık maçın skoru neden alınmıyor. bot: bilgisayara karşı · tek: tek kişilik · cok: ikiden fazla kişi · tur: X01 değil · baska: ikimizin hesapları değil */
 export type OtoNeden = 'bot' | 'tek' | 'cok' | 'tur' | 'baska';
 export const OTO_NEDENLER: readonly OtoNeden[] = ['bot', 'tek', 'cok', 'tur', 'baska'];
 /** Eklentinin skor yerine bıraktığı tek söz: kapandi: bu bilgisayarda açık Autodarts sayfası kalmadı */
 export type OtoSoz = { e: number; n: OtoNeden | 'kapandi' };
 /** Eklentinin sürümü: karenin biçimi ya da eklentinin söyledikleri değişirse artar */
-export const EKLENTI_SURUMU = 2;
+export const EKLENTI_SURUMU = 3;
 
 type Nesne = Record<string, unknown>;
 const nesne = (v: unknown): Nesne | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Nesne) : null);
@@ -36,11 +40,13 @@ export function macDurumu(ham: unknown): Nesne | null {
   const d = v && v.channel === 'autodarts.matches' && typeof v.topic === 'string' && v.topic.endsWith('.state') ? nesne(v.data) : null; return d && sade(d);
 }
 const sec = (v: unknown, ...ad: string[]): Nesne | null => { const n = nesne(v); return n && Object.fromEntries(ad.filter((a) => n[a] !== undefined).map((a) => [a, n[a]])); };
+/** Okun yeri; elle girilen (manual…), düzeltilen (corrected…) ve boş geçilen (fill…) okta yoktur. Giriş türüne yalnız burada bakılır, taşınmaz */
+const yeri = (y: Nesne | null): Nesne => { const k = nesne(y?.coords), a = sayi(k?.x), b = sayi(k?.y); return a === null || b === null || Math.abs(a) > 1.5 || Math.abs(b) > 1.5 || /^(manual|corrected|fill)/i.test(metin(y?.entry) ?? '') ? {} : { coords: { x: a, y: b } }; };
 /** Maç durumundan yalnız skora ait alanlar; ötekiler sayfanın dışına hiç çıkmaz */
 export function sade(d: Nesne): Nesne {
   return { ...sec(d, 'id', 'variant', 'set', 'leg', 'finished', 'round', 'player', 'turnBusted', 'gameScores', 'gameFinished', 'gameWinner'), settings: sec(d.settings, 'baseScore'), scores: dizi(d.scores).map((x) => sec(x, 'legs', 'sets')),
     players: dizi(d.players).map((x) => { const o = sec(x, 'id', 'name', 'userId', 'cpuPPR'); return o && { ...o, user: sec(nesne(x)?.user, 'id', 'name') }; }),
-    turns: dizi(d.turns).map((x) => { const t = sec(x, 'id', 'playerId', 'round', 'busted'); return t && { ...t, throws: dizi(nesne(x)?.throws).map((y) => ({ segment: sec(nesne(y)?.segment, 'number', 'multiplier', 'name') })) }; }) };
+    turns: dizi(d.turns).map((x) => { const t = sec(x, 'id', 'playerId', 'round', 'busted'); return t && { ...t, throws: dizi(nesne(x)?.throws).map((y) => ({ segment: sec(nesne(y)?.segment, 'number', 'multiplier', 'name'), ...yeri(nesne(y)) })) }; }) };
 }
 /** Sayfadaki maç neden bizim değil; bizimse ya da maç bitmişse null. Başlayanı belirleyen kısa bull atışı maç sayılmaz */
 export function almaNedeni(d: unknown): Exclude<OtoNeden, 'baska'> | null {
@@ -57,6 +63,8 @@ export function okAdi(segment: unknown): string {
 export const okDegeri = (o: string): number => (o === 'BULL' ? 50 : o[0] === 'T' ? 3 * Number(o.slice(1)) : o[0] === 'D' ? 2 * Number(o.slice(1)) : Number(o));
 /** Üç okla atılabilir mi */
 const olur = (p: number) => p >= 0 && p <= 180 && ![163, 166, 169, 172, 173, 175, 176, 178, 179].includes(p);
+/** Okların yerleri, binde bir; hiçbirinin yeri bilinmiyorsa null */
+const yerler = (l: (Nesne | null)[]): OtoTur['y'] | null => { const y = l.map((x): [number, number] | null => { const k = nesne(x?.coords), a = sayi(k?.x), b = sayi(k?.y); return a === null || b === null ? null : [Math.round(a * 1000) + 0, Math.round(b * 1000) + 0]; }); return y.some((x) => x) ? y : null; };
 const topla = (o: readonly string[]) => o.reduce((a, x) => a + okDegeri(x), 0);
 const kisiYap = (v: Nesne): OtoKisi => {
   const u = nesne(v.user), id = metin(v.userId) ?? metin(u?.id), ad = (metin(v.name) ?? metin(u?.name) ?? '').trim().slice(0, 32);
@@ -65,30 +73,30 @@ const kisiYap = (v: Nesne): OtoKisi => {
 
 type Tur = { id: string; p: Taraf01; puan: number; ok: number; x?: 't' | 'd' };
 type IcLeg = { yer: string; set: number; s: Taraf01; k: [number, number]; v: Tur[]; w?: Taraf01; g?: true; /** leg'e başlayan; bilinmiyorsa null */ ilk: Taraf01 | null };
-type Suren = { id: string; p: Taraf01; oklar: string[]; bas: number; patladi: boolean; round: number };
+type Suren = { id: string; p: Taraf01; oklar: string[]; yer?: OtoTur['y']; bas: number; patladi: boolean; round: number };
 /** Bir maçın durumlarını sırayla alır, elde her an gönderilebilir bir kare tutar */
 export class MacIzleyici {
-  private am = ''; private ta = 501; private kisi: [OtoKisi, OtoKisi] | null = null; private kimlik: [string, string] = ['', '']; private l: IcLeg[] = []; private cur: Suren | null = null; /** süren turun başında kalanlar */ private kal: [number, number] = [501, 501]; private bit = false; /** bilgisayar oyuncu */ private bot: Taraf01 | null = null; /** kalan puan her okla mı düşüyor (false: tur bitince); null: daha görülmedi */ private dus: boolean | null = null; private on: { id: string; yazan: number; atilan: number } | null = null;
+  private am = ''; private ta = 501; private kisi: [OtoKisi, OtoKisi] | null = null; private kimlik: [string, string] = ['', '']; private l: IcLeg[] = []; private cur: Suren | null = null; /** leg'i bitiren tur: yalnız gösterilir */ private biten: OtoTur | null = null; /** süren turun başında kalanlar */ private kal: [number, number] = [501, 501]; private bit = false; /** bilgisayar oyuncu */ private bot: Taraf01 | null = null; /** kalan puan her okla mı düşüyor (false: tur bitince); null: daha görülmedi */ private dus: boolean | null = null; private on: { id: string; yazan: number; atilan: number } | null = null;
   /** botlu: bilgisayara karşı oynanan maç da okunur (yalnız deneme için; o kare bot'u taşır) */
   constructor(sakli?: unknown, private botlu = false) { const s = nesne(sakli); if (s && typeof s.am === 'string') Object.assign(this, structuredClone(s)); }
   /** Sayfa yenilenirse kaldığı yerden sürsün diye saklanacak hali */
-  sakla(): unknown { const { am, ta, kisi, kimlik, l, cur, kal, bit, bot, dus, on } = this; return structuredClone({ am, ta, kisi, kimlik, l, cur, kal, bit, bot, dus, on }); }
+  sakla(): unknown { const { am, ta, kisi, kimlik, l, cur, biten, kal, bit, bot, dus, on } = this; return structuredClone({ am, ta, kisi, kimlik, l, cur, biten, kal, bit, bot, dus, on }); }
 
   /** Yeni durum. Bizi ilgilendiren iki kişilik X01 maçıysa kare, değilse null */
   al(d: unknown): OtoKare | null {
     const m = nesne(d), am = metin(m?.id), oy = dizi(m?.players).map(nesne); if (!m || !am || oy.length !== 2 || !oy[0] || !oy[1] || !/^x01$/i.test(metin(m.variant) ?? '')) return null;
     const bot = oy.findIndex((o) => sayi(o!.cpuPPR) !== null); if (bot >= 0 && (!this.botlu || oy.every((o) => sayi(o!.cpuPPR) !== null))) return null; // bilgisayara karşı oynanan maç bizim değil
     if (am.length > 80) return null; const pid = oy.map((o, i) => metin(o!.id) ?? `s${i}`) as [string, string];
-    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = [kisiYap(oy[0]), kisiYap(oy[1])]; this.bot = bot < 0 ? null : (bot as Taraf01); if (this.bot !== null) this.kisi[this.bot] = { ad: this.kisi[this.bot].ad || 'Bot', k: 'a:bot' }; this.kimlik = pid; this.l = []; this.cur = null; this.kal = [this.ta, this.ta]; this.bit = false; }
+    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = [kisiYap(oy[0]), kisiYap(oy[1])]; this.bot = bot < 0 ? null : (bot as Taraf01); if (this.bot !== null) this.kisi[this.bot] = { ad: this.kisi[this.bot].ad || 'Bot', k: 'a:bot' }; this.kimlik = pid; this.l = []; this.cur = null; this.biten = null; this.kal = [this.ta, this.ta]; this.bit = false; }
     // oyuncuların dizideki yeri değişse de bizdeki yeri değişmez
     const yer = pid.map((x) => this.kimlik.indexOf(x)) as [number, number]; if (yer[0] < 0 || yer[1] < 0 || yer[0] === yer[1]) return this.kare();
     const y01 = (i: number) => yer[i] as Taraf01, sira = sayi(m.player), gs = dizi(m.gameScores).map(sayi); if ((sira !== 0 && sira !== 1) || gs.length < 2 || gs[0] === null || gs[1] === null) return this.kare();
     const kalan: [number, number] = [0, 0]; kalan[yer[0]] = gs[0]; kalan[yer[1]] = gs[1]; const p = y01(sira), o = (1 - p) as Taraf01, set = sayi(m.set) ?? 1, ad = `${set}.${sayi(m.leg) ?? 1}`, round = sayi(m.round) ?? 0;
     // süren turun okları
     const turlar = dizi(m.turns).map(nesne).filter((t): t is Nesne => !!t), t = turlar.find((x) => sayi(x.round) === round && x.playerId === pid[sira]) ?? turlar.find((x) => x.playerId === pid[sira]) ?? (turlar.length === 1 && !metin(turlar[0].playerId) ? turlar[0] : undefined);
-    const oklar = dizi(t?.throws).slice(0, 3).map((x) => okAdi(nesne(x)?.segment)), id = metin(t?.id) ?? `${ad}.${round}.${p}`, patladi = m.turnBusted === true || t?.busted === true, kz = sayi(m.gameWinner), bitti = m.gameFinished === true && (kz === 0 || kz === 1), alan = bitti ? y01(kz as number) : null;
+    const atislar = dizi(t?.throws).slice(0, 3).map(nesne), oklar = atislar.map((x) => okAdi(x?.segment)), y3 = yerler(atislar), id = metin(t?.id) ?? `${ad}.${round}.${p}`, patladi = m.turnBusted === true || t?.busted === true, kz = sayi(m.gameWinner), bitti = m.gameFinished === true && (kz === 0 || kz === 1), alan = bitti ? y01(kz as number) : null;
     const skor = dizi(m.scores).map((x) => sayi(nesne(x)?.legs)), legler: [number, number] | null = skor.length === 2 && skor[0] !== null && skor[1] !== null ? [0, 0] : null; if (legler) { legler[yer[0]] = skor[0]!; legler[yer[1]] = skor[1]!; }
-    this.bit = m.finished === true;
+    this.bit = m.finished === true; this.biten = bitti && alan === p && oklar.length ? { p, o: oklar, ...(y3 ? { y: y3 } : {}) } : null;
 
     const atilan = topla(oklar), on = this.on; this.on = { id, yazan: kalan[p], atilan }; let leg = this.l.at(-1);
     if (on?.id === id && !patladi && !bitti && atilan > on.atilan) this.dus = kalan[p] === on.yazan ? false : on.yazan - kalan[p] === atilan - on.atilan ? true : this.dus;
@@ -111,7 +119,7 @@ export class MacIzleyici {
     // Autodarts önceki bir turu düzelttiyse kalanlar değişir: o oyuncunun son turu düzeltilir
     this.duzelt(leg, o, kalan[o], p, bas); this.duzelt(leg, p, bas, p, bas);
     if (!leg.v.length) { if (this.cur?.p !== p) leg.s = p; leg.k = [...this.kal]; }
-    this.cur = { id, p, oklar, bas: this.kal[p], patladi: patladi || patlar(this.kal[p], oklar), round };
+    this.cur = { id, p, oklar, ...(y3 ? { yer: y3 } : {}), bas: this.kal[p], patladi: patladi || patlar(this.kal[p], oklar), round };
     return this.kare();
   }
 
@@ -164,7 +172,7 @@ export class MacIzleyici {
   }
   kare(): OtoKare | null {
     if (!this.kisi) return null; const c = this.cur;
-    return { e: EKLENTI_SURUMU, am: this.am, ta: this.ta, kisi: this.kisi, c: c ? { p: c.p, o: [...c.oklar], ...(c.patladi ? { b: 1 as const } : {}) } : null, ...(this.bit ? { bit: 1 as const } : {}), ...(this.bot === null ? {} : { bot: this.bot }),
+    return { e: EKLENTI_SURUMU, am: this.am, ta: this.ta, kisi: this.kisi, c: c ? { p: c.p, o: [...c.oklar], ...(c.yer ? { y: c.yer } : {}), ...(c.patladi ? { b: 1 as const } : {}) } : null, ...(this.biten ? { f: this.biten } : {}), ...(this.bit ? { bit: 1 as const } : {}), ...(this.bot === null ? {} : { bot: this.bot }),
       l: this.l.map((x) => ({ s: x.s, k: [...x.k], p: x.v.map((v) => v.puan), ...((q) => (q.length ? { x: q } : {}))(x.v.flatMap((v, i): [number, 't' | 'd'][] => (v.x ? [[i, v.x]] : []))), ...(x.w !== undefined ? { w: x.w, o: (x.g ? 0 : (x.v.at(-1)?.ok ?? 0)) as 0 | 1 | 2 | 3 } : {}), ...(x.g ? { g: 1 as const } : {}) })) };
   }
 }

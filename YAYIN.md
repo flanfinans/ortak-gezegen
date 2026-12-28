@@ -1,3 +1,16 @@
+# Yedinci yayın: seyirci sayfası, oklar tek tek ve yerleriyle
+
+1. Süren set yokken `Istanbul-Yayinla-18.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-7.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `yedekteki_mac`, `yedekteki_mesaj`, `tamam`.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü. Bitene kadar set başlatılmaz.
+4. `chrome://extensions`'da eklentinin yenile düğmesine basılır, açık Autodarts sayfası bir kez yenilenir (eklenti 1.3.0).
+
+Parçalar birbirini beklemez: eski eklentiyle skor ve oklar sürer, yalnız noktalar gelmez; veritabanı ya da panel eski kalırsa yeni alanlar sessizce düşer, skor durmaz.
+`istanbul.sql` … `-6.sql` bir daha çalıştırılırsa ardından `istanbul-7.sql` de çalıştırılır.
+
+**Geri dönüş (hiçbir kayıt silinmez):** modül: GitHub'daki `Geri al` işi. Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-7-geri-al.sql` (altıncı yayının hali kalır; uzun mesajlar sohbette durur). Kayıtların kopyası veritabanında `ortak_yedek_7_*` adıyla kilitli durur.
+
+---
 # Altıncı yayın: Autodarts'ın açılması, alınmayan maçın nedeni, deneme maçı
 
 1. Süren set yokken `Istanbul-Yayinla-17.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-6.sql`) panoya koyar.

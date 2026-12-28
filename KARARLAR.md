@@ -310,3 +310,11 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Eklenti Autodarts'tan yalnız okur; öne getirmek tarayıcının sekmesiyle ilgilidir, sayfaya istek atılmaz.
 - Bota karşı, tek kişilik, ikiden fazla kişili, X01 olmayan ya da başkalarının maçında skor alınmaz, nedeni oyunda yazar.
 - "Deneme maçı" ayrı ekrandır ve hiçbir kayıt işlevini tanımaz. Sınır veritabanındadır: süren gerçek maç varken açılmaz, öbür oyuncu ve seyirci göremez, denemenin başlangıç saatiyle hiçbir maç, hamle ya da seyirci yayını yazılamaz.
+
+## Seyirci sayfası ve okun yeri (28.12.2026)
+- Autodarts'ın ölçüsü: 1 = çift halkanın dış kenarı (170 mm), x sağa, y yukarı; bizde binde biriyle tam sayı. Nokta her zaman okun yazılan bölümüne düşer; tele değen ok (en çok 1,5 mm) içeri çekilir. Uymuyorsa ya da ok elle düzeltildiyse nokta yok, yalnız bölüm yanar.
+- Okun elle girilip girilmediğine yalnız Autodarts sayfasının içinde bakılır; bu bilgi eklentiden dışarı çıkmaz. Dışarı yeni giden tek şey konumdur.
+- Konum ve süren turun okları her katmanda isteğe bağlıdır: bozuk ya da eksikse yalnız o alan düşer, skor ve yayın durmaz.
+- Yayında maçın sürümü (`v`) gider: iki panel aynı anda yayın yaparken geride kalan yenisinin üstüne yazmaz.
+- Bitiriş yolu `kalanYol` ile hesaplanır: atılan oklar düşülür, kalan oklarla bitmiyorsa boş kalır. Var olan tablo yalnız 50, 101, 104, 107 ve 110'da bir ok uzun yol önerdiği için ok azken bu beş sayıda bull'lu yol kullanılır.
+- Seyirci sayfası saniyede bir sorar (kalabalıkta sunucu seyreltir). Mesaj süzgeci emojili metne iki kez bakar: emojinin yeri boşken ve emoji hiç yokmuş gibi bitişikken.

@@ -66,8 +66,8 @@ export class Okuyucu {
   kapat() { const o = this.oturum, q = this.a.ortak(); this.oturum = null; this.kaynak = null; if (q) q.okuyan = false; o?.kapat(); }
   /** Süren turun okları öbür ekrana da gider (yalnız gösterilir) */
   private oklar() {
-    const o = this.a.ortak(), c = this.oturum?.yazar ? this.oturum.canli : null, l = c ? c.oklar.map((x) => (x && OK_ADI.test(x) ? x : null)) : [], z = l.length ? `${c!.oyuncu}|${l.join()}|${c!.tur}` : ''; if (!o?.mac || z === this.okImza) return;
-    const vardi = this.okImza; this.okImza = z; if (l.length) void o.yaz({ t: 'oklar', kim: c!.oyuncu, l, p: c!.tur }); else if (vardi && o.mac.ok && o.mac.ok.n === o.e().length) void o.yaz({ t: 'oklar', kim: o.mac.ok.kim, l: [], p: 0 });
+    const o = this.a.ortak(), c = this.oturum?.yazar ? this.oturum.canli : null, l = c ? c.oklar.map((x) => (x && OK_ADI.test(x) ? x : null)) : [], y = l.length ? c!.yerler : undefined, z = l.length ? `${c!.oyuncu}|${l.join()}|${c!.tur}|${JSON.stringify(y ?? 0)}` : ''; if (!o?.mac || z === this.okImza) return;
+    const vardi = this.okImza; this.okImza = z; if (l.length) void o.yaz({ t: 'oklar', kim: c!.oyuncu, l, p: c!.tur, ...(y ? { y } : {}) }); else if (vardi && o.mac.ok && o.mac.ok.n === o.e().length) void o.yaz({ t: 'oklar', kim: o.mac.ok.kim, l: [], p: 0 });
   }
   /** Ortak maç her değiştiğinde */
   bak() {

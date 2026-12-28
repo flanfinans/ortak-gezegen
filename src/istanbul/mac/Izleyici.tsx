@@ -3,7 +3,8 @@ import { kopyala, paylasNotu } from './kopyala';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kopru, yerelBellek } from '../../kopru';
 import { SEMTLER, type Durum, type Taraf } from '../../ortak/istanbul/kurallar';
-import { macPaketle, type MacOlayi } from '../../ortak/istanbul/mac';
+import { macPaketle, type MacOlayi, type No } from '../../ortak/istanbul/mac';
+import type { Yer } from '../../ortak/istanbul/nokta';
 import { davetiyeHazirla, fotograf, hazirGorsel, type Davetiye } from './davetiye';
 import { yakinPlan } from '../../ortak/istanbul/izleyici';
 import type { Adlar, GorselAd, Izleyen, MesajEki, Sayi, Yayin } from '../../ortak/istanbul/izleyici';
@@ -16,10 +17,11 @@ type Davet = { baglanti: string; kapanir: number; /** görseli eklenebilir */ da
 export type Izleyiciler = { /** maç başladı: saati gelen ileri tarihli davetiye varsa bu maça bağlanır */ planBagla: () => Promise<boolean>; /** maç bırakıldı */ birakildi: () => void; var: boolean; davet: Davet | null; sayi: Sayi; /** açık davetin izleyenleri (bu panel açmamış olsa da) ve bağlı olduğu maçın başlangıcı */ izleyen: Izleyen | null; b: number | null; /** son mesajlar; eski veritabanında null */ mesaj: MesajEki | null; /** n: o kişiyi sustur · null: bütün mesajları kapat */ mesajAyar: (n: number | null, dur: boolean) => void; /** dart tahtası izleyicilere gidiyor mu; eski veritabanında null */ tahta: { kapali: boolean; var: boolean; resim: boolean } | null; tahtaAyar: (dur: boolean) => void; /** ortak maç ekranı açıkken daveti öbür panel açmış olabilir */ dinle: (v: boolean) => void; adlar: Adlar; mesgul: boolean; not: string; /** bu maçın davetiyesi; hazırlanana kadar null */ gorsel: Davetiye | null; /** final: kazanılınca seriyi bitirecek set · saat: söylenen başlama saati (ms) */ ac: (o: { final: boolean; saat: number | null }) => Promise<void>; /** kaynak görseller değişince davetiye yeniden hazırlanır */ gorselYenile: () => Promise<void>; indir: () => Promise<void>; iptal: () => Promise<void>; paylas: () => Promise<void>; /** rakip: öbür panel de maçta (daveti o açtıysa önce o yollar) */ yay: (y: Yayin, rakip?: boolean | null) => void; /** maç kapandı: davet izleyicide 2 saat daha açık kalır, burada unutulur */ birak: () => void };
 const BOS_SAYI: Sayi = { ferhat: 0, volkan: 0 }, BOS_AD: Adlar = { ferhat: [], volkan: [] };
 
-/** İzleyicinin göreceği kayıt: skor, tur puanları, semtler kimde. Maç değeri ve başka hiçbir bilgi girmez */
-export function yayinYap(l: readonly MacOlayi[], durum: Durum, ek: { ev?: string; /** istanbul-2.sql çalışmış */ yeni: boolean; y?: string; l?: Yayin['l'] }): Yayin | null {
+/** İzleyicinin göreceği kayıt: skor, tur puanları, süren turun okları, semtler kimde. Maç değeri ve başka hiçbir bilgi girmez */
+export function yayinYap(l: readonly MacOlayi[], durum: Durum, ek: { ev?: string; /** istanbul-2.sql çalışmış */ yeni: boolean; y?: string; l?: Yayin['l']; /** süren turun okları */ tur?: { oyuncu: No; tur: number; oklar: (string | null)[]; yerler?: (Yer | null)[] } | null; /** ortak maçın sürümü */ v?: number }): Yayin | null {
   const p = macPaketle(l, { k: '', u: 0 }); if (!p) return null; const s = SEMTLER.map((x) => { const k = durum.semtler[x.id]; return k?.sahip === 'ferhat' ? 'f' : k?.sahip === 'volkan' ? 'v' : ek.yeni && k?.ferhat && k.volkan ? 'c' : '.'; }).join('');
-  return { s: 1, b: p.b, z: Math.max(p.b, p.z), ad: p.ad, ba: p.ba, p: p.p, e: ek.yeni ? p.e : p.e.filter((x) => typeof x === 'number'), sahip: s, ...(ek.yeni && ek.y ? { y: ek.y } : {}), ...(ek.yeni && ek.l?.length ? { l: ek.l } : {}), ...(ek.ev ? { ev: ek.ev } : {}) };
+  return { s: 1, b: p.b, z: Math.max(p.b, p.z), ad: p.ad, ba: p.ba, p: p.p, e: ek.yeni ? p.e : p.e.filter((x) => typeof x === 'number'), sahip: s, ...(ek.yeni && ek.y ? { y: ek.y } : {}), ...(ek.yeni && ek.l?.length ? { l: ek.l } : {}), ...(ek.ev ? { ev: ek.ev } : {}),
+    ...(ek.tur?.oklar.length && ek.tur.tur <= 180 ? { ok: { k: ek.tur.oyuncu, l: ek.tur.oklar, p: ek.tur.tur, ...(ek.tur.yerler ? { y: ek.tur.yerler } : {}) } } : {}), ...(ek.v === undefined ? {} : { v: ek.v }) };
 }
 
 export function useIzleyiciler(): Izleyiciler {

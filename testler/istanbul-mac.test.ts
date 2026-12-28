@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUR_PUANLARI, dokumAc, enAzOk } from '../src/ortak/istanbul/dokum';
-import { bitisYolu, dokumYap, macAc, macPaketle, kutlamaBul, macHesapla, macKaydi, okPuani, ortalama, simTur, turSonucu, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
+import { bitisYolu, canliKalan, kalanYol, dokumYap, macAc, macPaketle, kutlamaBul, macHesapla, macKaydi, okPuani, ortalama, simTur, turSonucu, type MacOlayi, type No } from '../src/ortak/istanbul/mac';
 
 const bas = (o: Partial<Extract<MacOlayi, { tur: 'mac-basladi' }>> = {}): MacOlayi => ({ tur: 'mac-basladi', zaman: 1_800_000_000_000, oyuncular: ['Ferhat', 'Volkan'], baslayan: 1, puan: 501, ...o });
 const atis = (oyuncu: No, puan: number): MacOlayi => ({ tur: 'atis', zaman: 0, oyuncu, puan });
@@ -67,4 +67,20 @@ test('yarım maç saklanıp aynen açılır, bozuk kayıt okunmaz', () => {
 test('sıra çevirme sıfırlık tur değildir: ok, ortalama ve sonraki leg’in başlayanı aynı kalır', () => {
   const l: MacOlayi[] = [bas(), atis(1, 60)], a = macHesapla(l), b = macHesapla([...l, { tur: 'sira', zaman: 1 }]); assert.deepEqual([b.sira, b.kalan, b.ist, b.oyunlar[0].turlar.length], [1, a.kalan, a.ist, 1]); assert.deepEqual(macHesapla([...l, { tur: 'sira', zaman: 1 }, { tur: 'duzeltme', zaman: 1 }]).sira, 2, 'geri al sırayı da döndürür');
   const leg = [...l, { tur: 'sira', zaman: 1 } as MacOlayi, atis(1, 180), atis(2, 26), atis(1, 180), atis(2, 26), atis(1, 81), { tur: 'oyun-bitti', zaman: 1, oyuncu: 1, ok: 3 } as MacOlayi]; const d = macHesapla(leg); assert.equal(d.skor[1], 1); assert.equal(d.sira, 2, 'ikinci leg’e öbür oyuncu başlar'); assert.equal(d.ist[1].ok, 12);
+});
+test('bitiriş yolu tur ortasında: kalan puana ve elde kalan oka göre, bitmiyorsa boş', () => {
+  const HEPSI = ['25', 'BULL', ...Array.from({ length: 20 }, (_, i) => [`${i + 1}`, `D${i + 1}`, `T${i + 1}`]).flat()], CIFT = HEPSI.filter((o) => o === 'BULL' || o[0] === 'D'), puanlar = [...new Set(HEPSI.map(okPuani))];
+  // tablodan bağımsız: 1, 2, 3 okla çiftten bitirilebilen bütün sayılar
+  const bir = new Set(CIFT.map(okPuani)), ekle = (s: Set<number>) => new Set([...s, ...[...s].flatMap((k) => puanlar.map((p) => k + p))]), iki = ekle(bir), biten = [new Set<number>(), bir, iki, ekle(iki)];
+  for (let kalan = 2; kalan <= 501; kalan++) for (let atilan = 0; atilan < 3; atilan++) {
+    const y = kalanYol(kalan, atilan ? { tur: 0, oklar: Array(atilan).fill('0') } : null), elde = 3 - atilan;
+    assert.equal(y.length > 0, biten[elde].has(kalan), `${kalan}, ${elde} ok`); if (!y.length) continue; assert.ok(y.length <= elde); assert.equal(y.reduce((n, o) => n + okPuani(o), 0), kalan); assert.match(y.at(-1)!, /^(D|BULL)/);
+  }
+  // Ferhat'ın örneği: 81 → T19 ve D12; T19 girince D12; 19 girince 62 iki okla biter
+  assert.deepEqual(kalanYol(81, null), ['T19', 'D12']); assert.deepEqual(kalanYol(81, { tur: 57, oklar: ['T19'] }), ['D12']); assert.equal(kalanYol(81, { tur: 19, oklar: ['19'] }).reduce((n, o) => n + okPuani(o), 0), 62);
+  assert.deepEqual(kalanYol(81, { tur: 20, oklar: ['19', '1'] }), [], '61 tek okla bitmez'); assert.deepEqual(kalanYol(170, { tur: 60, oklar: ['T20'] }), ['T20', 'BULL']); assert.deepEqual(kalanYol(170, { tur: 120, oklar: ['T20', 'T20'] }), ['BULL']);
+  assert.deepEqual(kalanYol(40, { tur: 60, oklar: ['T20'] }), [], 'patlayan turda öneri yok'); assert.deepEqual(kalanYol(40, { tur: 39, oklar: ['19', '20'] }), [], '1 kalınca patlar'); assert.deepEqual(kalanYol(40, { tur: 40, oklar: ['D20'] }), [], 'biten legde öneri yok'); assert.deepEqual(kalanYol(501, null), []);
+});
+test('tur ortasında kalan puan: her okla düşer, patlayınca tur başına döner', () => {
+  assert.deepEqual(canliKalan(301, { tur: 60, oklar: ['T20'] }), { kalan: 241, patladi: false }); assert.deepEqual(canliKalan(32, { tur: 36, oklar: ['D18'] }), { kalan: 32, patladi: true }); assert.deepEqual(canliKalan(32, { tur: 31, oklar: ['11', '20'] }), { kalan: 32, patladi: true }); assert.deepEqual(canliKalan(32, { tur: 32, oklar: ['16', '16'] }), { kalan: 32, patladi: true }, 'çiftsiz bitiriş'); assert.deepEqual(canliKalan(32, { tur: 32, oklar: ['D16'] }), { kalan: 0, patladi: false });
 });

@@ -16,6 +16,7 @@
     "dene:davetiye": "node inceleme/davetiye-cek.mjs .yerel-arac/davetiye",
     "dene:izleyen": "node inceleme/izleyen-cek.mjs .yerel-arac/izleyen",
     "dene:mesaj": "node inceleme/mesaj-cek.mjs .yerel-arac/mesaj",
+    "dene:seyirci": "node inceleme/seyirci-cek.mjs .yerel-arac/seyirci",
     "dene:izle": "node inceleme/izle-cek.mjs .yerel-arac/izle",
     "dene:kutlama": "node inceleme/kutlama-cek.mjs .yerel-arac/kutlama",
     "dene:atis": "node inceleme/atis-cek.mjs .yerel-arac/atis",

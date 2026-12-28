@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canliHesap, burada } from '../../ortak/istanbul/canli';
 import { ORANLAR, macBasligi, rakip, type Taraf } from '../../ortak/istanbul/kurallar';
-import { macHesapla } from '../../ortak/istanbul/mac';
+import { canliKalan, macHesapla } from '../../ortak/istanbul/mac';
 import type { Oyun } from '../arayuz/oyun';
 import { legIsleri, yayinLegleri } from './bas';
 import { yayinYap, type Izleyiciler } from './Izleyici';
@@ -13,8 +13,6 @@ import { ortakOlaylar, type OrtakIstemci } from './ortak';
 import type { Okuyucu } from './okuyucu';
 
 const ADLAR: [string, string] = [ORANLAR.oyuncular.ferhat, ORANLAR.oyuncular.volkan];
-/** Atılan oklar düşülünce kalan; patlarsa turun başındaki sayı */
-export const canliKalan = (kalan: number, t: { tur: number; oklar: (string | null)[] }): { kalan: number; patladi: boolean } => { const k = kalan - t.tur, son = t.oklar.at(-1), patladi = k < 0 || k === 1 || (k === 0 && !!son && !/^(D|BULL)/.test(son)); return { kalan: patladi ? kalan : k, patladi }; };
 /** Ana ekrandaki "Süren maç" düğmesinin skoru: süren turun okları düşülmüş haliyle */
 export function surenSkor(o: OrtakIstemci, okuyucu: Okuyucu): { skor: [number, number]; kalan: [number, number]; sira: 1 | 2; kazanan: 1 | 2 | null } | null {
   const m = o.mac, e = o.e(), h = m && canliHesap(m.ba, e); if (!m || !h) return null;
@@ -36,6 +34,6 @@ export function useArkaKayit(ortak: OrtakIstemci | null, ben: Taraf, acik: boole
 export function useArkaYayin(ortak: OrtakIstemci | null, oyun: Oyun, iz: Izleyiciler, acik: boolean) {
   const m = acik && iz.var && ortak?.acik() ? ortak.mac : null, var_ = !!m, { dinle, yay } = iz, durum = oyun.durum;
   useEffect(() => { if (!var_) return; dinle(true); return () => dinle(false); }, [var_, dinle]);
-  const imza = m ? `${m.id}|${m.surum}` : '', yayin = useMemo(() => { const l = m && ortakOlaylar(m, m.e, ADLAR); if (!m || !l) return null; const d = macHesapla(l), yeni = ortak!.s >= 2 && !!m.m, b = yeni ? macBasligi(durum, new Date(d.baslangic).toISOString()) : null, y = b?.buyuk && d.bas.y === b.buyuk ? b.buyuk : null; return yayinYap(l, durum, { yeni, ...(y ? { y } : {}), l: yayinLegleri(legIsleri(durum, b, d.bas)) }); }, [imza, durum]); // eslint-disable-line react-hooks/exhaustive-deps
+  const imza = m ? `${m.id}|${m.surum}` : '', yayin = useMemo(() => { const l = m && ortakOlaylar(m, m.e, ADLAR); if (!m || !l) return null; const d = macHesapla(l), yeni = ortak!.s >= 2 && !!m.m, b = yeni ? macBasligi(durum, new Date(d.baslangic).toISOString()) : null, y = b?.buyuk && d.bas.y === b.buyuk ? b.buyuk : null; return yayinYap(l, durum, { v: m.surum, tur: m.ok && m.ok.n === m.e.length && m.ok.kim === d.sira && !d.kazanan && !d.bekleyen ? { oyuncu: m.ok.kim, tur: m.ok.p, oklar: m.ok.l, yerler: m.ok.y } : null, yeni, ...(y ? { y } : {}), l: yayinLegleri(legIsleri(durum, b, d.bas)) }); }, [imza, durum]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (yayin && m) yay(yayin, burada(m, rakip(oyun.ben), ortak!.simdi())); }, [yayin, yay]); // eslint-disable-line react-hooks/exhaustive-deps
 }

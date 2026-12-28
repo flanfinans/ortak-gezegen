@@ -109,6 +109,15 @@ const YOL: Record<number, string> = Object.fromEntries((
 ).split(',').map((s) => { const [k, ...y] = s.split(' '); return [k, y.join(' ')]; }));
 /** Kalan puan için önerilen oklar (üç okla bitmiyorsa boş) */
 export const bitisYolu = (kalan: number): string[] => (kalan >= 2 && kalan <= 40 && kalan % 2 === 0 ? [`D${kalan / 2}`] : (YOL[kalan]?.split(' ') ?? []));
+/** Atılan oklar düşülünce kalan; patlarsa turun başındaki sayı */
+export const canliKalan = (kalan: number, t: { tur: number; oklar: (string | null)[] }): { kalan: number; patladi: boolean } => { const k = kalan - t.tur, son = t.oklar.at(-1), patladi = k < 0 || k === 1 || (k === 0 && !!son && !/^(D|BULL)/.test(son)); return { kalan: patladi ? kalan : k, patladi }; };
+/** Tablo bu sayılarda bull'suz, bir ok uzun yolu önerir; ok azsa bull ile biter */
+const BULLLA: Record<number, string> = { 50: 'BULL', 101: 'T17 BULL', 104: 'T18 BULL', 107: 'T19 BULL', 110: 'T20 BULL' };
+/** Tur ortasında bitiriş yolu: atılan oklar düşülür, elde kalan oklarla bitmiyorsa boş */
+export function kalanYol(kalan: number, t: { tur: number; oklar: (string | null)[] } | null): string[] {
+  const c = t ? canliKalan(kalan, t) : { kalan, patladi: false }, elde = 3 - (t?.oklar.length ?? 0), y = c.patladi ? [] : bitisYolu(c.kalan); if (y.length <= elde) return y;
+  const k = BULLLA[c.kalan]?.split(' ') ?? []; return k.length <= elde ? k : [];
+}
 export function okPuani(o: string) { return o === 'BULL' ? 50 : o === '0' ? 0 : o[0] === 'T' ? 3 * Number(o.slice(1)) : o[0] === 'D' ? 2 * Number(o.slice(1)) : Number(o); }
 
 // ---------------------------------------------------------------- simülatör

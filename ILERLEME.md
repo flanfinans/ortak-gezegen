@@ -215,6 +215,14 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 
 ## Altıncı yayın (27.12.2026)
 - [x] Yazıldı ve bu Mac'te sınandı: sekme kapanınca haber, öne getirme, büyük "Autodarts'ı aç" düğmesi, alınmayan maçın nedeni, "Deneme maçı", eklenti 1.2.0, `yayin/istanbul-6.sql`. Deneme: `npm run dene:autodarts:ac` (yüklü uygulama penceresi ve açılır pencere engeli dahil).
-- [ ] Yayın: `Istanbul-Yayinla-17.command` (Ferhat'ın onayı bekleniyor).
-- [ ] Gerçek hesapta denenecek: gerçek maç verisi, telefondan başlatılan maçın bilgisayardaki "Follow board" sayfasında kendiliğinden açılması. Denenmeden üstüne bir şey kurulmaz.
+- [x] Yayın (27.12.2026 21:46): `Istanbul-Yayinla-17.command`, modül 1.0.22 (438bd20), panel c2cdc40.
+- [x] Gerçek hesapta denendi (Ferhat, 28.12.2026): Autodarts bağlantısı gerçek maçta sorunsuz çalıştı.
+
+## Yedinci yayın (28.12.2026)
+- [x] Seyirci sayfası yenilendi: ilk ekranda leg skoru, kalan puanlar, üç ok kutusu, çizim tahta, sohbet, yazma kutusu; harita altta. Oklar tek tek, bitiriş yolu boş kutularda, tahtada numaralı noktalar, klavye açılınca ince şerit. Hazır mesaj düğmeleri kalktı, 120 harf ve emoji.
+- [x] Okun yeri eklentiden seyirciye: `nokta.ts` → `istanbul-7.sql` → `izleyici-yay`. Eklenti 1.3.0. Aynı tahta maç ekranında ve deneme maçında (`OkTahtasi.tsx`).
+- [x] Denemeler: `npm run dene:seyirci` (12 ekran boyu, klavye taklidi, Safari'nin motorunda düzen), `dene:autodarts` (eklentiden seyirciye uçtan uca), `dene:mesaj`, `dene:sql`.
+- [ ] Yayın: `Istanbul-Yayinla-18.command` (Ferhat'ın onayı bekleniyor).
+- [ ] Gerçek telefonda bakılacak: klavye (iPhone Safari, Android Chrome, WhatsApp içi). Bu Mac'te Xcode yok, yalnız taklit edildi.
+- [ ] Gerçek maçta bakılacak: noktaların yeri. Ölçek ve yön herkese açık gerçek atış kayıtlarıyla doğrulandı, kendi maçımızın konumlu kaydı yok.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.

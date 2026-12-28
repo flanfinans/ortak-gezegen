@@ -146,3 +146,7 @@
 }
 /* geniş ekranda uyarı şeridi alt satırdaki "Seti alırsa" yazısının üstüne binmesin: yazı bir satır yukarı çıkar */
 @media (min-aspect-ratio: 1 / 1) { .mc:has(.mc-serit) .mc-alt:not(:has(.mc-atilan)) .mc-kira { transform: translateY(-2.6em); } }
+/* bu turun okları: geniş ekranda ortadaki sütunda skorun altında, "Skor Autodarts'tan geliyor" bandının boş ortasına kadar iner; dik telefonda puanların altında. Yalnız boş yeri kullanır, hiçbir şeyi itmez */
+.mc-okt { position: relative; z-index: 1; flex: 1 1 0; min-height: 0; width: 100%; margin: calc(var(--u) * .9) 0 0; pointer-events: none; } .mc-okt .ot { max-height: calc(var(--u) * 17); } .mc:has(.mc-serit) .mc-okt, .mc:has(.mc-ozel) .mc-orta .mc-okt { visibility: hidden; }
+@media (min-aspect-ratio: 1 / 1) { .mc:not(.is-tv):has(.mc-tuslar.is-okuma) .mc-orta .mc-okt { margin-bottom: calc(var(--u) * -8.9 - var(--kenar) * .6); } .mc:has(.mc-orta .mc-okt) .mc-tuslar.is-okuma { justify-items: stretch; } .mc:has(.mc-orta .mc-okt) .mc-tuslar.is-okuma p { justify-content: space-between; } .mc:has(.mc-orta .mc-okt) .mc-tuslar.is-okuma b { font-size: calc(var(--u) * 2.7); } .is-tv .mc-okt { margin-bottom: calc(var(--u) * 1.2); } }
+@media (max-aspect-ratio: 1 / 1) { .mc-tahta:has(> .mc-okt) { grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; } .mc-tahta > .mc-okt { grid-column: 1 / -1; margin: 2px 0 6px; } .mc-okt .ot { max-height: none; } }

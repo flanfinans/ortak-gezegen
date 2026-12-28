@@ -6,12 +6,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OtoKare } from '../../ortak/istanbul/autodarts';
 import { rakip, type Taraf } from '../../ortak/istanbul/kurallar';
-import { MAC_HEDEF, bitisYolu, kademe, type No } from '../../ortak/istanbul/mac';
+import { OkTahtasi, okYaz, useDik } from './OkTahtasi';
+import { MAC_HEDEF, bitisYolu, canliKalan, kademe, type No } from '../../ortak/istanbul/mac';
 import type { OtoDeneme } from '../../ortak/istanbul/oto';
 import { adi } from '../arayuz/mantik';
 import { Isaret } from '../arayuz/parca';
 import { AcDugmesi, acmaDinle, acmaHali, autodartsSayfasi } from './AdSerit';
-import { canliKalan } from './arka';
 import { SEBEP } from './autodarts';
 import { DenemeHesabi, type DenemeGorunen } from './denemeHesap';
 import { ekIste } from './ekIste';
@@ -21,10 +21,11 @@ import './mac.css';
 import './autodarts.css';
 
 const KAPANDI: Record<NonNullable<OtoDeneme['neden']>, string> = { mac: 'Gerçek maç sürüyor. Deneme maçı onunla birlikte açılmaz.', kapali: 'Skor Autodarts’tan gelsin ayarı kapalı. Maç ayarından açınca deneme çalışır.', bitti: 'Deneme maçı kapandı.' };
-const okYaz = (o: string) => (o === 'BULL' ? 'Bull' : o), ARA = { oku: 600, hata: 1500 };
+const ARA = { oku: 600, hata: 1500 };
 
 export function DenemeMaci({ ben, az, ses, onKapat }: { ben: Taraf; az: boolean; ses: Ses; onKapat: () => void }) {
   const [g, setG] = useState<DenemeGorunen | null>(null), [hal, setHal] = useState<{ yas: number | null; sebep?: OtoDeneme['sebep']; bag: boolean; kopuk: boolean }>({ yas: null, bag: true, kopuk: false }), [kapandi, setKapandi] = useState<OtoDeneme['neden'] | null>(null), [tur, setTur] = useState(0), [, ciz] = useState(0), [kutla, setKutla] = useState<Gosteri | null>(null), kutlanan = useRef(''), no = useRef(0);
+  const dik = useDik();
   useEffect(() => acmaDinle(() => ciz((n) => n + 1)), []);
   useEffect(() => {
     let dur = false, acildi = false, son = -1, z = 0, kare: OtoKare | null = null; const hesap = new DenemeHesabi();
@@ -47,6 +48,7 @@ export function DenemeMaci({ ben, az, ses, onKapat }: { ben: Taraf; az: boolean;
 
   const ac = hal.bag ? acmaHali(hal.yas) : null, serit = (s: string, yazi: string, dugme?: React.ReactNode) => <div className={`mc-serit${s}`} role="status"><span>{yazi}</span>{dugme}</div>;
   const alt = hal.kopuk ? serit(' is-uyari', 'Bağlantı koptu, yeniden deneniyor.') : !hal.bag ? serit(' is-uyari', 'Bağlı bilgisayar yok. Maç ayarından “Bu bilgisayarı bağla”ya basın.') : ac === 'aciliyor' ? serit('', 'Autodarts açılıyor.') : ac === 'ac' ? serit(' is-uyari is-ad-ac', 'Autodarts sayfası kapalı.', <AcDugmesi />) : hal.sebep && hal.sebep !== 'bot' ? serit(' is-uyari', SEBEP[hal.sebep]) : g?.uymaz ? serit(' is-uyari', 'Autodarts’taki puan okunamadı.') : g?.bitti ? serit('', 'Autodarts’ta maç bitti. Yenisini açınca buraya gelir.') : null;
+  const okTahtasi = d && <div className="mc-okt"><OkTahtasi oklar={c?.oyuncu === d.sira && !d.kazanan ? c.oklar : []} yerler={c?.yerler} kim={d.sira === 1 ? 'ferhat' : 'volkan'} /></div>;
   const kolon = (n: No) => {
     const t: Taraf = n === 1 ? 'ferhat' : 'volkan', sira = d!.sira === n && !d!.kazanan, cn = sira && c?.oklar.length ? c : null, ck = cn ? canliKalan(d!.kalan[n], cn) : null, yol = sira && !cn ? bitisYolu(d!.kalan[n]) : [], sonT = d!.oyunlar.at(-1)!.turlar.filter((x) => x[0] === n).at(-1)?.[1];
     return (
@@ -63,7 +65,7 @@ export function DenemeMaci({ ben, az, ses, onKapat }: { ben: Taraf; az: boolean;
       <header className="dn-ust"><b className="dn-etiket">Deneme, kaydedilmiyor</b><button type="button" onClick={onKapat}>Denemeyi kapat</button></header>
       {kapandi ? <main className="dn-orta"><p>{KAPANDI[kapandi]}</p>{kapandi === 'bitti' && <button type="button" onClick={() => { ses.uyandir(); setKapandi(null); setG(null); setTur((n) => n + 1); void autodartsSayfasi(); }}>Yeniden aç</button>}</main>
         : !d ? <main className="dn-orta"><p>Autodarts’ta maçı açın, skor burada görünür. Bota karşı maç da olur.</p>{alt}</main>
-          : <main className="mc-tahta">{kolon(1)}<section className="mc-orta" aria-label={`Legler ${d.skor[1]}-${d.skor[2]}`}><p>Leg</p><strong><span>{d.skor[1]}</span><i>–</i><span>{d.skor[2]}</span></strong></section>{kolon(2)}{alt}</main>}
+          : <main className="mc-tahta">{kolon(1)}<section className="mc-orta" aria-label={`Legler ${d.skor[1]}-${d.skor[2]}`}><p>Leg</p><strong><span>{d.skor[1]}</span><i>–</i><span>{d.skor[2]}</span></strong>{!dik && okTahtasi}</section>{kolon(2)}{dik && okTahtasi}{alt}</main>}
       <KutlamaKatmani g={kutla} az={az} onGec={() => setKutla(null)} />
     </div></div>);
 }

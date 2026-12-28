@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { izleyiciSunucusu, SINIR } from '../ev-sahibi/izleyici-sunucu';
-import { ayniGun, gunYazi, planAni, saatYazi, yakinPlan, GelenGidenIzci, IzleyiciOdasi, adDenetle, gelenGidenYazi, yayinDenetle, yayinMaci, type Izleyen, type IzleyenKisi, type Yayin } from '../src/ortak/istanbul/izleyici';
+import { ayniGun, gunYazi, planAni, saatYazi, yakinPlan, GelenGidenIzci, IzleyiciOdasi, adDenetle, gelenGidenYazi, mesajDenetle, mesajKes, yayinDenetle, yayinMaci, type Izleyen, type IzleyenKisi, type Yayin } from '../src/ortak/istanbul/izleyici';
 import { ORANLAR, SEMTLER } from '../src/ortak/istanbul/kurallar';
 import { qrUret } from '../src/ortak/qr';
 
@@ -126,4 +126,19 @@ test('seyirci sayfası: arada silinen mesaj varsa duranların listesi gider, yok
   const bak = async (v: object) => (await (await isle(new Request('http://x/izle/bak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: kod, s: 1, t: 0, ...v }) }), '1.1.1.1'))!.json()) as { mesaj?: { l: { no: number }[]; duran?: number[] } };
   assert.deepEqual((await bak({ m: 0, h: 0 })).mesaj!.l.map((x) => x.no), [4, 5, 6]); assert.equal((await bak({ m: 6, h: 15 })).mesaj, undefined, 'değişiklik yok'); assert.equal((await bak({ m: 0, h: 0 })).mesaj!.duran, undefined);
   l = l.filter((x) => x.no !== 5); assert.deepEqual((await bak({ m: 6, h: 15 })).mesaj, { kapali: false, l: [], duran: [4, 6] }, 'silinen sayfadan kalkar'); assert.equal((await bak({ m: 6, h: 10 })).mesaj, undefined);
+});
+test('seyirciye süren turun okları: bozuğu yalnız düşer, geride kalan panel yenisinin üstüne yazmaz', async () => {
+  const iyi = { k: 1 as const, l: ['T20', '5'], p: 65, y: [[3, 605], [-310, 700]] as [number, number][] }, gecen = (ek: object) => yayinDenetle(yayin(1, ek as Partial<Yayin>))!.yayin;
+  assert.deepEqual(gecen({ ok: { ...iyi, gizli: 'x' }, v: 7 }).ok, iyi); assert.equal(gecen({ v: 7 }).v, 7); assert.deepEqual(gecen({ ok: { ...iyi, l: ['T20', null], y: [[1, 2], null] } }).ok, { ...iyi, l: ['T20', null], y: [[1, 2], null] });
+  for (const y of [null, 5, [], [[3, 605]], [[3, 605], [1.5, 2]], [[3, 605], [1501, 0]], [[3, 605], ['1', 2]], [null, null]]) assert.deepEqual(gecen({ ok: { ...iyi, y } }).ok, { k: 1, l: ['T20', '5'], p: 65 }, JSON.stringify(y));
+  for (const ok of [null, 5, 'x', [], {}, { ...iyi, k: 3 }, { ...iyi, l: [] }, { ...iyi, l: ['1', '1', '1', '1'] }, { ...iyi, l: ['T21'] }, { ...iyi, l: ['<b>'] }, { ...iyi, p: 181 }]) assert.equal(gecen({ ok }).ok, undefined, JSON.stringify(ok));
+  for (const v of [-1, 1.5, '7', null, 3e9]) assert.equal(gecen({ v }).v, undefined);
+  const { oda } = kur(), a = await oda.ac('ferhat'), gor = async () => ((await oda.bak(a.kod)) as { yayin: Yayin }).yayin; oda.yay(yayin(1, { v: 9, ok: iyi })); assert.equal((await gor()).ok?.p, 65); oda.yay(yayin(1, { v: 8, ok: { ...iyi, p: 60, l: ['T20'], y: undefined } })); assert.equal((await gor()).ok?.p, 65, 'geride kalan panel yazamaz');
+  oda.yay(yayin(1, { v: 10 })); assert.equal((await gor()).ok, undefined, 'sıra değişince oklar kalkar'); oda.yay(yayin(1, { ok: iyi })); assert.equal((await gor()).ok?.p, 65, 'sürümsüz eski panel yazar');
+});
+test('seyirci mesajı: 120 harf ve emoji serbest; küfür, bağlantı, telefon, e-posta emojiyle de geçmez', () => {
+  const gecer = (y: string) => { const c = mesajDenetle(y); return 'y' in c ? c.y : c.neden; };
+  for (const y of ['x'.repeat(120), '😂'.repeat(120), '😀', '🎯🔥 Haydi Ferhat!', '👨‍👩‍👧 geldik', '👏🏽 bravo', '🇹🇷', '❤️', '3️⃣ ok kaldı', 'Son ok🎯son şans', 'Fizik eksiktir']) assert.equal(gecer(y), y); assert.equal(gecer('  Haydi \n Volkan  '), 'Haydi Volkan');
+  for (const [y, n] of [['', 'bos'], ['x'.repeat(121), 'uzun'], ['😂'.repeat(121), 'uzun'], ['site.com', 'baglanti'], ['site.😀com', 'baglanti'], ['www😀.site', 'baglanti'], ['a@b.c', 'baglanti'], ['a🎯@🎯b', 'baglanti'], ['0532 123 45 67', 'baglanti'], ['0532🎯123🎯45🎯67', 'baglanti'], ['0️⃣5️⃣3️⃣2️⃣1️⃣2️⃣3️⃣4️⃣', 'baglanti'], ['siktir git', 'uygunsuz'], ['s😀i😀k😀t😀i😀r', 'uygunsuz'], ['si😀ktir', 'uygunsuz'], ['😀orospu😀', 'uygunsuz'], ['göt 🎯', 'uygunsuz'], ['🖕🏽', 'uygunsuz'], ['日本', 'harf'], ['a\u200Bb', 'harf'], ['\u200D', 'harf'], ['<b>', 'harf']] as const) assert.equal(gecer(y), n, y);
+  assert.equal([...mesajKes('😀'.repeat(200))].length, 120);
 });

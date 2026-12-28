@@ -6,6 +6,7 @@
  * Skor kuralı burada yazılmaz: her iş gerçek kurallarla (mac.ts) denenir. Ekrana ve ağa bağlı değildir.
  */
 import type { OtoKare, OtoLeg, Taraf01 } from '../../ortak/istanbul/autodarts';
+import type { Yer } from '../../ortak/istanbul/nokta';
 import { digerNo, etkinOlaylar, macHesapla, turSonucu, type MacDurumu, type MacOlayi, type No } from '../../ortak/istanbul/mac';
 import { eksikLeg, ekranaGetir, yereleUygula, type OtoIs } from './otomatik';
 
@@ -74,7 +75,9 @@ export function esle(d0: MacDurumu, kare: OtoKare, yer: OtoYer, bag: OtoBag, { b
     const n = h.w === undefined ? T.length : Math.max(0, T.length - 1), k = hal(n), y = ekranaGetir(d, { kalan: [k[1], k[2]], sira: atan(n) }); if (!y) return false; y.forEach(yap); return ayni(n) && d.sira === atan(n) && at(n);
   }
 }
-/** Süren turun okları bizim oyuncumuzla; gösterilecek bir şey yoksa null */
-export function surenTur(d: MacDurumu, kare: OtoKare, yer: OtoYer, deger: (o: string) => number): { oyuncu: No; tur: number; oklar: string[] } | null {
-  const c = kare.c; if (!c || !c.o.length || d.kazanan || d.bekleyen || d.sira !== yer[c.p]) return null; return { oyuncu: yer[c.p], tur: c.o.reduce((a, o) => a + deger(o), 0), oklar: [...c.o] };
+/** Süren turun okları bizim oyuncumuzla. yerler: okların tahtadaki yeri (nokta.ts), bilinmiyorsa yok */
+export type SurenTur = { oyuncu: No; tur: number; oklar: string[]; yerler?: (Yer | null)[] };
+/** Gösterilecek bir şey yoksa null. bitis: leg'i bitiren tur daha yazılmadı, o gösterilsin */
+export function surenTur(d: MacDurumu, kare: OtoKare, yer: OtoYer, deger: (o: string) => number, bitis = false): SurenTur | null {
+  const c = kare.c ?? (bitis ? kare.f : null); if (!c || !c.o.length || d.kazanan || d.bekleyen || d.sira !== yer[c.p]) return null; return { oyuncu: yer[c.p], tur: c.o.reduce((a, o) => a + deger(o), 0), oklar: [...c.o], ...(c.y ? { yerler: c.y } : {}) };
 }

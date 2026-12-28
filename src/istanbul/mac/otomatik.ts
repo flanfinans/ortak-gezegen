@@ -90,7 +90,7 @@ export function yereleUygula(l: readonly MacOlayi[], isler: readonly OtoIs[], za
 /** calisiyor: puanları kaynak yazar · koptu: tuşla giriş açık, dönerse sürer · kapali: başlamadı ya da kapatıldı */
 export type OtoHal = 'kapali' | 'seciliyor' | 'calisiyor' | 'koptu';
 export class OtoOturum {
-  hal: OtoHal = 'kapali'; neden = ''; soru: OtoSoru | null = null; /** kullanıcı tuşla girmeye geçti */ elle = false; /** süren turun okları (yalnız gösterim) */ canli: { oyuncu: No; tur: number; oklar: (string | null)[] } | null = null;
+  hal: OtoHal = 'kapali'; neden = ''; soru: OtoSoru | null = null; /** kullanıcı tuşla girmeye geçti */ elle = false; /** süren turun okları (yalnız gösterim) */ canli: { oyuncu: No; tur: number; oklar: (string | null)[]; /** ekrandan okurken bilinmez */ yerler?: undefined } | null = null;
   private sonNo = 0; private birak: (() => void) | null = null; private imza = '';
   constructor(private a: { kaynak: OtoKaynak; oku: () => MacDurumu; uygula: (l: OtoIs[]) => void; degisti: () => void; /** kaynağın yazıp yazmadığı değişti (ortak maçta öbür panele söylenir) */ yaziyor?: (v: boolean) => void }) {}
   /** Puanları şu an kaynak mı yazıyor */
