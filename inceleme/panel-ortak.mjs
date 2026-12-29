@@ -10,6 +10,7 @@ import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,8 +63,8 @@ create policy benim on public.ortak_tercihler to authenticated using (kullanici_
 revoke delete, truncate on all tables in schema public from authenticated; grant delete on public.ortak_yapilar to authenticated;
 `;
 
-/** Supabase'in panelin kullandığı kadarı; istek sayaçları ve "kesinti" anahtarıyla */
-export async function ortakAlan() {
+/** Supabase'in panelin kullandığı kadarı; istek sayaçları ve "kesinti" anahtarıyla. tls: {key, cert} verilirse yayındaki gibi şifreli bağlantı */
+export async function ortakAlan(tls = null) {
   const { PGlite } = await import(pathToFileURL(yerel.resolve('@electric-sql/pglite')).href);
   const db = new PGlite(); await db.exec(ESKI_TABLOLAR);
   const anahtar = randomBytes(12).toString('hex'), hesaplar = Object.fromEntries(Object.keys(HESAP).map((k) => [k, randomBytes(9).toString('hex')])), jeton = new Map();
@@ -90,7 +91,7 @@ export async function ortakAlan() {
     if (yontem === 'DELETE') { const r = await calistir(uid, (t) => t.query(`delete from public.${tablo} as h${ner} returning to_jsonb(h) j`, p)); return [200, r.rows.map((x) => x.j)]; }
     return [405, {}];
   };
-  const s = http.createServer(async (i, y) => {
+  const s = (tls ? https : http).createServer(tls ?? {}, async (i, y) => {
     const u = new URL(i.url, 'http://x'), parca = []; for await (const c of i) parca.push(c); if (d.kesik) { i.socket.destroy(); return; } if (d.gecikme) await bekle(d.gecikme);
     const cevap = (k, v) => { y.writeHead(k, { 'Content-Type': 'application/json' }); y.end(v === undefined ? '' : JSON.stringify(v)); }, ham = Buffer.concat(parca).toString(), govde = ham ? JSON.parse(ham) : null;
     if (i.headers.apikey !== anahtar) return cevap(401, { message: 'No API key' });
@@ -102,7 +103,7 @@ export async function ortakAlan() {
     const ozet = `${i.method} ${u.pathname.replace('/rest/v1/', '')}`; d.sayac[ozet] = (d.sayac[ozet] ?? 0) + 1; if (!ben) d.oturumsuz.add(ozet);
     try { cevap(...(await isle(i.method, u, govde, ben && HESAP[ben], i.headers.prefer))); } catch (e) { cevap(kod(e, ben), { code: e.code, message: e.message }); }
   });
-  s.on('connection', () => { d.baglanti++; }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); d.adres = `http://127.0.0.1:${s.address().port}`;
+  s.on('connection', () => { d.baglanti++; }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); d.adres = `${tls ? 'https' : 'http'}://127.0.0.1:${s.address().port}`;
   d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3, 4, 5]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
   /** Bir oyuncu adına biten maç yazar (dart programının yaptığı gibi) */
   d.say = async (sql, p) => (await db.query(sql, p)).rows; return d;
@@ -115,13 +116,14 @@ export function totp(anahtar, kay = 0) {
 }
 
 /** Panelin kendi app.py'si; hesap: ortak alandaki taraf */
-export async function panelAc({ klasor, alan, hesap, port, ek = {}, hazirla }) {
+/** kota: [araç, yüzde] sunucuyu işlemci kotasıyla çalıştırır (yayındaki küçük sunucunun taklidi) */
+export async function panelAc({ klasor, alan, hesap, port, ek = {}, hazirla, kota = null }) {
   const depo = mkdtempSync(join(tmpdir(), 'panel-sinama-')), sifre = randomBytes(9).toString('hex'), tuz = randomBytes(16), kodAnahtari = [...randomBytes(32)].map((x) => B32[x & 31]).join('');
   const env = { PATH: process.env.PATH, HOME: depo, PORT: String(port), YEREL_DEPO: depo, PYTHONDONTWRITEBYTECODE: '1', GIRIS_EPOSTA: 'sinama@ornek.invalid', GIRIS_SIFRE_OZETI: `pbkdf2$sha256$1000$${tuz.toString('base64')}$${pbkdf2Sync(sifre, tuz, 1000, 32, 'sha256').toString('base64')}`,
     GIRIS_KOD_ANAHTARI: kodAnahtari, OTURUM_ANAHTARI: randomBytes(16).toString('hex'), AJAN_ANAHTARI_OZETI: createHash('sha256').update(randomBytes(16)).digest('hex'), HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9', NO_PROXY: '127.0.0.1,localhost',
     ...(alan ? { ORTAK_ALAN_URL: alan.adres, ORTAK_ALAN_ANAHTAR: alan.anahtar, ORTAK_ALAN_EPOSTA: hesap, ORTAK_ALAN_SIFRE: alan.hesaplar[hesap] } : {}), ...ek }; hazirla?.(depo);
-  const s = spawn('python3', ['app.py'], { cwd: klasor, env, stdio: ['ignore', 'pipe', 'pipe'] }), p = { kok: `http://127.0.0.1:${port}`, gunluk: '', cerez: '', env, pid: s.pid };
-  s.stdout.on('data', (x) => { p.gunluk += x; }); s.stderr.on('data', (x) => { p.gunluk += x; }); for (let i = 0; !/paneli açık/.test(p.gunluk); i++) { if (i > 100) throw new Error(`panel açılmadı: ${p.gunluk.slice(0, 600)}`); await bekle(100); }
+  const s = spawn(kota ? kota[0] : 'python3', kota ? [String(kota[1]), 'python3', 'app.py'] : ['app.py'], { cwd: klasor, env, stdio: ['ignore', 'pipe', 'pipe'] }), p = { kok: `http://127.0.0.1:${port}`, gunluk: '', cerez: '', env, pid: s.pid };
+  s.stdout.on('data', (x) => { p.gunluk += x; }); s.stderr.on('data', (x) => { p.gunluk += x; }); for (let i = 0; !/paneli açık/.test(p.gunluk); i++) { if (i > (kota ? 1200 : 100)) throw new Error(`panel açılmadı: ${p.gunluk.slice(0, 600)}`); await bekle(100); }
   p.kapat = () => s.kill(); p.girisBilgisi = () => ({ eposta: env.GIRIS_EPOSTA, sifre, kod: totp(kodAnahtari) });
   /** Giriş sayfasının kendisiyle oturum açar */
   p.giris = async () => { const r = await fetch(`${p.kok}/giris`, { method: 'POST', redirect: 'manual', headers: { Origin: p.kok, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...p.girisBilgisi(), sonra: '/' }) }); if (r.status !== 303) throw new Error(`giriş ${r.status}`); p.cerez = r.headers.get('set-cookie').split(';')[0]; };
