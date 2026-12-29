@@ -3,9 +3,9 @@
  *   npm run dene:kamera [klasör]      (önce npm run derle ve npm run panel:esitle)
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs'; import { bekle, modulYolu, ortakAlan, panelAc } from './panel-ortak.mjs'; import { chrome, evSayfasi, kameraAc, kameraJs, sahteServis } from './kamera-ortak.mjs';
+import { mkdirSync, readFileSync } from 'node:fs'; import { bekle, modulYolu, ortakAlan, panelAc } from './panel-ortak.mjs'; import { chrome, evSayfasi, KAMERA_SAYFASI, kameraAc, kameraJs, sahteServis } from './kamera-ortak.mjs';
 /** Her senaryo kendi temiz veritabanı, paneli ve kameralarıyla ayrı süreçte koşar: birinden kalan kamera ya da maç öbürünü etkilemesin. SENARYO=kutla,saglam */
-const ADLAR = (process.env.SENARYO ?? 'duzen,boylar,kutla,saglam,kablo,takip,ayni').split(',');
+const ADLAR = (process.env.SENARYO ?? 'duzen,boylar,kutla,saglam,kablo,ic,izin,takip,ayni').split(',');
 if (ADLAR.length > 1) { let k = 0; for (const ad of ADLAR) { console.log(`—— ${ad}`); if (spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, SENARYO: ad } }).status) k++; } console.log(k ? `${k} senaryo YANLIŞ` : 'altı senaryo da tamam'.replace('altı', ADLAR.length)); process.exit(k ? 1 : 0); }
 const KL = process.argv[2] ?? '.yerel-arac/kamera', klasor = process.env.PANEL ?? '../bulut-panel-istanbul', PF = 3431, PV = 3432, PS = 3433, GIZLI = 'sinama-gizli-anahtar'; mkdirSync(KL, { recursive: true }); let yanlis = 0;
 const olc = (ad, v, h = true) => { const t = h instanceof RegExp ? h.test(typeof v === 'string' ? v : JSON.stringify(v)) : typeof h === 'function' ? !!h(v) : JSON.stringify(v) === JSON.stringify(h); if (!t) yanlis++; console.log(t ? 'TAMAM ' : 'YANLIŞ', ad, t && typeof h !== 'function' ? '' : `→ ${JSON.stringify(v)?.slice(0, 700)}`); return t; };
@@ -30,5 +30,5 @@ let P0 = null, sira = 0; const RENK = { fo: '#7a2020', ft: '#205a7a', vo: '#7a6a
   /** Süren maçı iki oyuncunun anlaşmasıyla bırakır. Maç numarası her maçta artar, o yüzden sorulur */
   birak = async () => { const no = (await F.islem('canli-bak', {})).mac?.id; if (!no) return; for (const [P, o] of [[F, { t: 'birak' }], [V, { t: 'oy', kabul: true }]]) await P.islem('canli-yaz', { mac: no, n: 0, k: `sinama.${++sira}`, o }); const m = (await F.islem('canli-bak', {})).mac; olc('maç bırakıldı', m && m.id === no ? m.durum : 'kapandı', m && m.id === no ? 'birakildi' : 'kapandı'); };
 const mod = await import(new URL(`./kamera-senaryo.mjs?${Date.now()}`, import.meta.url));
-try { await F.giris(); await V.giris(); await mod.default[ADLAR[0]]({ alan, servis, F, V, b, bk, js, oyuncu, seyirci, kod, is, birak, olc, bekleKi, bekle, kameraAc, RENK, KL, PF, PV, kamerasiz: async () => (P0 = await panelAc({ klasor, alan, hesap: 'ferhat', port: 3434 })) }); }
+try { await F.giris(); await V.giris(); await mod.default[ADLAR[0]]({ alan, servis, F, V, b, bk, js, oyuncu, seyirci, kod, is, birak, olc, bekleKi, bekle, kameraAc, KAMERA_SAYFASI, chrome, RENK, KL, PF, PV, kamerasiz: async () => (P0 = await panelAc({ klasor, alan, hesap: 'ferhat', port: 3434 })) }); }
 catch (e) { yanlis++; console.log('HATA', e.stack?.slice(0, 900)); } finally { if (yanlis) console.log('--- panel günlüğü\n' + F.gunluk.split('\n').filter((x) => !/^\s*$/.test(x)).slice(-14).join('\n')); console.log(yanlis ? `${yanlis} YANLIŞ` : 'hepsi tamam'); await b.close(); await bk.close(); await servis.kapan(); F.kapat(); V.kapat(); P0?.kapat(); await alan.kapat(); process.exit(yanlis ? 1 : 0); }

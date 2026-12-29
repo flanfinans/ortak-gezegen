@@ -335,6 +335,14 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Kameranın bağlantısından çıkan bayt (`getStats`) × o an izleyen bağlantı × 1,15 pay. Bildirilmezse en yüksek hız sayılır. Bilerek fazla sayar. Fatura ayının başlangıcı bilinmediği için son 31 gün toplanır (`ortak_istanbul_kam_kul`, gün gün; kimin izlediği yazılmaz).
 - Durdurmayı sunucu yapar (`kamera.py`, `KUL_DUR`). Toplam okunamıyorsa da yayın yapılmaz. Eski günler düştükçe kendiliğinden açılır. WhatsApp haberini Mac'teki senkron taşır (`/ajan/kamera`, yalnız okur).
 
+## Tek tuş: kamera oyunun içinde (29.12.2026, Ferhat'ın isteği)
+"Hiç bu sayfalar açılmasa, uygulamada Başlat'a basınca kameralar otomatik görülse." Cihaz bir kez tanıtılır, sonra ayrı sayfa açılmaz.
+- Maç yokken kamera **kapalı** bekler, ekranda işaret yoktur. "Başlat" kamerayı açar; maç bir an bile onu beklemez. Maç bitince yayın hemen durur, kamera bir dakika içinde kapanır (arka arkaya setlerde yeniden açılmasın diye).
+- Kamera açıkken işaret hep görünür ("YAYINDA", "Kamera açık"); dokununca önizleme ve ayar açılır. Oyundan çıkınca yayın durur.
+- Kendiliğinden açılırken **başka kameraya geçilmez**: tanıtılan kamera takılı değilse beklenir. Safari kameraların adını sayfa bir kamera açana kadar söylemez; adı doğrulanmadan görüntü yayına verilmez.
+- Kamera izni panelin yalnız ana sayfasına açıldı; öbür sayfalar, oyunun modülü ve Çelebi kamera isteyemez.
+- Volkan'ın panelinde kameraların sunucusu Ferhat'ın paneli olduğu için sayfa başka kökendedir: onda ayrı sekme sürer.
+
 ## Kopan kameranın geri gelmesi (29.12.2026, gerçek GoPro denemesinden)
 - GoPro'nun Mac uygulaması kablo her takıldığında kameraya **yeni kimlik** verir (`deviceId` değişir). Kamera kimliğiyle, bulunmazsa **adıyla** aranır (`cekim.bul`).
 - `devicechange`'e güvenilmez, yalnız hızlandırır. Kamera açılana kadar 2 sn'de bir (2 dakikadan sonra 5 sn) denenir. Kopan GoPro'nun yerine başka kamera açılmaz.

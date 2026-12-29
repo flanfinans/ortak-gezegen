@@ -67,7 +67,7 @@ export class Cekim {
    * null: takılı değil · undefined: tarayıcı kameraları adıyla söylemiyor
    */
   async bul(id: string, ad: string | null): Promise<string | null | undefined> {
-    const l = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput'); if (l.some((d) => d.deviceId === id)) return id;
+    const l = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput'); if (id && l.some((d) => d.deviceId === id)) return id;
     const ayni = ad && l.find((d) => d.deviceId && kameraAdi(d.label) === ad); return ayni ? ayni.deviceId : l.some((d) => !d.deviceId || !d.label) ? undefined : null;
   }
   /** Görüntü oynuyor mu: karenin seyrek noktalarına bakılır, hiçbir yere kaydedilmez */

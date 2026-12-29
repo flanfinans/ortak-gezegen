@@ -206,11 +206,12 @@ bağlantıyı kurar ve **yetkiyi denetler**. Bir panel kameraların sunucusudur 
 | İşlem | İstek | Ne yapar |
 |---|---|---|
 | `kamera` | `{ b, is: 'bak' \| 'baglan' \| 'cevap', … }` | `POST <kameraların sunucusu>/izle/kamera/oyuncu`; cevap `{ kod, … }` olduğu gibi döner. `b`: `canli-yaz` ile alınan izleme bileti (`kam-bilet`, 12 saat) |
-| `kamera-ac` | `{ kod? }` | kamera sayfasını bu cihazda yeni sekmede açar; `kopru-ev.ts` kendisi yanıtlar, adresi sunucunun `kamera` cevabındaki `adres` alanından bilir |
+| `kamera-ac` | `{ kod? }` | bu cihazın kamera sayfasını açar: sayfa panelin kendi adresindeyse (`kameraSayfasi`, yetenek `kamera-ic`) oyunun içinde, değilse yeni sekmede. `kopru-ev.ts` kendisi yanıtlar, adresi sunucunun `kamera` cevabındaki `adres` alanından bilir. Kodsuz istek tanıtılmış kameranın ayarını açar |
 
 - Yetenek yalnız sunucuda kamera kuruluysa bildirilir. Bildirilmezse oyunda kameraya dair hiçbir şey görünmez, ekran bugünkü halindedir.
 - `canli-yaz` ile giden yeni işler (`mac: 1, n: 0`; `istanbul-8.sql`, cevapta `v: 8`): `kam-bak`, `kam-bilet`, `kam-ekle`, `kam-gorev`, `kam-kaldir`, `kam-yer` (`src/ortak/istanbul/ek.ts`). Sunucu `o` alanını ve cevaptaki `kam` ile `kod` alanlarını olduğu gibi aktarır, **kayda yazmaz**.
 - Kamera sayfası `/izle/kamera` (oturumsuz): telefon karekodla açar, kod adreste `#` sonrasındadır, 15 dakika ve tek cihaz içindir. Cihazın kalıcı anahtarı HttpOnly çerezdedir.
+- **Oyunun içinde (`kameraSayfasi`):** panel `ortakGezegenAc`'a `kameraSayfasi: '/izle/kamera'` verirse köprü, tanıtılmış kameranın sayfasını kendi kökeninde küçük bir çerçevede arkada tutar. Maç yokken kamera kapalıdır; maç başlayınca sayfa kamerayı kendisi açar, maç bitince bir dakika içinde kapatır, oyundan çıkınca çerçeve kaldırılır. "YAYINDA" işaretini o sayfa çizer. Gerekenler: panelin ana sayfasında `Permissions-Policy: camera=(self)`, kamera sayfasında `frame-ancestors 'self'` ve `X-Frame-Options: SAMEORIGIN`. Modülün çerçevesi yalıtık olduğu için kamera izni ona geçmez, kamera çerçevesine ulaşamaz.
 - Seyirci sayfası kamerayı ancak `<body data-kamera="1">` varsa sorar (`izleyiciSunucusu({ …, kamera })`), yolu `POST /izle/kamera/izle`.
 - Ses istenmez ve sunucu ses satırı olan bağlantıyı reddeder; kayıt yoktur; kişi konumu cihazdan çıkmaz.
 

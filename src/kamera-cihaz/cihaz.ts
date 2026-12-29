@@ -15,19 +15,27 @@ export type Hal = {
   mac: boolean; /** aynı görevi yapan başka kamera var */ baska: boolean; /** aylık görüntü sınırı doldu */ sinir: boolean; sira: boolean; izleyen: number; durdurdu: boolean; /** gönderilen görüntü sunucuya ulaşıyor */ yayinda: boolean; baglaniyor: boolean; baglantiYok: boolean;
   aygitlar: Aygit[]; secim: Secim; takip: boolean; yer: [number, number]; ekranAcik: boolean; dinleniyor: boolean;
 };
-const YOL = '/izle/kamera/cihaz', ARA = { canli: 1_000, bos: 3_000, uzun: 20_000 }, DINLEN = 10 * 60_000, UZUN = 3 * 3600_000;
+const YOL = '/izle/kamera/cihaz', ARA = { canli: 1_000, bos: 3_000, uzun: 20_000 }, DINLEN = 10 * 60_000, /** oyunun içindeyken maç bitince */ DINLEN_IC = 60_000, KANAL = 'istanbul-kamera', UZUN = 3 * 3600_000;
 const KOPUK = 'Kamera koptu. Takılınca görüntü kendiliğinden geri gelir.';
 const bekle = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const telefonMu = () => matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 const cihazAdi = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android telefon' : /Mac/.test(u) ? 'Mac' : 'Bilgisayar'; };
 const yerel = { oku: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, yaz: (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* özel mod */ } } };
-const kameraHatasi = (e: unknown) => { const a = (e as Error)?.name; return a === 'NotAllowedError' ? 'Kamera izni verilmedi. Tarayıcının adres çubuğundaki ayardan bu site için kameraya izin ver, sonra yeniden dene.' : a === 'NotFoundError' || a === 'OverconstrainedError' ? `Seçilen kamera bulunamadı. Takılı ve açık olduğundan emin ol.${/Macintosh/.test(navigator.userAgent) && !telefonMu() ? ' Takılıysa Mac bu tarayıcıya kamera izni vermemiştir: Sistem Ayarları, Gizlilik ve Güvenlik, Kamera. İzni verince tarayıcıyı Command Q ile kapatıp aç.' : ''}` : a === 'NotReadableError' ? 'Kamerayı başka bir uygulama kullanıyor. Onu kapatıp yeniden dene.' : 'Kamera açılamadı.'; };
+const kameraHatasi = (e: unknown) => { const a = (e as Error)?.name; return a === 'NotAllowedError' ? `Kamera izni verilmedi. ${matchMedia('(display-mode: standalone)').matches ? 'Yeniden dene ve sorunca izin ver. Sormuyorsa uygulamayı kapatıp aç; Mac’te Sistem Ayarları, Gizlilik ve Güvenlik, Kamera bölümünde de açık olmalı.' : 'Tarayıcının adres çubuğundaki ayardan bu site için kameraya izin ver, sonra yeniden dene.'}` : a === 'NotFoundError' || a === 'OverconstrainedError' ? `Seçilen kamera bulunamadı. Takılı ve açık olduğundan emin ol.${/Macintosh/.test(navigator.userAgent) && !telefonMu() ? ' Takılıysa Mac bu tarayıcıya kamera izni vermemiştir: Sistem Ayarları, Gizlilik ve Güvenlik, Kamera. İzni verince tarayıcıyı Command Q ile kapatıp aç.' : ''}` : a === 'NotReadableError' ? 'Kamerayı başka bir uygulama kullanıyor. Onu kapatıp yeniden dene.' : 'Kamera açılamadı.'; };
 
 export class Cihaz {
+  /** Sayfa oyunun içinde (panelin kendi çerçevesinde): maç yokken kamera kapalı bekler, maç başlayınca kendiliğinden açılır */
+  readonly gomulu = window.parent !== window; /** oyunun içinde büyük açık: önizleme görünüyor */ private pencere = false;
   hal: Hal = { sayfa: 'acilis', mesgul: false, hata: null, kim: 'ferhat', rol: 'oyuncu', ad: '', ayni: false, mac: false, baska: false, sinir: false, sira: false, izleyen: 0, durdurdu: false, yayinda: false, baglaniyor: false, baglantiYok: false,
     aygitlar: [], secim: { aygit: null, yon: telefonMu() ? 'arka' : 'on' }, takip: true, yer: [0.5, 0.55], ekranAcik: false, dinleniyor: false };
   readonly cekim: Cekim; yuva: 1 | 2 = 1; private kod: string | null = null; private dinle = new Set<() => void>(); private yayin: Yayin | null = null; private kuruluyor = false; private sonraki = 0; private geri = 1_000; private soruyor = false; private sonSoru = -1e9; private sonIyi = 0; private bosta = performance.now(); private kilit: WakeLockSentinel | null = null; private saat: Worker | null = null; private vurus = 0; private sonStat = 0;
   constructor() { this.cekim = new Cekim('oyuncu', true, this.hal.yer, () => this.cekimDegisti()); }
+  /** Uygulamanın içinde kamera açılamazsa yedek yol: aynı sayfa ayrı sekmede (kullanılmamış kod onunla gider) */
+  get ayriSayfa() { return this.gomulu ? `/izle/kamera${this.kod ? `#${this.kod}` : ''}` : null; }
+  /** Oyunun içindeyken panele haber (yalnız kendi kökenimiz) */
+  soyle(m: { hal?: { gor: boolean; mac: boolean; yok: boolean }; iste?: 'buyuk' | 'kucuk' }) { if (this.gomulu) window.parent.postMessage({ kanal: KANAL, ...m }, location.origin); }
+  /** Pencere büyüdü ya da küçüldü. Büyükken önizleme için kamera açılır */
+  pencereKoy(acik: boolean) { if (!this.gomulu || acik === this.pencere) return; this.pencere = acik; this.bosta = performance.now(); if (acik && this.hal.sayfa === 'hazir' && this.hal.dinleniyor) this.kameraAc(true).catch(async (e: Error) => this.koy({ hata: e.name === 'NotFoundError' ? KOPUK : kameraHatasi(e), aygitlar: await this.cekim.aygitlar() })); }
   abone = (f: () => void) => { this.dinle.add(f); return () => { this.dinle.delete(f); }; }; oku = () => this.hal;
   private koy(d: Partial<Hal>) { if (Object.entries(d).every(([k, v]) => this.hal[k as keyof Hal] === v)) return; this.hal = { ...this.hal, ...d }; for (const f of this.dinle) f(); }
   private async sor(is: string, ek: Record<string, unknown> = {}): Promise<Cevap & { kod: number }> {
@@ -43,7 +51,9 @@ export class Cihaz {
     if (this.kod) { this.koy({ sayfa: 'kod' }); return; }
     try { const c = await this.sor('bak'); if (c.kod === 401) { yerel.yaz(`kam${this.yuva}`, null); this.koy({ sayfa: 'yok' }); return; } if (c.kod !== 200) throw new Error(c.hata); this.isle(c); } catch (e) { this.koy({ sayfa: 'dokun', hata: (e as Error).message || 'Sunucuya ulaşılamadı.' }); return; }
     // Daha önce izin verildiyse dokunmadan açılır; tarayıcı istemezse düğme görünür
-    this.koy({ sayfa: 'dokun' }); if (yerel.oku('kam-izin') === '1') await this.ac(true);
+    this.koy({ sayfa: 'dokun' }); if (yerel.oku('kam-izin') !== '1') return; if (!this.gomulu) { await this.ac(true); return; }
+    addEventListener('message', (e) => { if (e.source === window.parent && e.origin === location.origin && (e.data as { kanal?: unknown; tip?: unknown })?.kanal === KANAL && e.data.tip === 'bak') this.sonSoru = -1e9; });
+    this.koy({ sayfa: 'hazir', dinleniyor: true }); this.saatKur(); this.bosta = performance.now();
   }
   private yuvaAl(n: number) { return new Promise<boolean>((coz) => { navigator.locks.request(`kam${n}`, { ifAvailable: true }, (l) => { coz(!!l); return l ? new Promise<void>(() => undefined) : undefined; }).catch(() => coz(true)); }); }
 
@@ -59,15 +69,17 @@ export class Cihaz {
       this.koy({ sayfa: 'hazir' }); this.uyanik(); this.saatKur(); this.bosta = performance.now();
     } finally { this.koy({ mesgul: false }); }
   }
-  /** geri: kopan kamera kendiliğinden geri açılıyor; yerine başka kamera açılmaz, takılı değilse beklenir */
+  /** geri: kamera kendiliğinden açılıyor (koptu ya da oyunun içinde maç başladı); yerine başka kamera açılmaz, takılı değilse beklenir */
   private async kameraAc(geri = false) { this.aciyor++; try { await this.kameraSecAc(geri); } finally { this.aciyor--; } }
   private aciyor = 0; private sonrakiAc = 0; private koptu = 0;
   private async kameraSecAc(geri: boolean) {
-    this.cekim.rol = this.hal.rol; this.cekim.takip = this.hal.takip; const anahtar = `kam${this.yuva}-aygit`, id = yerel.oku(anahtar), s = this.hal.secim, istenen = s.aygit ?? id, simdi = istenen ? await this.cekim.bul(istenen, yerel.oku(`${anahtar}-ad`)) : undefined;
+    this.cekim.rol = this.hal.rol; this.cekim.takip = this.hal.takip; const anahtar = `kam${this.yuva}-aygit`, id = yerel.oku(anahtar), ad = telefonMu() ? null : yerel.oku(`${anahtar}-ad`), s = this.hal.secim, istenen = s.aygit ?? id, simdi = istenen || (geri && ad) ? await this.cekim.bul(istenen ?? '', ad) : undefined;
     if (geri && simdi === null) throw new DOMException('takılı değil', 'NotFoundError'); const secim = { ...s, aygit: simdi ?? (geri ? null : istenen) }; let yedek = false;
-    try { await this.cekim.ac(secim, geri); } catch (e) { if (geri || !secim.aygit || /NotAllowed|Abort/.test((e as Error).name)) throw e; yedek = true; await this.cekim.ac({ ...secim, aygit: null }); }   // kayıtlı kamera takılı değil
+    // Safari kameraların adını, sayfa bir kamera açana kadar söylemez: hangisi olduğu bilinmeden açılan görüntü yayına verilmez, adına bakılıp doğrusuna geçilir
+    try { await this.cekim.ac(secim, geri && (simdi === undefined || !this.hal.dinleniyor)); } catch (e) { if (geri || !secim.aygit || /NotAllowed|Abort/.test((e as Error).name)) throw e; yedek = true; await this.cekim.ac({ ...secim, aygit: null }); }   // kayıtlı kamera takılı değil
+    if (ad && this.cekim.aygitAdi !== ad && (yedek || (geri && simdi === undefined))) { const asil = await this.cekim.bul('', ad); if (asil) { await this.cekim.ac({ ...secim, aygit: asil }, geri); yedek = false; } else if (geri) { this.cekim.birak(); throw new DOMException('takılı değil', 'NotFoundError'); } }
     const acilan = this.cekim.ham?.getSettings().deviceId; if (!yedek && acilan) { if (id) yerel.yaz(anahtar, acilan); if (this.cekim.aygitAdi) yerel.yaz(`${anahtar}-ad`, this.cekim.aygitAdi); }
-    this.koy({ aygitlar: await this.cekim.aygitlar(), dinleniyor: false, secim: { ...s, aygit: this.cekim.ham?.getSettings().deviceId ?? secim.aygit } });
+    this.koy({ aygitlar: await this.cekim.aygitlar(), dinleniyor: false, ...(this.hal.hata && this.hal.hata !== KOPUK ? { hata: null } : {}), secim: { ...s, aygit: this.cekim.ham?.getSettings().deviceId ?? secim.aygit } }); if (this.saat) this.uyanik();
   }
   /**
    * Kopan kamerayı geri getirir. Aygıtın takıldığı haberi (devicechange) hızlandırır ama ona güvenilmez: Safari söylemeyebilir, kamera listeye girdiğinde
@@ -77,7 +89,7 @@ export class Cihaz {
     if (document.hidden && telefonMu()) { this.cekim.gozdenKacti(t); return; } if (this.aciyor) return;
     if (this.cekim.acik) { if (this.cekim.donuk) { this.cekim.birak(); this.sonrakiAc = t + 1_000; this.cekimDegisti(); } return; }
     if (this.hal.dinleniyor && !(this.istenen && !this.hal.durdurdu)) return; if (t < this.sonrakiAc) return; this.sonrakiAc = t + (t - this.koptu > 120_000 ? 5_000 : 2_000);
-    this.kameraAc(!this.hal.dinleniyor).catch((e: Error) => { this.sonrakiAc = Math.max(this.sonrakiAc, performance.now() + 1_500); if (e.name === 'NotAllowedError') this.koy({ hata: kameraHatasi(e), sayfa: 'dokun' }); });
+    this.kameraAc(this.gomulu || !this.hal.dinleniyor).catch((e: Error) => { this.sonrakiAc = Math.max(this.sonrakiAc, performance.now() + 1_500); if (e.name === 'NotFoundError' && this.hal.dinleniyor) this.koy({ hata: KOPUK }); if (e.name === 'NotAllowedError') this.koy({ hata: kameraHatasi(e), sayfa: 'dokun' }); });
   }
   private cekimDegisti() {
     const kopuk = this.hal.sayfa === 'hazir' && !this.cekim.akiyor && !this.hal.dinleniyor && !this.hal.mesgul; if (kopuk && !this.koptu) this.koptu = performance.now();
@@ -85,7 +97,7 @@ export class Cihaz {
 
   // ---------------------------------------------------------------- kullanıcının seçimleri
   async gorev(kim: Taraf, rol: KamRol) { const c = await this.sor('gorev', { kim, rol, iz: this.yayin?.iz ?? null }).catch(() => null); if (c?.kod !== 200) { this.koy({ hata: c?.hata ?? 'Değiştirilemedi, yeniden dene.' }); return; } this.koy({ hata: null }); this.isle(c); await this.rolUygula(); }
-  private async rolUygula() { if (this.cekim.rol === this.hal.rol) return; await this.yeniden(); }
+  private async rolUygula() { if (this.cekim.rol === this.hal.rol || this.hal.dinleniyor) return; /* dinlenen kamera açılırken yeni görevini alır */ await this.yeniden(); }
   private async yeniden() { try { await this.kameraAc(); this.koy({ hata: null }); } catch (e) { this.koy({ hata: kameraHatasi(e) }); } await this.yayinTazele(); }
   async kameraSec(s: Partial<Secim>) { this.koy({ secim: { ...this.hal.secim, aygit: null, ...s } }); yerel.yaz(`kam${this.yuva}-aygit`, s.aygit ?? null); await this.yeniden(); void this.ayarYolla(); }
   async takipKoy(takip: boolean) { this.koy({ takip }); this.cekim.takip = takip; await this.yayinTazele(); void this.ayarYolla(); }
@@ -105,7 +117,8 @@ export class Cihaz {
     this.vurus++; if (canli && !s.sira && this.vurus % 2) { /* sırası değil: yarı hız */ } else if (canli || !document.hidden) this.cekim.vur(t);
     const ara = canli ? ARA.canli : t - this.bosta > UZUN ? ARA.uzun : ARA.bos; if (!this.soruyor && t - this.sonSoru >= ara) void this.yokla(t);
     if (this.yayin) { this.koy({ yayinda: this.yayin.bagli && this.cekim.akiyor, baglaniyor: !this.yayin.bagli }); if (t - this.sonStat > 3_000) { this.sonStat = t; void this.yayin.zorda().then((z) => this.cekim.zorlandi(z)); } }
-    if (canli) this.bosta = t; else if (!s.dinleniyor && this.cekim.acik && t - this.bosta > DINLEN) { this.koy({ dinleniyor: true }); this.cekim.birak(); }   // uzun beklemede kamera kapanır, telefon ısınmaz; maç başlayınca açılır
+    if (s.hata === KOPUK && s.dinleniyor && !canli && !this.pencere) this.koy({ hata: null });   // maç bitti: takılı olmayan kamera artık beklenmiyor
+    if (canli || this.pencere) this.bosta = t; else if (!s.dinleniyor && this.cekim.acik && t - this.bosta > (this.gomulu ? DINLEN_IC : DINLEN)) { this.koy({ dinleniyor: true }); this.cekim.birak(); if (this.gomulu) void this.kilit?.release().catch(() => null); }   // uzun beklemede kamera kapanır, telefon ısınmaz; maç başlayınca açılır
   }
   private async yokla(t: number) {
     this.soruyor = true; this.sonSoru = t;
@@ -141,5 +154,5 @@ export class Cihaz {
     } catch { this.sonraki = performance.now() + this.geri; this.geri = Math.min(this.geri * 2, 10_000); this.koy({ baglaniyor: false }); } finally { this.kuruluyor = false; }
   }
   /** Ekran kapanmasın; sayfa arkadan öne gelince tarayıcı izni düşürdüğü için yeniden istenir */
-  private uyanik() { if (!navigator.wakeLock || this.kilit || document.visibilityState !== 'visible') return; navigator.wakeLock.request('screen').then((k) => { this.kilit = k; this.koy({ ekranAcik: true }); k.addEventListener('release', () => { this.kilit = null; this.koy({ ekranAcik: false }); if (document.visibilityState === 'visible' && this.saat) void bekle(1_000).then(() => this.uyanik()); }); }).catch(() => null); }
+  private uyanik() { if (!navigator.wakeLock || this.kilit || (this.gomulu && this.hal.dinleniyor) || document.visibilityState !== 'visible') return; navigator.wakeLock.request('screen').then((k) => { this.kilit = k; this.koy({ ekranAcik: true }); k.addEventListener('release', () => { this.kilit = null; this.koy({ ekranAcik: false }); if (document.visibilityState === 'visible' && this.saat) void bekle(1_000).then(() => this.uyanik()); }); }).catch(() => null); }
 }

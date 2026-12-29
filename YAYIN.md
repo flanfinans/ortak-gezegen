@@ -1,4 +1,14 @@
-# Sekizinci yayın: canlı kamera (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
+# Dokuzuncu yayın: kamera oyunun içinde (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
+
+1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır, terminalde "yayınla" yazılır. Veritabanı ve Render değerleri değişmez.
+2. "BİTTİ" yazınca uygulama Command Q ile kapatılıp açılır. Bir kerelik: Maç ayarı → Kamera ekle → "Bu cihazda aç" → "Kamerayı aç" → Tamam. Sonra yalnız "Başlat".
+
+Parçalar birbirini beklemez: panel yeni, modül eskiyken de çalışır (yalnız "Bu cihazın kamerası" düğmesi görünmez).
+
+**Geri dönüş:** Panel: Render'da önceki yayın (kamera yeniden ayrı sekmede açılır). Modül: GitHub'daki `Geri al` işi. Kayıtlara dokunulmaz.
+
+---
+# Sekizinci yayın: canlı kamera (YAPILDI, 29.12.2026 22:21, 1.0.24)
 
 Yayın dosyası `Istanbul-Yayinla-19.command`. Önce yerel GoPro denemesi: `npm run kamera:canli`, Chrome'da `http://127.0.0.1:3440` (yayın servisi ve Autodarts taklit, gerisi gerçek; kayıtlar bellekte).
 

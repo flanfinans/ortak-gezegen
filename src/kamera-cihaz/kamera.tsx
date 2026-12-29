@@ -9,6 +9,9 @@ import './kamera.css';
 
 const cihaz = new Cihaz(); const AD: Record<Taraf, string> = { ferhat: 'Ferhat', volkan: 'Volkan' };
 const useHal = () => useSyncExternalStore(cihaz.abone, cihaz.oku);
+/** Oyunun içinde küçük duruyor: yalnız işaret görünür. Boyu panel verir (ev-sahibi/kopru-ev.ts) */
+const dar = matchMedia('(max-height: 80px)'), useKucuk = () => useSyncExternalStore((f) => { dar.addEventListener('change', f); return () => dar.removeEventListener('change', f); }, () => cihaz.gomulu && dar.matches);
+if (cihaz.gomulu) { document.documentElement.classList.add('is-ic'); addEventListener('keydown', (e) => { if (e.key === 'Escape') cihaz.soyle({ iste: 'kucuk' }); }); }
 
 function Secenek<T extends string>({ ad, deger, secenekler, sec }: { ad: string; deger: T; secenekler: readonly (readonly [T, string])[]; sec: (v: T) => void }) {
   return <fieldset className="ka-sec"><legend>{ad}</legend><div>{secenekler.map(([v, y]) => <button key={v} type="button" aria-pressed={v === deger} onClick={() => { if (v !== deger) sec(v); }}>{y}</button>)}</div></fieldset>;
@@ -25,6 +28,13 @@ function durumYaz(h: Hal): { sinif: string; ad: string; alt: string } {
   return { sinif: '', ad: 'Beklemede', alt: h.dinleniyor ? 'Kamera dinleniyor. Maç başlayınca kendiliğinden açılır.' : 'Maç başlayınca yayın kendiliğinden başlar.' };
 }
 
+/** Oyunun içindeki küçük işaret. Kamera açıkken ya da yayındayken hep görünür; dokununca pencere büyür, izin bekliyorsa doğrudan ister */
+function Isaret({ h }: { h: Hal }) {
+  const izin = h.sayfa === 'dokun', d = durumYaz(h), ad = izin ? 'Kamerayı aç' : h.hata ? 'Kamera yok' : h.mac || h.durdurdu ? d.ad : 'Kamera açık';
+  return <><button type="button" className={`ka-isaret ${izin ? 'is-izin' : h.hata ? 'is-kopuk' : d.sinif}`} disabled={h.mesgul} aria-label={`${ad}. Kamera ayarını aç`} onClick={() => { if (izin) void cihaz.ac().then(() => { if (cihaz.oku().sayfa !== 'hazir') cihaz.soyle({ iste: 'buyuk' }); }); else cihaz.soyle({ iste: 'buyuk' }); }}>{h.yayinda && <i aria-hidden="true" />}{ad}</button>
+    {h.sayfa === 'hazir' && <div className="ka-gizli" aria-hidden="true"><Onizleme h={h} /></div>}</>;
+}
+
 function Onizleme({ h }: { h: Hal }) {
   const kap = useRef<HTMLDivElement>(null), kutu = useRef<HTMLDivElement>(null), video = cihaz.cekim.video;
   useEffect(() => { const k = kap.current!; k.prepend(video); void video.play().catch(() => null); return () => video.remove(); }, [video]);
@@ -39,7 +49,7 @@ function Onizleme({ h }: { h: Hal }) {
 function Hazir({ h }: { h: Hal }) {
   const d = durumYaz(h), c = cihaz.cekim, tel = telefonMu(); useEffect(() => { document.title = h.yayinda ? '● YAYINDA' : 'Kamera · İstanbul'; }, [h.yayinda]);
   return <main className={`ka-sayfa ${h.kim}`}>
-    <header className={`ka-durum ${d.sinif}`} role="status"><b>{h.yayinda && <i aria-hidden="true" />}{d.ad}</b><p>{d.alt}</p></header>
+    <header className={`ka-durum ${d.sinif}`} role="status"><b>{h.yayinda && <i aria-hidden="true" />}{d.ad}</b><p>{d.alt}</p>{cihaz.gomulu && <button type="button" className="ka-tamam" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Tamam</button>}</header>
     {h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}
     <Onizleme h={h} />
     {h.rol === 'oyuncu' && <p className="ka-bilgi">{!algiVar() ? 'Kişi algılama bu panelde kurulu değil. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : c.cihazTakibi ? 'Bu cihazın kendi takibi (Center Stage) açık; uygulamanın takibi karışmıyor.' : c.yuk >= 2 ? 'Cihaz zorlandığı için takip durdu, geniş görüntü gidiyor. Rahatlayınca geri açılır.' : !h.takip ? 'Takip kapalı. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : 'Oyuncunun atış yaptığı yere dokun. En iyi görüntü için oyuncu ortada ya da solda dursun.'}</p>}
@@ -51,14 +61,17 @@ function Hazir({ h }: { h: Hal }) {
       {h.rol === 'oyuncu' && <label className="ka-tik"><input type="checkbox" checked={h.takip} onChange={(e) => void cihaz.takipKoy(e.target.checked)} /><span>Atan oyuncuyu takip et</span></label>}
     </section>
     <footer><button type="button" className={h.durdurdu ? 'is-ana' : ''} onClick={() => void cihaz.durdur(!h.durdurdu)}>{h.durdurdu ? 'Yayına devam et' : 'Yayını durdur'}</button><button type="button" onClick={() => { if (confirm('Bu cihaz kamera listesinden çıkarılsın mı?')) void cihaz.unut(); }}>Bu cihazı çıkar</button></footer>
-    <p className="ka-bilgi">{h.ekranAcik ? 'Bu sayfa açık kaldıkça ekran kapanmaz.' : 'Ekranın kapanmasını tarayıcı engelleyemiyor; cihazın ayarından ekran kilidini kapat.'} Ses gitmez, görüntü kaydedilmez.</p>
+    <p className="ka-bilgi">{cihaz.gomulu ? 'Kamera maç başlayınca kendiliğinden açılır, bitince kapanır. Oyundan çıkarsan yayın durur.' : h.ekranAcik ? 'Bu sayfa açık kaldıkça ekran kapanmaz.' : 'Ekranın kapanmasını tarayıcı engelleyemiyor; cihazın ayarından ekran kilidini kapat.'} Ses gitmez, görüntü kaydedilmez.</p>
   </main>;
 }
 
-const Bos = ({ baslik, children }: { baslik: string; children: ReactNode }) => <main className="ka-bos"><h1>{baslik}</h1>{children}</main>;
+const Bos = ({ baslik, children }: { baslik: string; children: ReactNode }) => <main className="ka-bos"><h1>{baslik}</h1>{children}{cihaz.gomulu && <button type="button" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Kapat</button>}</main>;
 function Sayfa() {
-  const h = useHal(); useEffect(() => { void cihaz.basla(); }, []);
-  const ac = <><button type="button" className="is-ana" disabled={h.mesgul} onClick={() => void cihaz.ac()}>{h.mesgul ? 'Açılıyor' : 'Kamerayı aç'}</button>{h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}</>;
+  const h = useHal(), kucuk = useKucuk(); useEffect(() => { void cihaz.basla(); }, []);
+  const mac = h.sayfa === 'hazir' && h.mac, yok = h.sayfa === 'yok' || h.sayfa === 'kod' || h.sayfa === 'baska-sekme', gor = h.sayfa === 'dokun' || (h.sayfa === 'hazir' && (!h.dinleniyor || (h.mac && !h.baska) || !!h.hata));
+  useEffect(() => { if (h.sayfa !== 'acilis') cihaz.soyle({ hal: { gor, mac, yok } }); }, [h.sayfa === 'acilis', gor, mac, yok]); useEffect(() => { if (h.sayfa === 'hazir') cihaz.pencereKoy(!kucuk); }, [h.sayfa, kucuk]);
+  if (kucuk) return h.sayfa === 'acilis' || yok ? null : <Isaret h={h} />;
+  const ac = <><button type="button" className="is-ana" disabled={h.mesgul} onClick={() => void cihaz.ac()}>{h.mesgul ? 'Açılıyor' : 'Kamerayı aç'}</button>{h.hata && <p className="ka-hata" role="alert">{h.hata}{cihaz.ayriSayfa && <> <a href={cihaz.ayriSayfa} target="_blank" rel="noopener" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Ayrı sayfada aç</a></>}</p>}</>;
   if (h.sayfa === 'acilis') return null; if (h.sayfa === 'hazir') return <Hazir h={h} />;
   if (h.sayfa === 'baska-sekme') return <Bos baslik="Kamera zaten açık"><p>Bu bilgisayarın iki kamerası da başka sekmelerde açık. Onlardan birini kullan.</p></Bos>;
   if (h.sayfa === 'yok') return <Bos baslik="Bu cihaz tanıtılmamış"><p>Maç ekranında Kameralar bölümünden “Kamera ekle”ye bas, çıkan karekodu bu cihazla okut.</p>{h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}</Bos>;
