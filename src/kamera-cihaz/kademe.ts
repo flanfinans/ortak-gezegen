@@ -11,7 +11,7 @@ export class Kademe {
     const zor = o.fps < o.istenen * 0.65 || o.cpu || o.algi > (this.yuk ? 220 : 120);
     if (zor) {
       this.iyi = -1; if (this.kotu < 0) this.kotu = o.t;
-      if (o.t - this.kotu >= 8_000 && this.yuk < 3) { // yeni çıkılmış kademede yine zorlandıysa bir dahaki deneme daha geç
+      if (o.t - this.kotu >= 4_000 && this.yuk < 3) { // yeni çıkılmış kademede yine zorlandıysa bir dahaki deneme daha geç
         if (o.t - this.indi < 120_000) this.bekleme = Math.min(this.bekleme * 2, 600_000); this.yuk = (this.yuk + 1) as Yuk; this.kotu = -1;
       }
     } else {
@@ -21,5 +21,5 @@ export class Kademe {
     return this.yuk;
   }
 }
-/** Kademeye göre algılama aralığı (ms). Sırası olmayan oyuncunun kamerası dinlenir: seyrek algılar */
-export const algiAraligi = (yuk: Yuk, sirada: boolean) => (yuk >= 2 ? Infinity : sirada ? (yuk ? 500 : 180) : 900);
+/** Kademeye göre algılama aralığı (ms): her karede değil, saniyede 4–5 kez. Sırası olmayan oyuncuda hiç algılanmaz */
+export const algiAraligi = (yuk: Yuk, sirada: boolean) => (yuk >= 2 || !sirada ? Infinity : yuk ? 500 : 220);

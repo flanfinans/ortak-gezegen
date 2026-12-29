@@ -1,5 +1,5 @@
 /** Canlı kamera senaryoları (kamera-cek.mjs çalıştırır; SENARYO=ad ile tek biri) */
-import { mkdtempSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url'; import { createRequire } from 'node:module';
+import { mkdtempSync, readFileSync } from 'node:fs'; import { createServer, request as istek } from 'node:http'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url'; import { createRequire } from 'node:module';
 import * as esbuild from 'esbuild'; import { eklentiDerle } from '../scripts/eklenti.mjs'; import { sahteSite } from './autodarts-site.mjs';
 const { chromium } = createRequire(new URL('../.yerel-arac/package.json', import.meta.url))('playwright'), J = JSON.stringify;
 await esbuild.build({ entryPoints: ['deneme/sahte-autodarts.ts'], bundle: true, platform: 'node', format: 'esm', outfile: '.yerel-arac/sahte-autodarts.mjs', logLevel: 'error' }); const { SahteAutodarts } = await import(pathToFileURL(resolve('.yerel-arac/sahte-autodarts.mjs')).href);
@@ -138,6 +138,27 @@ S.kablo = async (o) => {
   await K(() => window.__kam.kopar('kimlik-2')); await gitti('ikinci kez çekildi'); await K(() => { window.__kam.aygitlar = [{ id: 'yuz', ad: 'FaceTime HD Kamera', renk: '#6b6b6b' }]; window.__kam.red = null; window.__kam.dispatch?.(); navigator.mediaDevices.dispatchEvent(new Event('devicechange')); }); await bekle(13000); olc('GoPro yokken başka kameraya geçmez', [(await f.gor()).buyuk, await aygit()], [null, 'kimlik-2']); await K((a) => window.__kam.yeniTak('kimlik-3', a, true), G); await geldi('uzun kopmadan sonra geri geldi'); olc('üçüncü kimlik', await aygit(), 'kimlik-3');
   await K(() => { window.__kam.fps = 0; }); await gitti('görüntü dondu: kopma sayılır', 16000); await bekle(3000); olc('donuk görüntü yayına verilmez', (await f.gor()).buyuk, null); await K(() => { window.__kam.fps = 30; }); await geldi('görüntü oynayınca geri geldi', 30000);
   const n = await K(() => window.__kam.istek); await bekle(9000); olc('sağlam kamera yeniden açılmaz', (await K(() => window.__kam.istek)) - n, 0); await ad.at('T20', '20', '5'); await bekleKi('skor sürüyor', async () => /416/.test(await f.yazi('.k1 .mc-kalan')), 6000); await o.birak(); await ad.kapat(); await c.context().close(); await f.p.context().close();
+};
+/** Kendini toparlama: yırtık görüntü, donan yayın, kopan servis, kesilen Autodarts. Kimse hiçbir şeye basmaz */
+S.onar = async (o) => {
+  const { F, servis, bk, js, oyuncu, kod, is, olc, bekleKi, bekle, kameraAc } = o, f = await oyuncu(F, 'Ferhat', 1280, 800); await f.ac();
+  // Eklenti panele buradan geçer: kesik iken panele hiçbir skor ulaşmaz
+  let kesik = false; const gecit = createServer((q, r) => { if (kesik) { q.socket.destroy(); return; } const y = istek(`${F.kok}${q.url}`, { method: q.method, headers: { ...q.headers, host: new URL(F.kok).host } }, (c) => { r.writeHead(c.statusCode, c.headers); c.pipe(r); }); y.on('error', () => r.destroy()); q.pipe(y); }); await new Promise((r) => gecit.listen(3436, '127.0.0.1', r));
+  const ad = await autodarts('http://127.0.0.1:3436', 3435, (await is(F, { t: 'oto-bagla' })).kod); await is(F, { t: 'oto-kim', k: KISILER, n: [1, 2] }); await is(F, { t: 'kam-yer', ayni: true });
+  const c = await kameraAc(bk, `${F.kok}/izle/kamera#${await kod(F, 'ferhat', 'oyuncu')}`, { ad: 'go', en: 1280, boy: 720, oda: true, aygitlar: [{ id: 'kimlik-1', ad: 'HERO9 Black', renk: '#7a2020' }] }, js); await c.click('.is-ana'); await bekleKi('Başlat hazır', async () => /Autodarts’tan gelir/.test(await f.yazi('.bs-alt')), 12000); await f.dugme('Başlat'); ad.ac('kam-mac-0061');
+  const K = (g, ...a) => c.evaluate(g, ...a), var_ = async () => (await f.gor()).buyuk === 'Ferhat, oyuncu', kalan = (n) => async () => (await f.kalan())[0] === n, acilis = () => K(() => window.__kam.acilis);
+  await bekleKi('görüntü geldi', var_, 20000); await bekle(5000); let a = await acilis(); await bekle(6000); olc('sağlam görüntüde kamera yeniden açılmaz', (await acilis()) - a, 0);
+  await K(() => { window.__kam.yirtik = true; }); await bekleKi('yırtık görüntü: kamera kendiliğinden yeniden açılır', async () => (await acilis()) === a + 1 && (await K(() => !window.__kam.yirtik)), 9000); await bekleKi('görüntü sürüyor', var_, 9000);
+  a = await acilis(); await bekle(4000); await K(() => { window.__kam.yirtikKalir = true; window.__kam.yirtik = true; }); await bekle(45000); olc('geçmeyen çizgi için kamera açılıp kapanmaz (en çok bir kez)', (await acilis()) - a <= 1, true); await K(() => { window.__kam.yirtikKalir = window.__kam.yirtik = false; }); await bekleKi('görüntü duruyor', var_, 9000);
+  const y0 = servis.sayac.yayin, i0 = servis.sayac.izle, kareN = () => f.f.evaluate(() => document.querySelector('.ks .is-buyuk')?.getVideoPlaybackQuality().totalVideoFrames ?? 0); await servis.dusur(); await bekleKi('yayın servisi hattı düşürdü: kamera ve izleyen yeniden bağlandı', async () => servis.sayac.yayin > y0 && servis.sayac.izle > i0, 25000); await bekleKi('yeni kareler akıyor', async () => { const n = await kareN(); await bekle(700); return (await var_()) && (await kareN()) > n + 8; }, 15000);
+  await ad.at('T20', '20', '5'); await bekleKi('skor geliyor', kalan(416), 6000); ad.cek(); await ad.at('T20'); ad.cek(); await bekle(900);
+  // 25 sn boyunca Autodarts'tan panele hiçbir şey ulaşmaz; oyun oynanmaya devam eder. Beklenen: Autodarts'ın kendi saydığı kalanlar
+  const say = (x) => (x === 'BULL' ? 50 : x === '25' ? 25 : Number(x.replace(/\D/g, '')) * (x[0] === 'T' ? 3 : x[0] === 'D' ? 2 : 1)), gercek = () => { const m = ad.site.m, k = [...m.kalan]; k[m.tur.p] -= m.oklar.reduce((a2, x) => a2 + say(x), 0); return k; }, ayniMi = async () => { const k = await f.kalan(); return J(k) === J(gercek()) || J([k, gercek()]); };
+  await bekleKi('kesilmeden önce skor aynı', ayniMi, 6000); kesik = true; await ad.at('T20', 'T20'); ad.cek(); await ad.at('5', '5', '5'); ad.cek(); await bekle(12000); await ad.at('20', '20', '1'); ad.cek(); await bekle(12000); await ad.at('19'); olc('kesikken görüntü sürer, skor bekler', [await var_(), (await ayniMi()) === true], [true, false]); kesik = false;
+  await bekleKi('hat dönünce kaçan bütün oklar yerinde', ayniMi, 15000);
+  // oyunun kendi bağlantısı kesilir
+  await f.p.context().route('**/api/ortak/islem*', (r) => r.abort()); await ad.at('18'); await bekle(9000); await f.p.context().unroute('**/api/ortak/islem*'); await bekleKi('oyun dönünce de eksik yok', ayniMi, 15000);
+  await o.birak(); await ad.kapat(); gecit.close(); await c.context().close(); await f.p.context().close();
 };
 /** Kamera oyunun içinde: bir kez tanıtılır, sonra yalnız "Başlat"a basılır. Ayrı sekme açılmaz, maç yokken kamera kapalıdır */
 S.ic = async (o) => {

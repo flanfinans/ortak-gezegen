@@ -2,14 +2,15 @@
  * Canlı görüntü: büyük kamera ve sağ üstteki pencere (tahta kamerası ya da sanal dartboard). Düzeni kamDuzen kurar.
  * Bağlı bütün kameraların görüntüsü sayfada durur, gösterilmeyen saydamdır; sıra değişince geçiş anında olur.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KamDuzen } from '../ortak/istanbul/kamera';
 import { KAM_BOS, KameraIstemci, type KamAkis, type KamHal, type Sor } from './istemci';
 import './sahne.css';
 
 /** sor null iken hiçbir istek gitmez */
-export function useKameralar(sor: Sor | null): KamHal {
-  const [h, setH] = useState<KamHal>(KAM_BOS); useEffect(() => { if (!sor) return; const i = new KameraIstemci(sor, setH); i.basla(); return () => { i.durdur(); setH(KAM_BOS); }; }, [sor]); return h;
+export function useKameralar(sor: Sor | null): KamHal & { yenile: () => void } {
+  const [h, setH] = useState<KamHal>(KAM_BOS), ist = useRef<KameraIstemci | null>(null), yenile = useCallback(() => ist.current?.yenile(), []);
+  useEffect(() => { if (!sor) return; const i = (ist.current = new KameraIstemci(sor, setH)); i.basla(); return () => { ist.current = null; i.durdur(); setH(KAM_BOS); }; }, [sor]); return useMemo(() => ({ ...h, yenile }), [h, yenile]);
 }
 
 function Goruntu({ a, yer, onDur }: { a: KamAkis; yer: 'buyuk' | 'kose' | 'gizli'; onDur: (dur: boolean) => void }) {

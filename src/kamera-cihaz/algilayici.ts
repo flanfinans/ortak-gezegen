@@ -1,20 +1,23 @@
-/**
- * Kişi algılama: MediaPipe Pose Landmarker (Google, Apache-2.0), bütünüyle bu cihazda çalışır. Görüntü hiçbir yere gitmez.
- * Yalnız vücut noktaları alınır; yüz tanıma yoktur, sonuç saklanmaz. Model dosyaları panelle gelir (/izle/kamera/...), dışarıdan indirilmez.
- */
-import { PoseLandmarker } from '@mediapipe/tasks-vision';
+/** Kişi algılayan iş parçacığının (algila.ts) sayfadaki ucu. Aynı anda tek kare sorulur; cevap gecikirse kare atlanır, hiçbir şey sıraya girmez. */
+import type { AlgiCevap, AlgiIste } from './algila';
 import type { Nokta } from './takip';
 
-export type Algilayici = { bul(k: HTMLCanvasElement, t: number): Nokta[][]; kapat(): void };
-const YOL = '/izle/kamera/';
-/** Dosyaların sürümü sayfadadır; boşsa bu panelde model yoktur ve takip kapalı kalır */
+const YOL = '/izle/kamera/', CEVAPSIZ = 6_000;
+/** Dosyaların sürümü sayfadadır (wasm.model.algi); boşsa bu panelde model yoktur ve takip kapalı kalır */
 const surum = () => document.body.dataset.model ?? '';
-export const algiVar = () => /^[0-9a-f-]+\.[0-9a-f-]+$/.test(surum());
-export async function algilayiciAc(): Promise<Algilayici> {
-  if (!algiVar()) throw new Error('model yok'); const [w, m] = surum().split('.');
-  const c = await fetch(`${YOL}kisi.task?${m}`); if (!c.ok) throw new Error('model alınamadı'); const model = new Uint8Array(await c.arrayBuffer());
-  const ac = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions({ wasmLoaderPath: `${YOL}vision_wasm_internal.js?${w}`, wasmBinaryPath: `${YOL}vision_wasm_internal.wasm?${w}` },
-    { baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numPoses: 3, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
-  const p = await ac('GPU').catch(() => ac('CPU'));
-  return { bul: (k, t) => { const s = p.detectForVideo(k, t), l = s.landmarks.map((x) => x.map((n) => ({ x: n.x, y: n.y, visibility: n.visibility }))); s.close(); return l; }, kapat: () => p.close() };
+export const algiVar = () => /^[0-9a-f-]+\.[0-9a-f-]+\.[0-9a-f-]+$/.test(surum()) && typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function';
+export type Algilayici = { /** cevap bekleniyor */ readonly dolu: boolean; readonly bitti: boolean; bul(k: HTMLCanvasElement, t: number): void; kapat(): void };
+/** al: her algılamanın sonucu. sure: iş parçacığında geçen süre (ms) */
+export function algilayiciAc(al: (l: Nokta[][], t: number, sure: number) => void): Promise<Algilayici> {
+  const [w, m, a] = surum().split('.'), i = new Worker(`${YOL}algi.js?${a}`), yolla = (v: AlgiIste, t: Transferable[] = []) => i.postMessage(v, t); let bekleyen = 0, an = 0, bitti = false;
+  const d: Algilayici = {
+    get dolu() { if (bekleyen && performance.now() - bekleyen > CEVAPSIZ) d.kapat(); return bekleyen > 0; }, get bitti() { return bitti; },
+    bul: (k, t) => { bekleyen = performance.now(); an = t; createImageBitmap(k).then((b) => { if (bitti) b.close(); else yolla({ k: b, t }, [b]); }, () => { bekleyen = 0; }); },
+    kapat: () => { bitti = true; bekleyen = 0; i.terminate(); },
+  };
+  return new Promise((coz, red) => {
+    const z = setTimeout(() => { d.kapat(); red(new Error('model açılmadı')); }, 60_000); i.onerror = () => { clearTimeout(z); d.kapat(); red(new Error('algılama açılmadı')); };
+    i.onmessage = (e: MessageEvent<AlgiCevap>) => { const v = e.data; if ('hazir' in v) { clearTimeout(z); if (v.hazir) coz(d); else { d.kapat(); red(new Error('model açılmadı')); } } else if ('l' in v) { bekleyen = 0; if (!bitti) al(v.l, an, v.sure); } else d.kapat(); };
+    yolla({ ac: { yol: `${location.origin}${YOL}`, w, m } });
+  });
 }

@@ -2,10 +2,9 @@
  * Oyuncu takibi: algılanan kişilerden hangisi atan, görüntünün neresi yayınlanacak. Saf hesap; kamera, model ve ekran bilmez.
  *  - Yalnız vücudun yeri kullanılır, kimlik ya da yüz tanıma yoktur. Hiçbir konum saklanmaz ve cihazdan çıkmaz.
  *  - Kadraj gövdeye bağlıdır, kola değil: atışta kol hızla oynarken görüntü oynamaz. Kolun uzandığı yer için pay bırakılır.
- *  - Sağ üstteki köşe penceresi yüzü ve kolu kapatmasın diye kişi görüntünün soluna ya da altına yerleştirilir.
+ *  - Görüntünün üstünde hiçbir pencere durmaz (sanal tahta yanda ya da altta); kişi ortaya yerleştirilir.
  *  - Atış yerinde duran izlenir; arkadan geçen (hızlı, küçük ya da uzak) alınmaz. Kişi yoksa yavaşça geniş kadraja dönülür.
  */
-import { KOSE, KOSE_YERI } from '../ortak/istanbul/kamera';
 
 /** MediaPipe'ın 33 vücut noktasından biri; x, y 0–1 */
 export type Nokta = { x: number; y: number; visibility?: number };
@@ -35,10 +34,10 @@ function yay(v: { d: number; h: number }, hedef: number, sure: number, dt: numbe
   const w = 2 / sure, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x ** 3), f = v.d - hedef, g = (v.h + w * f) * dt; v.h = (v.h - w * g) * e; v.d = hedef + (f + g) * e;
 }
 
-export const TAKIP = { /** atış yerine bu kadar yakın olan "çizgide" sayılır (görüntü eninin payı) */ cizgi: 0.13, uzak: 0.24, /** ms */ kayip: 1_200, bekle: 1_500, tut: 500, devral: 800, uzaktan: 2_500, /** en çok yakınlaştırma: kaynağın kısa kenarının payı */ enKucuk: 0.42, /** yürürken önüne bırakılan yer: algılama ve yumuşatmanın gecikmesi (sn) */ onde: 1.1 };
+export const TAKIP = { /** atış yerine bu kadar yakın olan "çizgide" sayılır (görüntü eninin payı) */ cizgi: 0.13, uzak: 0.24, /** ms */ kayip: 1_200, bekle: 1_500, tut: 500, devral: 800, uzaktan: 2_500, /** en çok yakınlaştırma: kaynağın kısa kenarının payı (720p çekimde 430 piksel: daha yakını bulanık olur) */ enKucuk: 0.6, /** kişinin çevresindeki boşluk */ bosluk: 0.07, /** yürürken önüne bırakılan yer: algılama ve yumuşatmanın gecikmesi (sn) */ onde: 1.1 };
 
 export class Takipci {
-  private hedef: Hedef | null = null; private aday: Aday | null = null; private devralan: Aday | null = null; private kayip = -Infinity; private secim = 0;
+  private hedef: Hedef | null = null; private aday: Aday | null = null; private devralan: Aday | null = null; private kayip = -Infinity;
   private nisan: Kadraj; private hareket = true; private son = -1; private x; private y; private ls;
   /** yer: kullanıcının işaretlediği atış yeri (0–1); işaretlenmediyse görüntünün ortası */
   constructor(readonly W: number, readonly H: number, private yer: readonly [number, number] = [0.5, 0.55]) {
@@ -48,8 +47,8 @@ export class Takipci {
   yerKoy(yer: readonly [number, number]) { this.yer = yer; this.hedef = this.aday = this.devralan = null; this.kayip = -Infinity; }
   /** İzlemeyi bırakır, yavaşça geniş kadraja döner */
   birak() { this.yerKoy(this.yer); }
-  /** Geniş kadraj: kesilebilen en büyük kare, atış yeri köşe penceresinin solunda */
-  genis(): Kadraj { const s = Math.min(this.W, this.H); return { x: sinir(this.yer[0] * this.W - s * 0.36, 0, this.W - s), y: sinir(this.yer[1] * this.H - s / 2, 0, this.H - s), s }; }
+  /** Geniş kadraj: kesilebilen en büyük kare, atış yeri ortada */
+  genis(): Kadraj { const s = Math.min(this.W, this.H); return { x: sinir(this.yer[0] * this.W - s / 2, 0, this.W - s), y: sinir(this.yer[1] * this.H - s / 2, 0, this.H - s), s }; }
   private uzaklik(k: Kisi) { return Math.hypot(k.x - this.yer[0] * this.W, (k.y - this.yer[1] * this.H) * 0.4) / this.W; }
   /** a ile b aynı kişi olabilir mi (küçük: olabilir) */
   private benzer(a: Kisi, b: Kisi) { return Math.hypot(a.x - b.x, a.y - b.y) / b.boy + 1.6 * Math.abs(Math.log(a.boy / b.boy)); }
@@ -87,22 +86,11 @@ export class Takipci {
   private uzanim(k: Kisi) { return { sol: sinir((k.x - k.sol) / k.boy, 0.55, 1.9), sag: sinir((k.sag - k.x) / k.boy, 0.55, 1.9), ust: sinir((k.y - k.ust) / k.boy, 0.9, 1.7) }; }
   private al(k: Kisi, t: number) { this.hedef = { ...k, t, hiz: 0, vx: 0, hamX: k.x, uz: this.uzanim(k) }; this.hareket = true; }
 
-  /** İzlenen kişinin baş, gövde ve kollarını köşe penceresinin dışında tutan en yakın kadraj. Yürüyorsa gittiği yönde yer bırakılır: görüntü hep biraz geriden gelir, kişi kenardan taşmasın */
+  /** İzlenen kişinin baş, gövde ve kollarını ortada tutan en yakın kadraj. Yürüyorsa gittiği yönde yer bırakılır: görüntü hep biraz geriden gelir, kişi kenardan taşmasın */
   private kur(h: Hedef): Kadraj {
-    const hz = Math.abs(h.vx) / h.boy, on = h.vx * TAKIP.onde * sinir((hz - 0.3) / 0.4, 0, 1);   // yerinde sallanma sayılmaz
-    const enBuyuk = Math.min(this.W, this.H), k = { sol: h.x - h.uz.sol * h.boy + Math.min(0, on), sag: h.x + h.uz.sag * h.boy + Math.max(0, on), ust: h.y - h.uz.ust * h.boy, alt: h.y + 0.68 * h.boy }, en = k.sag - k.sol, boy = k.alt - k.ust, ustAlt = k.ust + boy * 0.55;
-    const yerlestir = (ek: number, s0: number, x: (s: number) => number, y: (s: number) => number) => {
-      const s = sinir(s0, enBuyuk * TAKIP.enKucuk, enBuyuk), c = { x: sinir(x(s), 0, this.W - s), y: sinir(y(s), 0, this.H - s), s };
-      // Yüz ve kollar (gövdenin üst yarısı) köşe penceresinin altında kalıyor mu, kadrajdan taşıyor mu
-      const kx = c.x + s * (1 - KOSE_YERI.en), ky = c.y + s * KOSE_YERI.boy, kapali = (Math.max(0, k.sag - Math.max(k.sol, kx)) / en) * (Math.max(0, Math.min(ustAlt, ky) - k.ust) / (ustAlt - k.ust));
-      const tasan = (Math.max(0, c.x - k.sol) + Math.max(0, k.sag - c.x - s)) / en + (Math.max(0, c.y - k.ust) + Math.max(0, k.alt - c.y - s)) / boy; return { c, bedel: ek + s / enBuyuk + (kapali > 0 ? 0.3 + 3 * kapali : 0) + 3 * tasan };
-    };
-    // Önce rahat paylarla; kişi görüntünün kenarındaysa dar paylarla. Her birinde kişi ya solda ya altta durur
-    const secenek = ([[KOSE, 0.035, 0], [KOSE_YERI, 0.012, 0.12]] as const).flatMap(([q, p, ek]) => [
-      yerlestir(ek, Math.max(en / (1 - q.en - 2 * p), boy / (1 - 2 * p)), (s) => k.sol - p * s - Math.max(0, (1 - q.en - 2 * p) * s - en) / 2, (s) => (k.ust + k.alt) / 2 - s / 2),
-      yerlestir(ek, Math.max(en / (1 - 2 * p), boy / (1 - q.boy - 2 * p)), (s) => (k.sol + k.sag) / 2 - s / 2, (s) => k.alt + p * s - s)]);
-    const iyi = secenek.reduce((x, o, i) => (o.bedel < secenek[x].bedel ? i : x), 0); if (secenek[iyi].bedel < secenek[this.secim].bedel - 0.15) this.secim = iyi;
-    return secenek[this.secim].c;
+    const hz = Math.abs(h.vx) / h.boy, on = h.vx * TAKIP.onde * sinir((hz - 0.3) / 0.4, 0, 1), enBuyuk = Math.min(this.W, this.H);   // yerinde sallanma sayılmaz
+    const sol = h.x - h.uz.sol * h.boy + Math.min(0, on), sag = h.x + h.uz.sag * h.boy + Math.max(0, on), ust = h.y - h.uz.ust * h.boy, alt = h.y + 0.68 * h.boy;
+    const s = sinir(Math.max(sag - sol, alt - ust) / (1 - 2 * TAKIP.bosluk), enBuyuk * TAKIP.enKucuk, enBuyuk); return { x: sinir((sol + sag) / 2 - s / 2, 0, this.W - s), y: sinir((ust + alt) / 2 - s / 2, 0, this.H - s), s };
   }
 
   /** Bu karede yayınlanacak yer (her karede bir kez). t: ms */
