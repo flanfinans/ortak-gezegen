@@ -318,3 +318,25 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Yayında maçın sürümü (`v`) gider: iki panel aynı anda yayın yaparken geride kalan yenisinin üstüne yazmaz.
 - Bitiriş yolu `kalanYol` ile hesaplanır: atılan oklar düşülür, kalan oklarla bitmiyorsa boş kalır. Var olan tablo yalnız 50, 101, 104, 107 ve 110'da bir ok uzun yol önerdiği için ok azken bu beş sayıda bull'lu yol kullanılır.
 - Seyirci sayfası saniyede bir sorar (kalabalıkta sunucu seyreltir). Mesaj süzgeci emojili metne iki kez bakar: emojinin yeri boşken ve emoji hiç yokmuş gibi bitişikken.
+
+## Canlı kamera (29.12.2026)
+- Yayın servisi: Cloudflare Realtime (SFU ve TURN). Kamera tek kopya yollar, telefon izleyici sayısından etkilenmez; farklı evlerdeki ağlar TURN ile bağlanır. Eşler arası bağlantı seçilmedi: dört kamera ve seyircilerle telefon her izleyene ayrı kopya yollamak zorunda kalırdı.
+- Yetki sunucudadır. Oyuncu bileti veritabanından, seyirci davet kodundan; servis kimliği tarayıcıya hiç gitmez. Davet kapanınca, maç bitince ya da cihaz çıkarılınca bağlantı servis tarafında kesilir.
+- Düzen tek işlevdir (`kamDuzen`), maç ekranı ve seyirci sayfası aynısını kullanır. "Bağlı kamera", görüntüsü gerçekten gelen kameradır (son 3 sn); yalnız listede görünmek yetmez.
+- Takip gövdeye bağlıdır, kola değil: atışta görüntü oynamaz. Kişi, köşe penceresinin soluna ya da altına yerleştirilir. Yürürken gittiği yönde yer bırakılır. Atış yeri kamera sayfasında dokunularak işaretlenir; arkadan geçen, hızına, boyuna ve o yere uzaklığına göre elenir.
+- Cihaz ısınınca tarayıcı bunu söylemez; belirtisi (kare hızı, algılama süresi, kodlayıcının uyarısı) izlenir. Sıra: seyrek algılama → takip durur, geniş kadraj → kameranın kendi görüntüsü. Yayın hiçbirinde kesilmez.
+- Telefonda tuşla giriş açıkken görüntü ekranın yarısından küçüktür (yaklaşık %35–40): tuşlar ve skor birlikte sığsın diye. Skor Autodarts'tan gelirken yarısıdır.
+- Kutlama ve şans kartı kameralıyken görüntünün alt yarısında oynar; skoru ve köşe penceresini kapatmaz.
+- "Aynı yerdeyiz" anahtarı elle açılır: iki panelin aynı evde olduğu güvenle anlaşılamaz.
+- Kamera sayfası açık kalmalıdır. iPhone'da ekran kilitlenir ya da başka uygulamaya geçilirse Safari görüntüyü durdurur; dönünce kendiliğinden sürer.
+
+## Aylık görüntü sınırı (29.12.2026)
+- Ferhat'ın şartı: 800 GB'ta uyarı, 950 GB'ta kameralar durur, oyun sürer. Servis (Cloudflare Realtime) SFU kullanımını programla okutmuyor; **kendimiz sayarız, tahmindir**.
+- Kameranın bağlantısından çıkan bayt (`getStats`) × o an izleyen bağlantı × 1,15 pay. Bildirilmezse en yüksek hız sayılır. Bilerek fazla sayar. Fatura ayının başlangıcı bilinmediği için son 31 gün toplanır (`ortak_istanbul_kam_kul`, gün gün; kimin izlediği yazılmaz).
+- Durdurmayı sunucu yapar (`kamera.py`, `KUL_DUR`). Toplam okunamıyorsa da yayın yapılmaz. Eski günler düştükçe kendiliğinden açılır. WhatsApp haberini Mac'teki senkron taşır (`/ajan/kamera`, yalnız okur).
+
+## Kopan kameranın geri gelmesi (29.12.2026, gerçek GoPro denemesinden)
+- GoPro'nun Mac uygulaması kablo her takıldığında kameraya **yeni kimlik** verir (`deviceId` değişir). Kamera kimliğiyle, bulunmazsa **adıyla** aranır (`cekim.bul`).
+- `devicechange`'e güvenilmez, yalnız hızlandırır. Kamera açılana kadar 2 sn'de bir (2 dakikadan sonra 5 sn) denenir. Kopan GoPro'nun yerine başka kamera açılmaz.
+- Görüntü 6 sn bit bit aynı kalırsa kopma sayılır; geri açılan kamera görüntüsü oynayana kadar yayına verilmez. 10 sn'den uzun kopmada yayın baştan kurulur.
+- Mac'te GoPro için Chrome: Safari yeni kimlikli kamerada izni yeniden sorar.

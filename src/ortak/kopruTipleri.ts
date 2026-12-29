@@ -12,6 +12,7 @@ import type { EskiSonuc, Hamle, HamleTur, SehirOlayi, Taraf } from './istanbul/k
 import type { Dokum } from './istanbul/dokum';
 import type { Adlar, GorselAd, Izleyen, MesajEki, Sayi, Yayin, Plan } from './istanbul/izleyici';
 import type { CanliCevap, CanliIs, CanliKip } from './istanbul/canli';
+import type { KamCevap, KamSoru } from './istanbul/kamera';
 
 export const KOPRU_KANAL = 'ortak-gezegen';
 export const KOPRU_PROTOKOL = 1;
@@ -107,6 +108,10 @@ export type IslemVeri = {
   'canli-bak': { surum?: number; gor?: boolean };
   /** n: yazanın gördüğü olay sayısı, k: isteğin anahtarı (aynı istek ikinci kez gelirse yazılmaz) */
   'canli-yaz': { mac: number; n: number; k: string; o: CanliIs };
+  /** Canlı kameraları izleme ('kamera' yeteneği). b: 'kam-bilet' işinin verdiği izleme bileti; görüntü panelden geçmez, doğrudan yayın servisinden gelir */
+  kamera: KamSoru & { b: string };
+  /** Kamera sayfasını bu cihazda yeni sekmede açar. kod: 'kam-ekle' işinin tek kullanımlık kodu, yoksa tanıtılmış cihaz için açılır. Adresi ev sahibi bilir */
+  'kamera-ac': { kod?: string };
 };
 export type IslemCevap = {
   'yapi-ekle': unknown; 'yapi-sil': unknown; telsiz: unknown; gece: unknown; tazele: unknown;
@@ -127,14 +132,14 @@ export type IslemCevap = {
   'izleyici-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
   'plan-ekle': Plan; 'plan-gorsel': boolean; 'plan-liste': Plan[]; 'plan-iptal': boolean; /** null: plan öbür panelde başladı ya da süren maç var */ 'plan-basla': { baglanti: string; kapanir: number; final: boolean } | null; 'plan-beklet': boolean; 'plan-paylas': { yol: /** secenek: ev sahibi paylaşma menüsünü açtı */ 'secenek' | 'paylasildi' | 'kopyalandi' | 'olmadi' };
   sokak: { acildi: boolean }; 'autodarts-ac': { acildi: boolean; /** bu bilgisayardaki eklenti yaptı */ eklenti?: boolean };
-  'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap;
+  'canli-ac': CanliCevap; 'canli-bak': CanliCevap; 'canli-yaz': CanliCevap; kamera: KamCevap; 'kamera-ac': { acildi: boolean };
 };
 /** Tahta görüntüsünün genel kapatma satırı: false ise izleyicilere hiç görüntü gitmez, düğmesi de görünmez */
 export const TAHTA_YAYINI_ACIK = true;
 export type Islem = keyof IslemVeri;
-/** Panelin kendi parçasının (kopru-ev.ts ve sunucu işlemleri) düzeni. Oyun yeni bir panel işlemi isteyince bir artırılır; eski panelde ayarlar bunu söyler. 3: ileri tarihli davetiye · 4: Autodarts bağlantısı */
-export const PANEL_DUZENI = 4;
-export const ISLEMLER: Islem[] = ['surum-bak', 'surum-gec', 'yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 'plan-basla', 'plan-beklet', 'plan-paylas', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'autodarts-ac', 'canli-ac', 'canli-bak', 'canli-yaz'];
+/** Panelin kendi parçasının (kopru-ev.ts ve sunucu işlemleri) düzeni. Oyun yeni bir panel işlemi isteyince bir artırılır; eski panelde ayarlar bunu söyler. 3: ileri tarihli davetiye · 4: Autodarts bağlantısı · 5: canlı kamera */
+export const PANEL_DUZENI = 5;
+export const ISLEMLER: Islem[] = ['surum-bak', 'surum-gec', 'yapi-ekle', 'yapi-sil', 'telsiz', 'gece', 'tazele', 'dart-durum', 'dart-oyuncu', 'dart-mac', 'dart-odendi', 'dart-seri-odendi', 'dart-sil', 'sahne-degistir', 'sahne-gecmis', 'sahne-geri-al', 'yerel-yaz', 'varlik', 'istanbul-durum', 'istanbul-hamle', 'ekran', 'ekran-oku', 'plan-ekle', 'plan-gorsel', 'plan-liste', 'plan-iptal', 'plan-basla', 'plan-beklet', 'plan-paylas', 'izleyici-davet', 'izleyici-yay', 'izleyici-kapat', 'izleyici-mesaj', 'izleyici-tahta', 'izleyici-paylas', 'izleyici-davetiye', 'davetiye-liste', 'davetiye-oku', 'davetiye-yaz', 'davetiye-indir', 'sokak', 'autodarts-ac', 'canli-ac', 'canli-bak', 'canli-yaz', 'kamera', 'kamera-ac'];
 
 // ---------------------------------------------------------------- otomatik skor kaynağı (ev → modül, tip 'ekran-olay')
 /** 1 Ferhat, 2 Volkan */

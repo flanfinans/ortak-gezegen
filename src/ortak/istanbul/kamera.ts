@@ -1,0 +1,48 @@
+/**
+ * Canlı kamera: ortak tipler ve ekran düzeninin tek kuralı. Maç ekranı ve seyirci sayfası aynı işlevi kullanır.
+ * Yetki burada değil sunucudadır (panelin kamera.py dosyası, yayin/istanbul-8.sql).
+ */
+import { rakip, type Taraf } from './kurallar';
+
+/** tahta: dart tahtasını görür · oyuncu: atan kişiyi görür */
+export type KamRol = 'tahta' | 'oyuncu';
+/** iz: sunucunun bu yayına verdiği anlamsız ad */
+export type KamYayin = { kim: Taraf; rol: KamRol; iz: string };
+/** Tanıtılmış cihaz. an: eklendiği, son: en son ses verdiği an (ms) */
+export type KamCihaz = { id: number; kim: Taraf; rol: KamRol; ad: string; an: number; son: number };
+export type KamDurum = { /** iki oyuncu aynı mekânda: tek çift kamera ikisi için de geçerli */ ayni: boolean; l: KamCihaz[]; /** son 31 günde yayın servisinden izleyenlere giden veri (bayt, tahmin) */ kul?: number };
+/** 'canli-yaz' yolundan giden kamera işleri. İki oyuncunun yetkisi aynıdır */
+export type KamIsleri =
+  | { t: 'kam-bak' } | /** izleme bileti (cevapta kod) */ { t: 'kam-bilet' } | /** cihaz ekleme kodu: 15 dakika, tek kullanım (cevapta kod) */ { t: 'kam-ekle'; kim: Taraf; rol: KamRol }
+  | { t: 'kam-gorev'; id: number; kim: Taraf; rol: KamRol } | { t: 'kam-kaldir'; id: number } | { t: 'kam-yer'; ayni: boolean };
+
+/** İzleyenin sunucuya sorduğu işler; k: davet kodu ve b: izleyici (seyirci) ya da b: bilet (oyuncu) isteğe sonradan eklenir */
+export type KamSoru = { is: 'bak' } | { is: 'baglan'; iz: string } | { is: 'cevap'; o: string; sdp: string } | { is: 'birak'; o: string };
+/** kod: HTTP durumu (200 iyi) */
+export type KamCevap = { kod: number; hata?: string; neden?: string; l?: KamYayin[]; ayni?: boolean; /** kamera sayfasının kökeni */ adres?: string; o?: string; sdp?: string; ice?: { urls: string[]; username?: string; credential?: string }[]; ok?: boolean };
+
+export const KAM = {
+  /** bir cihaz bu kadar ses vermediyse listede "kapalı" görünür */ sessiz: 45_000,
+  /** soru aralığı: yayın varken, yokken, özellik kapalıyken */ canli: 2_000, bos: 5_000, kapali: 60_000,
+  /** servisin ücretsiz sınırı (ayda) · uyarı · kameraların durduğu yer. Durdurmayı sunucu yapar (kamera.py) */ hak: 1000e9, uyari: 800e9, dur: 950e9,
+  /** görüntü bu kadar gelmezse düzen o kamera yokmuş gibi değişir · bu kadar gelmezse yeniden bağlanılır */ donuk: 3_000, kopuk: 8_000,
+};
+/** Köşe penceresi görüntünün sağ üstünde en çok KOSE_YERI kadar yer kaplar (telefonda genişliğin %55'i ve kenar payı). Kamera kişiyi KOSE'nin dışında tutar: aradaki pay, takibin durduğu küçük salınımlar içindir */
+export const KOSE_YERI = { en: 0.54, boy: 0.535 }, KOSE = { en: 0.59, boy: 0.575 };
+
+/** buyuk: ana görüntü · kose: sağ üstteki pencere ('sanal': sanal dartboard). İkisi de null ise ekran kamerasız, bugünkü halindedir */
+export type KamDuzen = { buyuk: KamYayin | null; kose: KamYayin | 'sanal' | null };
+/** gelen: şu an görüntüsü gerçekten akan kameralar · atan: sırası olan oyuncu */
+export function kamDuzen(gelen: readonly KamYayin[], atan: Taraf, ayni = false): KamDuzen {
+  const bul = (rol: KamRol) => gelen.find((x) => x.kim === atan && x.rol === rol) ?? (ayni ? gelen.find((x) => x.kim === rakip(atan) && x.rol === rol) : undefined) ?? null;
+  const oyuncu = bul('oyuncu'), tahta = bul('tahta');
+  return oyuncu ? { buyuk: oyuncu, kose: tahta ?? 'sanal' } : { buyuk: tahta, kose: null };
+}
+const IZ = /^[A-Za-z0-9_-]{16}$/;
+/** Sunucudan gelen liste: yalnız bilinen biçim, en çok dört kamera (oyuncu başına bir tahta, bir oyuncu) */
+export function yayinListesi(v: unknown): KamYayin[] {
+  const l: KamYayin[] = []; if (!Array.isArray(v)) return l;
+  for (const x of v as Partial<KamYayin>[]) if (x && (x.kim === 'ferhat' || x.kim === 'volkan') && (x.rol === 'tahta' || x.rol === 'oyuncu') && typeof x.iz === 'string' && IZ.test(x.iz) && !l.some((y) => y.kim === x.kim && y.rol === x.rol)) l.push({ kim: x.kim, rol: x.rol, iz: x.iz });
+  return l;
+}
+export const ROL_ADI: Record<KamRol, string> = { oyuncu: 'Oyuncu', tahta: 'Tahta' };

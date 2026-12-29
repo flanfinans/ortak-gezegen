@@ -198,6 +198,22 @@ Seyirci mesajı en çok 120 harf ve emojidir.
 Açık sayfanın yolları: `/izle/bak` (`s` bildiği sürüm, `m` son mesaj, `t` elindeki kare; yalnız yenileri gelir) · `/izle/sec` · `/izle/mesaj` · `/izle/cik` ·
 `/izle/tahta` (son kare ya da 204) · `/izle/d/<görsel kodu>[-dikey].jpg`. Skor ve kare her davet için tek kez okunur, izleyici sayısı veritabanını yormaz.
 
+### Canlı kamera (yetenek: `kamera`)
+
+Görüntü ne modülden ne panel sunucusundan geçer: kamera cihazı yayın servisine (Cloudflare Realtime, WebRTC) yollar, izleyen oradan alır. Panel sunucusu yalnız
+bağlantıyı kurar ve **yetkiyi denetler**. Bir panel kameraların sunucusudur (Ferhat'ınki, `kamera.py`); öbürü isteği ona iletir (`ev-sahibi/kamera-ilet.ts`, anahtar istemez).
+
+| İşlem | İstek | Ne yapar |
+|---|---|---|
+| `kamera` | `{ b, is: 'bak' \| 'baglan' \| 'cevap', … }` | `POST <kameraların sunucusu>/izle/kamera/oyuncu`; cevap `{ kod, … }` olduğu gibi döner. `b`: `canli-yaz` ile alınan izleme bileti (`kam-bilet`, 12 saat) |
+| `kamera-ac` | `{ kod? }` | kamera sayfasını bu cihazda yeni sekmede açar; `kopru-ev.ts` kendisi yanıtlar, adresi sunucunun `kamera` cevabındaki `adres` alanından bilir |
+
+- Yetenek yalnız sunucuda kamera kuruluysa bildirilir. Bildirilmezse oyunda kameraya dair hiçbir şey görünmez, ekran bugünkü halindedir.
+- `canli-yaz` ile giden yeni işler (`mac: 1, n: 0`; `istanbul-8.sql`, cevapta `v: 8`): `kam-bak`, `kam-bilet`, `kam-ekle`, `kam-gorev`, `kam-kaldir`, `kam-yer` (`src/ortak/istanbul/ek.ts`). Sunucu `o` alanını ve cevaptaki `kam` ile `kod` alanlarını olduğu gibi aktarır, **kayda yazmaz**.
+- Kamera sayfası `/izle/kamera` (oturumsuz): telefon karekodla açar, kod adreste `#` sonrasındadır, 15 dakika ve tek cihaz içindir. Cihazın kalıcı anahtarı HttpOnly çerezdedir.
+- Seyirci sayfası kamerayı ancak `<body data-kamera="1">` varsa sorar (`izleyiciSunucusu({ …, kamera })`), yolu `POST /izle/kamera/izle`.
+- Ses istenmez ve sunucu ses satırı olan bağlantıyı reddeder; kayıt yoktur; kişi konumu cihazdan çıkmaz.
+
 ### Sokak görüntüsü (yetenek: `sokak`, `kopru-ev.ts` kendisi bildirir)
 
 Modül yalnız `{ enlem, boylam }` gönderir. Sayıları ve İstanbul sınırını ev sahibi doğrular, bağlantıyı kendisi kurar. Çerçeveye yeni izin

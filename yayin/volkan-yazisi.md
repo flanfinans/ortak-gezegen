@@ -1,6 +1,6 @@
 # Volkan'ın Claude'una yapıştırılacak yazı
 
-> Volkan'a yedinci yayından sonra gider. Eski yazıyı daha önce yaptıysa da bu yazı yeterlidir: yeni olanlar 1. bölümün 7. maddesi ve 2. bölümdeki eklenti sürümüdür (1.3.0). Çizginin altı olduğu gibi kopyalanır.
+> Volkan'a sekizinci yayından sonra gider. Eski yazıyı daha önce yaptıysa da bu yazı yeterlidir: yeni olan 1. bölümün 8. maddesidir (canlı kamera). KAMERA-SUNUCUSU yerine Ferhat'ın panelinin adresi yazılır (depoya yazılmaz). Çizginin altı olduğu gibi kopyalanır.
 > Eklentisini yenilemezse skor ve oklar yine gelir, yalnızca tahtadaki noktalar eksik kalır.
 > Bunlar yapılmadan da oyun Volkan'da çalışır; oyunun kendisi ona kendiliğinden gelir.
 
@@ -25,7 +25,14 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
    - `izleyici-yay` isteğindeki `yayin` nesnesi: `ok` (`{ k, l, p, y? }`, süren turun okları) ve `v` (maçın sürümü) alanlarını da geçir. Bozuklarsa yalnız o alanı at, yayını reddetme. Örnek denetim depoda: `src/ortak/istanbul/izleyici.ts`, `yayinOku` ve `yayinDenetle`.
    - Seyirci mesajı artık en çok 120 harf ve emoji olabilir; sunucumda 60 harf sınırı ya da bu sınırı söyleyen yazı varsa 120 yap. Küfür, bağlantı, telefon, e-posta ve sıklık kuralları veritabanında, onlara dokunma.
 
-**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı" bölümü ve "Deneme maçı" bölümü olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
+8. Canlı kamera. Kameraların sunucusu Ferhat'ın panelidir; benimki yalnız isteği ona iletir, yeni anahtar gerekmez. Adresi `https://KAMERA-SUNUCUSU`, sunucumda ayar olarak dursun:
+   - Depodaki `ev-sahibi/kamera-ilet.ts` dosyasını al: `const kamera = kameraIleti('https://KAMERA-SUNUCUSU')`.
+   - `kamera` köprü işlemi: oturumum denetlendikten sonra `kamera.oyuncu(veri)` cevabını olduğu gibi döndür. Oyunu açarken `kamera` yeteneğini bildir. `kamera-ac` için sunucuda iş yok, 1. maddedeki dosyayla gelir.
+   - Seyirci sayfası bende de açılıyorsa `izleyiciSunucusu({ …, kamera })` ver; kendi yazdığım sunucuysa `POST /izle/kamera/izle` isteğini `kamera.izle(istek)` ile yanıtla ve sayfayı `<body data-kamera="1">` ile gönder.
+   - `canli-yaz` cevabındaki `kam` ve `kod` alanlarını geçir, kayda yazma.
+   - İçerik güvenliği kuralım (`Content-Security-Policy`) ya da `Permissions-Policy` için bir şey gevşetme; kamera izni yalnız Ferhat'ın panelindeki kamera sayfasında istenir.
+
+**Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı", "Kameralar" ve "Deneme maçı" bölümleri olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
 
 ## 2. Autodarts eklentisi
 

@@ -1,3 +1,19 @@
+# Sekizinci yayın: canlı kamera (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
+
+Yayın dosyası `Istanbul-Yayinla-19.command`. Önce yerel GoPro denemesi: `npm run kamera:canli`, Chrome'da `http://127.0.0.1:3440` (yayın servisi ve Autodarts taklit, gerisi gerçek; kayıtlar bellekte).
+
+1. **Yayın servisi (Ferhat, bir kez).** Cloudflare hesabında Realtime → SFU uygulaması ve TURN anahtarı açılır. Fiyat (29.12.2026, belgeden): ayda ilk 1.000 GB ücretsiz, sonrası GB başına 0,05 dolar.
+   Dört değer Render'da panelin ortam değişkenlerine **elle** girilir: `KAMERA_UYGULAMA`, `KAMERA_GIZLI`, `KAMERA_TURN`, `KAMERA_TURN_GIZLI`. Depoya, SQL'e, tarayıcıya girmezler.
+2. **Kişi algılama modeli.** `pose_landmarker_lite.task` (Google, Apache-2.0) `.yerel-arac/kisi/` içine konur, `npm run panel:esitle` panele kopyalar. Yoksa takip yoktur: kamera, işaretlenen atış yerinin çevresini geniş yayınlar.
+3. Süren set yokken Supabase → SQL Editor → `yayin/istanbul-8.sql` → Run. Süren set varsa kendisi durur.
+4. Yedek → `npm run denetle`, `npm test`, `dene:sql:kamera`, `dene:sizma`, panel testleri → panel → modül → bu Mac'teki senkrona 800 GB uyarısı (`araclar/kamera_kullanim.py`).
+5. Volkan'a `yayin/volkan-yazisi.md`. Onun paneli güncellenene kadar maç ekranında görüntü görmez ama telefonu kamera olur (karekodu Ferhat gösterir ya da yollar) ve seyirci sayfasını izleyebilir.
+
+Parçalar birbirini beklemez: ortam değişkenleri boşsa, SQL çalışmadıysa ya da panel eskiyse kameraya dair hiçbir şey görünmez, oyun bugünkü gibi çalışır. `istanbul.sql` … `-7.sql` bir daha çalıştırılırsa ardından `istanbul-8.sql` de çalıştırılır.
+
+**Geri dönüş (hiçbir kayıt silinmez):** en hızlısı Render'da `KAMERA_UYGULAMA` değerini boşaltmak. Modül: GitHub'daki `Geri al` işi. Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-8-geri-al.sql`.
+
+---
 # Yedinci yayın: seyirci sayfası, oklar tek tek ve yerleriyle
 
 1. Süren set yokken `Istanbul-Yayinla-18.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-7.sql`) panoya koyar.

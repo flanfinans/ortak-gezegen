@@ -10,6 +10,7 @@
  *   POST /izle/tahta {k, no}             dart tahtasının son karesi (no: elindeki; değişmediyse 204)
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
  *   POST /izle/cik  {k, b}               sayfa kapandı
+ *   POST /izle/kamera/izle               canlı kamera (yalnız `kamera` seçeneği verildiyse; yetkiyi kameraların sunucusu denetler)
  *
  * Çerez kullanmaz, oturum okumaz. Kurallar src/ortak/istanbul/izleyici.ts'de; depo aynı kuralları uygular ve son söz onundur.
  */
@@ -33,9 +34,11 @@ export type IzleyiciAyar = {
   /** Derlenmiş sayfa dosyası (izle.js, izle.css): panel, modülün yayın adresinden aynı sürümle alır */
   dosya: (ad: 'izle.js' | 'izle.css') => Promise<string>;
   saat?: () => number;
+  /** Canlı kamera: ev-sahibi/kamera-ilet.ts, kameraIleti(adres). Verilmezse sayfa kamerayı hiç sormaz, bugünkü gibi çalışır */
+  kamera?: { izle(istek: Request): Promise<Response> } | null;
 };
 export const IZLE_YOLLARI = ['/izle', '/izle/izle.js', '/izle/izle.css', '/izle/bak', '/izle/sec', '/izle/cik', '/izle/mesaj', '/izle/tahta'];
-const GOVDE_AZAMI = 1024;
+const KAMERA_YOLU = '/izle/kamera/izle', GOVDE_AZAMI = 1024;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ORTAK = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP, 'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' };
 const GORSEL_YOLU = /^\/izle\/d\/([A-Za-z0-9_-]{22})(-dikey)?\.jpg$/;
@@ -78,8 +81,9 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
   };
   /** adres: isteğin geldiği IP (panel, güvendiği vekilin başlığından verir) */
   return async function isle(i: Request, adres: string): Promise<Response | null> {
-    const yol = new URL(i.url).pathname.replace(/\/$/, ''); const gy = GORSEL_YOLU.exec(yol); if (!gy && !IZLE_YOLLARI.includes(yol)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
+    const yol = new URL(i.url).pathname.replace(/\/$/, ''); const gy = GORSEL_YOLU.exec(yol); if (!gy && !IZLE_YOLLARI.includes(yol) && !(a.kamera && yol === KAMERA_YOLU)) return yol.startsWith('/izle') ? json(404, { hata: 'yok' }) : null;
     if (!sinir.gec(`a|${adres}`, SINIR.adres, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
+    if (yol === KAMERA_YOLU) return i.method === 'POST' ? a.kamera!.izle(i) : json(405, { hata: 'yöntem' });
     if (yol === '/izle/bak' || yol === '/izle/sec' || yol === '/izle/cik' || yol === '/izle/mesaj' || yol === '/izle/tahta') {
       if (i.method !== 'POST') return json(405, { hata: 'yöntem' });
       // Başka bir site izleyicinin tarayıcısından istek atamasın
@@ -123,7 +127,7 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       const g = await a.depo.gorsel?.(gy[1], !!gy[2]); if (!g) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: 'yok' }); }
       return new Response(Uint8Array.from(atob(g), (c) => c.charCodeAt(0)), { headers: { ...ORTAK, 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
     }
-    if (yol === '/izle') return new Response(izleHtml(new URL(i.url).origin, new URL(i.url).searchParams.get('d')), { headers: { ...ORTAK, 'Content-Type': 'text/html; charset=utf-8' } });
+    if (yol === '/izle') return new Response(izleHtml(new URL(i.url).origin, new URL(i.url).searchParams.get('d')).replace('<body>', a.kamera ? '<body data-kamera="1">' : '<body>'), { headers: { ...ORTAK, 'Content-Type': 'text/html; charset=utf-8' } });
     const ad = yol.endsWith('.js') ? 'izle.js' : 'izle.css';
     try { return new Response(await a.dosya(ad), { headers: { ...ORTAK, 'Content-Type': ad === 'izle.js' ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8' } }); } catch { return json(503, { hata: 'Sayfa hazır değil.' }); }
   };

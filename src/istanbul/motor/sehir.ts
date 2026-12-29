@@ -38,6 +38,7 @@ export const KALITE: Record<'yuksek' | 'telefon' | 'hafif' | 'enHafif', Kalite> 
 export class Sehir {
   readonly r: THREE.WebGLRenderer; readonly sahne = new THREE.Scene(); veri: Veri; kamera!: Kamera; doku!: ZeminDoku; zemin!: Zemin; golge!: Golge; su!: Su; bina!: Binalar; agac?: Agaclar; simge!: Simgeler; canli!: Canli; isaret!: Isaretler; bayrak!: SemtBayraklari; t = 0; hazir = false; zaman: Zaman = 'gunduz'; private gecis: { a: Zaman; b: Zaman; t: number } | null = null;
   readonly ortak: ZeminOrtak = { uGenelR: { value: null }, uGenelV: { value: null }, uSahip: { value: null }, uHarita: { value: 0 }, uAday: { value: 0 }, uDunya: { value: new THREE.Vector4(D.x0, D.z0, 1 / (D.x1 - D.x0), 1 / (D.z1 - D.z0)) }, uSahipK: { value: new THREE.Vector4() } };
+  /** şehir görünmüyor (maçta canlı kamera açık): çizilmez, ekran kartı kameraya kalır */ uyku = false;
   readonly olcum = { cpu: 0, kare: 0 }; private uSemt = { value: null as THREE.Texture | null };
   constructor(readonly tuval: HTMLCanvasElement, readonly al: VarlikAl, readonly kalite: Kalite) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas: tuval, antialias: !kalite.zamanli, powerPreference: 'high-performance', stencil: false })); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.setPixelRatio(Math.min(kalite.oran, window.devicePixelRatio || 1)); this.sahne.matrixWorldAutoUpdate = true; this.orn = kalite.zamanli ? new Ornekleme() : null; this.veri = new Veri(al, kalite.paket);

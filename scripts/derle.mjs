@@ -1,5 +1,6 @@
 /**
- * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html; src/izle/izle.tsx → izle.js + izle.css (izleyici sayfası).
+ * Derleme: src/ana.tsx → dist/ana.js + dist/ana.css (tek dosya, IIFE), dist/index.html; src/izle/izle.tsx → izle.js + izle.css (izleyici sayfası);
+ *   src/kamera-cihaz/ → kamera.js + kamera.css + saat.js (kamera cihazının sayfası). Oyunun kendisi (ana.js) bunları içermez.
  *   node scripts/derle.mjs                 → dist/ (sürüm: ORTAK_SURUM ortam değişkeni ya da package.json)
  *   eklenti/ → dist/eklenti/istanbul-dart-skoru/ + .zip (Autodarts skorunu okuyan tarayıcı eklentisi)
  *   varliklar/ → dist/v/<sha256>.bin + varliklar.json (bkz. scripts/varlik.mjs)
@@ -19,7 +20,7 @@ await mkdir(cikis, { recursive: true });
 await copyFile('index.html', `${cikis}/index.html`);
 
 const ayar = {
-  entryPoints: { ana: 'src/ana.tsx', izle: 'src/izle/izle.tsx' }, bundle: true, format: 'iife', target: 'es2020', outdir: cikis,
+  entryPoints: { ana: 'src/ana.tsx', izle: 'src/izle/izle.tsx', kamera: 'src/kamera-cihaz/kamera.tsx', saat: 'src/kamera-cihaz/saat.ts' }, bundle: true, format: 'iife', target: 'es2020', outdir: cikis,
   minify: !izle, sourcemap: izle ? 'inline' : false, jsx: 'automatic', legalComments: 'none',
   define: { __SURUM__: JSON.stringify(surum), 'process.env.NODE_ENV': JSON.stringify(izle ? 'development' : 'production') },
   logLevel: 'info',

@@ -1,0 +1,68 @@
+/** Kamera cihazının sayfası (/izle/kamera). Karekodla açılır, bir kez tanıtılır; sonra maçları bekler ve yayına kendiliğinden geçer. */
+import { StrictMode, useEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { KamRol } from '../ortak/istanbul/kamera';
+import type { Taraf } from '../ortak/istanbul/kurallar';
+import { algiVar } from './algilayici';
+import { Cihaz, telefonMu, type Hal } from './cihaz';
+import './kamera.css';
+
+const cihaz = new Cihaz(); const AD: Record<Taraf, string> = { ferhat: 'Ferhat', volkan: 'Volkan' };
+const useHal = () => useSyncExternalStore(cihaz.abone, cihaz.oku);
+
+function Secenek<T extends string>({ ad, deger, secenekler, sec }: { ad: string; deger: T; secenekler: readonly (readonly [T, string])[]; sec: (v: T) => void }) {
+  return <fieldset className="ka-sec"><legend>{ad}</legend><div>{secenekler.map(([v, y]) => <button key={v} type="button" aria-pressed={v === deger} onClick={() => { if (v !== deger) sec(v); }}>{y}</button>)}</div></fieldset>;
+}
+
+/** Durum yazısı; "YAYINDA" yalnız görüntü gerçekten gidiyorken görünür */
+function durumYaz(h: Hal): { sinif: string; ad: string; alt: string } {
+  if (h.durdurdu) return { sinif: 'is-durdu', ad: 'Durduruldu', alt: 'Görüntü gitmiyor. Devam et dersen yeniden başlar.' };
+  if (h.baglantiYok) return { sinif: 'is-kopuk', ad: 'Bağlantı yok', alt: 'İnternet gelince kendiliğinden devam eder.' };
+  if (h.mac && h.sinir) return { sinif: 'is-durdu', ad: 'Aylık sınır doldu', alt: 'Görüntü gitmiyor, maç kamerasız sürer. Eski günler sayımdan düştükçe kendiliğinden açılır.' };
+  if (h.yayinda) return { sinif: 'is-yayin', ad: 'YAYINDA', alt: `${h.izleyen ? `${h.izleyen} ekran izliyor` : 'Şu an izleyen yok'}${h.sira ? '' : ' · sıra öbür oyuncuda'}` };
+  if (h.mac && h.baska) return { sinif: '', ad: 'Yedekte', alt: 'Bu görevi başka bir kamera yapıyor. O koparsa bu devreye girer.' };
+  if (h.mac) return { sinif: 'is-kopuk', ad: 'Bağlanıyor', alt: 'Yayın birazdan başlar.' };
+  return { sinif: '', ad: 'Beklemede', alt: h.dinleniyor ? 'Kamera dinleniyor. Maç başlayınca kendiliğinden açılır.' : 'Maç başlayınca yayın kendiliğinden başlar.' };
+}
+
+function Onizleme({ h }: { h: Hal }) {
+  const kap = useRef<HTMLDivElement>(null), kutu = useRef<HTMLDivElement>(null), video = cihaz.cekim.video;
+  useEffect(() => { const k = kap.current!; k.prepend(video); void video.play().catch(() => null); return () => video.remove(); }, [video]);
+  // Yayına giden yer çerçeveyle gösterilir
+  useEffect(() => { let z = 0; const ciz = () => { z = requestAnimationFrame(ciz); const k = cihaz.cekim.kadraj, o = kutu.current, W = video.videoWidth, H = video.videoHeight; if (kap.current && W) kap.current.style.aspectRatio = `${W} / ${H}`; if (!o) return; o.hidden = !k || !W; if (k && W) Object.assign(o.style, { left: `${(k.x / W) * 100}%`, top: `${(k.y / H) * 100}%`, width: `${(k.s / W) * 100}%`, height: `${(k.s / H) * 100}%` }); }; ciz(); return () => cancelAnimationFrame(z); }, [video]);
+  const oyuncu = h.rol === 'oyuncu', dokun = (e: PointerEvent<HTMLDivElement>) => { if (!oyuncu) return; const r = kap.current!.getBoundingClientRect(); cihaz.yerKoy([Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]); };
+  return <div className={`ka-goruntu ${h.yayinda ? 'is-yayin' : ''}`} ref={kap} onPointerUp={dokun}>
+    <div className="ka-kadraj" ref={kutu} hidden />{oyuncu && <i className="ka-yer" style={{ left: `${h.yer[0] * 100}%`, top: `${h.yer[1] * 100}%` }} aria-hidden="true" />}{h.dinleniyor && <p>Kamera dinleniyor</p>}
+  </div>;
+}
+
+function Hazir({ h }: { h: Hal }) {
+  const d = durumYaz(h), c = cihaz.cekim, tel = telefonMu(); useEffect(() => { document.title = h.yayinda ? '● YAYINDA' : 'Kamera · İstanbul'; }, [h.yayinda]);
+  return <main className={`ka-sayfa ${h.kim}`}>
+    <header className={`ka-durum ${d.sinif}`} role="status"><b>{h.yayinda && <i aria-hidden="true" />}{d.ad}</b><p>{d.alt}</p></header>
+    {h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}
+    <Onizleme h={h} />
+    {h.rol === 'oyuncu' && <p className="ka-bilgi">{!algiVar() ? 'Kişi algılama bu panelde kurulu değil. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : c.cihazTakibi ? 'Bu cihazın kendi takibi (Center Stage) açık; uygulamanın takibi karışmıyor.' : c.yuk >= 2 ? 'Cihaz zorlandığı için takip durdu, geniş görüntü gidiyor. Rahatlayınca geri açılır.' : !h.takip ? 'Takip kapalı. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : 'Oyuncunun atış yaptığı yere dokun. En iyi görüntü için oyuncu ortada ya da solda dursun.'}</p>}
+    <section className="ka-ayar">
+      <Secenek<Taraf> ad="Kimin kamerası" deger={h.kim} secenekler={[['ferhat', AD.ferhat], ['volkan', AD.volkan]]} sec={(v) => void cihaz.gorev(v, h.rol)} />
+      <Secenek<KamRol> ad="Ne çekiyor" deger={h.rol} secenekler={[['oyuncu', 'Oyuncu'], ['tahta', 'Tahta']]} sec={(v) => void cihaz.gorev(h.kim, v)} />
+      {tel && <Secenek<'on' | 'arka'> ad="Kamera" deger={h.secim.yon} secenekler={[['arka', 'Arka'], ['on', 'Ön']]} sec={(yon) => void cihaz.kameraSec({ yon })} />}
+      {h.aygitlar.length > (tel ? 2 : 1) && <label className="ka-liste"><span>{tel ? 'Başka mercek' : 'Kamera'}</span><select value={h.secim.aygit ?? ''} onChange={(e) => void cihaz.kameraSec({ aygit: e.target.value })}>{!h.aygitlar.some((a) => a.id === h.secim.aygit) && <option value="">Seç</option>}{h.aygitlar.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</select></label>}
+      {h.rol === 'oyuncu' && <label className="ka-tik"><input type="checkbox" checked={h.takip} onChange={(e) => void cihaz.takipKoy(e.target.checked)} /><span>Atan oyuncuyu takip et</span></label>}
+    </section>
+    <footer><button type="button" className={h.durdurdu ? 'is-ana' : ''} onClick={() => void cihaz.durdur(!h.durdurdu)}>{h.durdurdu ? 'Yayına devam et' : 'Yayını durdur'}</button><button type="button" onClick={() => { if (confirm('Bu cihaz kamera listesinden çıkarılsın mı?')) void cihaz.unut(); }}>Bu cihazı çıkar</button></footer>
+    <p className="ka-bilgi">{h.ekranAcik ? 'Bu sayfa açık kaldıkça ekran kapanmaz.' : 'Ekranın kapanmasını tarayıcı engelleyemiyor; cihazın ayarından ekran kilidini kapat.'} Ses gitmez, görüntü kaydedilmez.</p>
+  </main>;
+}
+
+const Bos = ({ baslik, children }: { baslik: string; children: ReactNode }) => <main className="ka-bos"><h1>{baslik}</h1>{children}</main>;
+function Sayfa() {
+  const h = useHal(); useEffect(() => { void cihaz.basla(); }, []);
+  const ac = <><button type="button" className="is-ana" disabled={h.mesgul} onClick={() => void cihaz.ac()}>{h.mesgul ? 'Açılıyor' : 'Kamerayı aç'}</button>{h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}</>;
+  if (h.sayfa === 'acilis') return null; if (h.sayfa === 'hazir') return <Hazir h={h} />;
+  if (h.sayfa === 'baska-sekme') return <Bos baslik="Kamera zaten açık"><p>Bu bilgisayarın iki kamerası da başka sekmelerde açık. Onlardan birini kullan.</p></Bos>;
+  if (h.sayfa === 'yok') return <Bos baslik="Bu cihaz tanıtılmamış"><p>Maç ekranında Kameralar bölümünden “Kamera ekle”ye bas, çıkan karekodu bu cihazla okut.</p>{h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}</Bos>;
+  if (h.sayfa === 'kod') return <Bos baslik="Bu cihaz kamera olsun"><p>Tarayıcı kamera için izin isteyecek. Mikrofon istenmez, görüntü kaydedilmez. Yayını yalnız maçın oyuncuları ve davetli seyircileri görür.</p>{ac}</Bos>;
+  return <Bos baslik={`${AD[h.kim]} · ${h.rol === 'tahta' ? 'tahta' : 'oyuncu'} kamerası`}><p>Kamera açılınca maçı bekler; maç başlayınca yayın kendiliğinden başlar.</p>{ac}</Bos>;
+}
+createRoot(document.getElementById('kok')!).render(<StrictMode><Sayfa /></StrictMode>);

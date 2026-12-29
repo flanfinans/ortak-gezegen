@@ -48,7 +48,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: 'tahta-yaz' | Exclude<Islem, 'surum-bak' | 'surum-gec' | 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: 'tahta-yaz' | Exclude<Islem, 'surum-bak' | 'surum-gec' | 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak' | 'kamera-ac'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -298,6 +298,12 @@ export function ortakGezegenAc(a: EvAyar) {
     return v.kart === false ? { acildi: false } : disariAc(AUTODARTS_ADRESI, 'Autodarts’ı aç', true);
   };
   const sokakAc = (v: Record<string, unknown>) => { const adres = sokakAdresi(v.enlem, v.boylam); if (!adres) throw new Error('Bu nokta İstanbul sınırının dışında.'); return disariAc(adres, 'Sokak görüntüsünü aç'); };
+  /** Kamera sayfası: adresini modül veremez, panelin sunucusunun son cevabından bilinir */
+  let kameraAdresi = '';
+  const kameraAc = (v: Record<string, unknown>) => {
+    if (!kameraAdresi) throw new Error('Kamera sunucusuna ulaşılamadı.'); if (v.kod !== undefined && !/^[0-9a-f]{32}$/.test(String(v.kod))) throw new Error('Kod geçersiz.');
+    return disariAc(`${kameraAdresi}/izle/kamera${v.kod ? `#${v.kod}` : ''}`, 'Kamera sayfasını aç');
+  };
 
   const gonder = (m: Record<string, unknown>) => cerceve?.contentWindow?.postMessage({ kanal: KOPRU_KANAL, protokol: KOPRU_PROTOKOL, ...m }, '*');
   const cevap = (id: string, ok: boolean, veriVeyaHata: unknown) => gonder(ok ? { tip: 'cevap', id, ok, veri: veriVeyaHata } : { tip: 'cevap', id, ok, hata: String(veriVeyaHata).slice(0, 300) });
@@ -445,6 +451,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
     if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
+    if (islem === 'kamera-ac') { try { cevap(id, true, kameraAc((m.veri ?? {}) as Record<string, unknown>)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'autodarts-ac') { cevap(id, true, await autodartsAc((m.veri ?? {}) as Record<string, unknown>)); return; }
     if (islem === 'varlik') {
       const hedef = cerceve;
@@ -459,6 +466,7 @@ export function ortakGezegenAc(a: EvAyar) {
     try {
       const c = await a.islem(islem, m.veri);
       if (islem === 'izleyici-davet' || (islem === 'plan-basla' && c)) sonDavetYaz((c as { baglanti?: unknown })?.baglanti);
+      if (islem === 'kamera') { const k = String((c as { adres?: unknown } | null)?.adres ?? ''); if (/^(https:\/\/[a-z0-9.-]{4,100}|http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?)$/.test(k)) kameraAdresi = k; }
       if (islem === 'plan-ekle') planAl(c); else if (islem === 'plan-liste') { planlar.clear(); for (const p of Array.isArray(c) ? c : []) planAl(p); }
       cevap(id, true, c);
     } catch (err) { cevap(id, false, (err as Error)?.message || 'İşlem yapılamadı.'); }

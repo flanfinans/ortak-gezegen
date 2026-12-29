@@ -1,7 +1,7 @@
 /**
  * İzleyici sayfası (/izle#<davet kodu>). İlk ekran kaydırmadan: leg skoru, kalan puanlar, bu turun okları, tahta, sohbet, yazma kutusu;
  * harita altında. Klavye açılınca skor ince şeride iner, yazma kutusu klavyenin üstüne oturur. Yalnız /izle/bak,
- * /izle/sec, /izle/mesaj, /izle/tahta ve /izle/cik yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
+ * /izle/sec, /izle/mesaj, /izle/tahta, /izle/cik ve (panelde canlı kamera kuruluysa) /izle/kamera/izle yollarına istek atar; panelle, ortak alanla ya da başka adresle konuşmaz. Skoru yayından kendi hesaplar (mac.ts).
  */
 import { StrictMode, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,7 +12,10 @@ import { adi, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
 import { ekli } from '../istanbul/arayuz/ekler';
 import { Isaret } from '../istanbul/arayuz/parca';
 import { KutlamaKatmani, SURE, kademeMi, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
-import { okYaz } from '../istanbul/mac/OkTahtasi';
+import { OkTahtasi, okYaz } from '../istanbul/mac/OkTahtasi';
+import { kamDuzen, type KamCevap } from '../ortak/istanbul/kamera';
+import { KameraSahnesi, useKameralar } from '../kamera/Sahne';
+import type { Sor } from '../kamera/istemci';
 import { Tahta } from './Tahta';
 import { useKlavye, useKaydi } from './klavye';
 import { Baloncuklar, balonSec } from '../istanbul/mac/Baloncuk';
@@ -125,6 +128,11 @@ function Serit({ d, kim, kalan, t, sabit }: { d: MacDurumu; kim: (n: No) => Tara
   return <div className={`iz-serit${sabit ? ' is-sabit' : ''}`} aria-hidden={sabit || undefined}><div>{yan(1)}<div><strong>{d.skor[1]} – {d.skor[2]}</strong><p className={`iz-kutular ${t.kim}${t.patladi ? ' is-patladi' : ''}`}><Kutular t={t} /></p></div>{yan(2)}</div></div>;
 }
 
+/** Canlı kamera: yalnız panelde kamera kuruluysa sorulur. Yetkiyi sunucu davet koduna bakarak verir */
+const kameraSor = (kod: string, kimlik: string): Sor | null => (document.body.dataset.kamera !== '1' ? null : async (v) => {
+  const r = await fetch('/izle/kamera/izle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, k: kod, b: kimlik }), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15_000) }); return { ...((await r.json().catch(() => ({}))) as KamCevap), kod: r.status };
+});
+
 function Sayfa({ kod }: { kod: string }) {
   const [mesaj, setMesaj] = useState<MesajEki | null>(null), [tahta, setTahta] = useState<TahtaEki | null>(null), kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const kutu = useRef<HTMLElement>(null), klavye = useKlavye(kutu), [satir, kaydi] = useKaydi(), [dibe, setDibe] = useState(0), [degis, setDegis] = useState(false), [not, setNot] = useState<Not | null>(null), notZ = useRef(0);
@@ -144,6 +152,7 @@ function Sayfa({ kod }: { kod: string }) {
   const sonBitti = useRef(false); sonBitti.current = !!v?.bitti;
   const d = useMemo(() => (v?.yayin ? yayinMaci(v.yayin) : null), [v?.yayin]), kim = (n: No) => taraf(d!.oyuncular[n - 1])!;
   useEffect(() => { if (!d) return; const a = once.current; once.current = d; if (!a) return; const l = kutlama(a, d, kim); if (l.length) setSahne((s) => [...s.filter((g) => g.tur === 'mac'), ...l.map((g) => ({ ...g, no: ++no.current }))]); else if (d.ist[1].ok + d.ist[2].ok < a.ist[1].ok + a.ist[2].ok) setSahne([]); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kSor = useMemo(() => kameraSor(kod, kimlik), [kod, kimlik]), kam = useKameralar(d && !d.kazanan && !v?.bitti && !kapandi ? kSor : null);
   const ilk = sahne[0]; useEffect(() => { if (!ilk) return; const z = setTimeout(() => setSahne((s) => s.slice(1)), SURE[ilk.tur]); return () => clearTimeout(z); }, [ilk]);
 
   if (kapandi) return <div className="iz-bos"><h1>Bu davet kapandı</h1><p>Bağlantı yalnız tek maç için geçerli. Yeni maç için yeni davet iste.</p></div>;
@@ -161,14 +170,16 @@ function Sayfa({ kod }: { kod: string }) {
     const t: Tur = { kim: kim(d.sira), oklar: ok?.l ?? [], toplam: ok?.p ?? 0, patladi: !!c?.patladi, yol: d.bekleyen ? [] : kalanYol(d.kalan[d.sira], tur) };
     const kolon = (n: No) => { const k = kim(n), i = d.ist[n], once = d.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], sa = d.sonAtis?.oyuncu === n ? d.sonAtis : null;
       return <section className={`iz-kisi ${k}${d.sira === n ? ' is-sira' : ''}`} aria-label={`${adi(k)}: ${kalan(n)} kaldı`}><h2>{adi(k)}</h2><ol aria-label={`${d.skor[n]} leg`}>{Array.from({ length: MAC_HEDEF }, (_, x) => <li key={x} className={x < d.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={kalan(n)}>{kalan(n)}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : once ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? `${yakIsareti(i)}${ondalik(ortalama(i))}` : '–'}</dd></div></dl></section>; };
+    const duzen = kamDuzen(kam.l, kim(d.sira), kam.ayni), kamerali = !!duzen.buyuk;
     return (
       <>
-        <div className="iz-yer"><main ref={kutu} className={`iz-ilk${klavye ? ' is-klavye' : ''}`}>
+        <div className={`iz-yer${kamerali ? ' is-kamerali' : ''}`}><main ref={kutu} className={`iz-ilk${klavye ? ' is-klavye' : ''}`}>
+          {kamerali && <KameraSahnesi h={kam} duzen={duzen} sanal={<OkTahtasi oklar={t.oklar} yerler={ok?.y} kim={t.kim} />} />}
           {klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit={false} />}
           {skor(d)}
           <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>
           <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}><p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
-          <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />
+          {!kamerali && <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />}
           <div className="iz-konus">{sohbeti}<div className="iz-yaz">{yaz}</div></div>
         </main></div>
         {kaydi && !klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit />}

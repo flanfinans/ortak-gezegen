@@ -38,15 +38,20 @@
     "dene:autodarts:telefon": "EN=390 BOY=844 KISA=1 node inceleme/autodarts-cek.mjs .yerel-arac/autodarts-telefon",
     "dene:autodarts:kisa": "KISA=1 node inceleme/autodarts-cek.mjs .yerel-arac/autodarts-kisa",
     "dene:sql": "node inceleme/sql-dene.mjs",
+    "dene:sql:kamera": "node inceleme/sql-kamera-dene.mjs",
+    "kamera:canli": "node inceleme/kamera-canli.mjs",
+    "dene:kamera": "node inceleme/kamera-cek.mjs .yerel-arac/kamera",
     "panel:esitle": "node --no-warnings scripts/panel-esitle.mjs ../bulut-panel-istanbul",
     "panel:denetle": "node --no-warnings scripts/panel-esitle.mjs ../bulut-panel-istanbul --denetle",
     "panel:api": "node inceleme/panel-api.mjs ../bulut-panel-istanbul",
     "panel:test:hava": "python3 -I -B ../bulut-panel-istanbul/test_hava.py",
     "panel:test:istanbul": "python3 -I -B ../bulut-panel-istanbul/test_istanbul.py",
+    "panel:test:kamera": "python3 -I -B ../bulut-panel-istanbul/test_kamera.py",
     "panel:test:izle": "python3 -I -B ../bulut-panel-istanbul/test_izle.py",
     "dene:sizma": "node inceleme/sizma-dene.mjs ../bulut-panel-istanbul"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.187.0"

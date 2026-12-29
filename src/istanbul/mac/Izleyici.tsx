@@ -59,7 +59,7 @@ export function useIzleyiciler(): Izleyiciler {
   return { planBagla, birakildi, var: yetenek, davet, sayi, izleyen, b, mesaj, mesajAyar, tahta, tahtaAyar, dinle, adlar, mesgul, not, gorsel, ac, gorselYenile, indir, iptal, paylas, yay, birak };
 }
 
-const Qr = ({ metin }: { metin: string }) => { const q = useMemo(() => qrYolu(metin), [metin]); return <svg className="iz-qr" viewBox={`0 0 ${q.n} ${q.n}`} role="img" aria-label="İzleyici sayfasının QR kodu" shapeRendering="crispEdges"><rect width={q.n} height={q.n} fill="#fff" /><path d={q.yol} fill="#0b1118" /></svg>; };
+export const Qr = ({ metin, ad = 'İzleyici sayfasının QR kodu' }: { metin: string; ad?: string }) => { const q = useMemo(() => qrYolu(metin), [metin]); return <svg className="iz-qr" viewBox={`0 0 ${q.n} ${q.n}`} role="img" aria-label={ad} shapeRendering="crispEdges"><rect width={q.n} height={q.n} fill="#fff" /><path d={q.yol} fill="#0b1118" /></svg>; };
 const toplam = (s: Sayi) => s.ferhat + s.volkan;
 export const Tribun = ({ sayi }: { sayi: Sayi }) => (toplam(sayi) ? <p className="iz-tribun">{(['ferhat', 'volkan'] as Taraf[]).map((t) => <span key={t}><Isaret kim={t} />{sayi[t]}</span>)}<small>taraftar</small></p> : null);
 

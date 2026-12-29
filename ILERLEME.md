@@ -222,7 +222,12 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 - [x] Seyirci sayfası yenilendi: ilk ekranda leg skoru, kalan puanlar, üç ok kutusu, çizim tahta, sohbet, yazma kutusu; harita altta. Oklar tek tek, bitiriş yolu boş kutularda, tahtada numaralı noktalar, klavye açılınca ince şerit. Hazır mesaj düğmeleri kalktı, 120 harf ve emoji.
 - [x] Okun yeri eklentiden seyirciye: `nokta.ts` → `istanbul-7.sql` → `izleyici-yay`. Eklenti 1.3.0. Aynı tahta maç ekranında ve deneme maçında (`OkTahtasi.tsx`).
 - [x] Denemeler: `npm run dene:seyirci` (12 ekran boyu, klavye taklidi, Safari'nin motorunda düzen), `dene:autodarts` (eklentiden seyirciye uçtan uca), `dene:mesaj`, `dene:sql`.
-- [ ] Yayın: `Istanbul-Yayinla-18.command` (Ferhat'ın onayı bekleniyor).
+- [x] Yayın (28.12.2026 12:01): `Istanbul-Yayinla-18.command`, modül 1.0.23 (8f9e5d9), panel 17f56e5.
 - [ ] Gerçek telefonda bakılacak: klavye (iPhone Safari, Android Chrome, WhatsApp içi). Bu Mac'te Xcode yok, yalnız taklit edildi.
 - [ ] Gerçek maçta bakılacak: noktaların yeri. Ölçek ve yön herkese açık gerçek atış kayıtlarıyla doğrulandı, kendi maçımızın konumlu kaydı yok.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.
+
+## Sekizinci yayın (canlı kamera, 29.12.2026; yayınlanmadı)
+- [x] Kamera cihazı (`src/kamera-cihaz/`), izleme (`src/kamera/`), sunucu ve yetki (panelde `kamera.py`), veritabanı (`istanbul-8.sql`), maç ekranı ve seyirci düzeni, "Kameralar" bölümü.
+- [x] Denemeler: `npm run dene:kamera` (sahte kamera ve sahte yayın servisiyle uçtan uca; `SENARYO=duzen|boylar|kutla|saglam|takip|ayni`, `ayni` için `ESKI=<yayındaki sürümün dist klasörü>`), `dene:sql:kamera`, `panel:test:kamera`, `testler/kamera*.test.ts`.
+- [ ] Gerçek cihazda denenmedi: iPhone 13 (ısınma, pil, kare hızı), GoPro 9, Safari'de gerçek bağlantı, farklı evler arası bağlantı (TURN), gerçek yayın servisi, gerçek kişi algılama.
