@@ -1,7 +1,8 @@
 # Volkan'ın Claude'una yapıştırılacak yazı
 
-> Volkan'a sekizinci yayından sonra gider. Eski yazıyı daha önce yaptıysa da bu yazı yeterlidir: yeni olan 1. bölümün 8. maddesidir (canlı kamera). KAMERA-SUNUCUSU yerine Ferhat'ın panelinin adresi yazılır (depoya yazılmaz). Çizginin altı olduğu gibi kopyalanır.
-> Eklentisini yenilemezse skor ve oklar yine gelir, yalnızca tahtadaki noktalar eksik kalır.
+> Volkan'a dokuzuncu yayından sonra gider. Eski yazıyı daha önce yaptıysa da bu yazı yeterlidir: yeni olan 1. bölümün 1, 8 ve 9. maddeleri, eklentinin 1.3.1 sürümü ve 3. bölümdür. KAMERA-SUNUCUSU yerine Ferhat'ın panelinin adresi yazılır (depoya yazılmaz). Çizginin altı olduğu gibi kopyalanır.
+> Eklentisini yenilemezse skor ve oklar yine gelir; yalnız "Başlat" Autodarts sayfasını arka planda değil önde açar.
+> Panelini yenilemezse maç ekranında Ferhat'ın sesi kendiliğinden başlamayabilir.
 > Bunlar yapılmadan da oyun Volkan'da çalışır; oyunun kendisi ona kendiliğinden gelir.
 
 ---
@@ -10,8 +11,8 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
 
 ## 1. Panel
 
-1. Depodaki şu dosyaların güncel kopyasını panelimdeki eskilerinin yerine koy (yalnız tipleri çıkararak, içeriğini değiştirmeden): `ev-sahibi/kopru-ev.ts`, `ev-sahibi/cerceve.ts`, `ev-sahibi/ekran-oku.ts` ve onun istediği dosyalar (`ev-sahibi/tahta.ts`, `ev-sahibi/tahta-yayin.ts`), `src/ortak/kopruTipleri.ts`, `src/ortak/dart.ts`.
-   Ekrandan okuma düzeltmesi bu dosyalarda: maç benim bilgisayarımdan okunurken ikinci sette durmasın.
+1. Depodaki şu dosyaların güncel kopyasını panelimdeki eskilerinin yerine koy (yalnız tipleri çıkararak, içeriğini değiştirmeden): `ev-sahibi/kopru-ev.ts` ve onun yeni istediği `ev-sahibi/kamera-aday.ts`, `ev-sahibi/cerceve.ts`, `ev-sahibi/ekran-oku.ts` ve onun istediği dosyalar (`ev-sahibi/tahta.ts`, `ev-sahibi/tahta-yayin.ts`), `src/ortak/kopruTipleri.ts`, `src/ortak/dart.ts`.
+   Oyunun çerçevesine bu dosyayla yalnız `autoplay` izni eklenir (Ferhat'ın sesi çalabilsin). Başka izin ekleme.
 2. Kuralları sunucuda denetliyorsam `ev-sahibi/istanbul_kurallar.py` ile `src/ortak/istanbul/oranlar.json` ve `src/ortak/istanbul/semtler.json` dosyalarını da güncelle.
 3. `KOPRU.md`'yi oku ve sunucumda eksik kalan işlemleri ekle. Büyük ihtimalle eksik olanlar: `plan-ekle`, `plan-gorsel`, `plan-liste`, `plan-iptal`, `plan-basla`, `plan-beklet`, `plan-paylas`. Bunlar yalnız veritabanındaki aynı adlı işlevleri benim oturumumla çağırır, kural yazman gerekmez.
    `canli-yaz` isteğindeki `o` alanını ve `canli-bak` cevabını olduğu gibi aktar, tanımadığın alanı atma.
@@ -27,21 +28,23 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
 
 8. Canlı kamera. Kameraların sunucusu Ferhat'ın panelidir; benimki yalnız isteği ona iletir, yeni anahtar gerekmez. Adresi `https://KAMERA-SUNUCUSU`, sunucumda ayar olarak dursun:
    - Depodaki `ev-sahibi/kamera-ilet.ts` dosyasını al: `const kamera = kameraIleti('https://KAMERA-SUNUCUSU')`.
-   - `kamera` köprü işlemi: oturumum denetlendikten sonra `kamera.oyuncu(veri)` cevabını olduğu gibi döndür. Oyunu açarken `kamera` yeteneğini bildir. `kamera-ac` için sunucuda iş yok, 1. maddedeki dosyayla gelir.
+   - `kamera` köprü işlemi: oturumum denetlendikten sonra `kamera.oyuncu(veri)` cevabını olduğu gibi döndür. `veri`yi de olduğu gibi yolla: `is` alanında yeni değerler var (`sessiz`, `cevir`, `tazele`, `ozet`, `birak`), tanımadığını atma. Oyunu açarken `kamera` yeteneğini bildir. `kamera-ac` için sunucuda iş yok, 1. maddedeki dosyayla gelir.
    - Seyirci sayfası bende de açılıyorsa `izleyiciSunucusu({ …, kamera })` ver; kendi yazdığım sunucuysa `POST /izle/kamera/izle` isteğini `kamera.izle(istek)` ile yanıtla ve sayfayı `<body data-kamera="1">` ile gönder.
    - `canli-yaz` cevabındaki `kam` ve `kod` alanlarını geçir, kayda yazma.
+   - Oyunu açarken `kameraSayfasi` verme: o seçenek yalnız kameraların sunucusu olan panel içindir.
    - İçerik güvenliği kuralım (`Content-Security-Policy`) ya da `Permissions-Policy` için bir şey gevşetme; kamera izni yalnız Ferhat'ın panelindeki kamera sayfasında istenir.
+9. Davetli seyirci sayfası bende de açılıyorsa `ev-sahibi/izleyici-sunucu.ts` dosyasını yenile. Kendi yazdığım sunucuysa: `/izle/bak` isteğindeki `o` alanını tanı (`o: 1` ise soran oyuncunun kendi cihazıdır, izleyen sayma), cevaptaki `izliyor` ve `bonus` alanlarını geçir; "3. leg'den sonra taraf seçilmez, mesaj yazılmaz" diye bir denetimim varsa kaldır, kural artık veritabanında.
 
 **Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı", "Kameralar" ve "Deneme maçı" bölümleri olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
 
 ## 2. Autodarts eklentisi
 
-Autodarts sayfasına zaten gelen skoru ve okların tahtadaki yerini okuyup oyuna yazan küçük bir Chrome eklentisi (sürüm 1.3.0). Autodarts'a istek atmaz, orada bir şey değiştirmez; şifre, çerez ve oturum okumaz. Yalnız maç skorunu ve okların yerini yazabilir. Kaynağı aynı depoda, `eklenti/` klasöründe; istersen önce oku.
+Autodarts sayfasına zaten gelen skoru ve okların tahtadaki yerini okuyup oyuna yazan küçük bir Chrome eklentisi (sürüm 1.3.1). Autodarts'a istek atmaz, orada bir şey değiştirmez; şifre, çerez ve oturum okumaz. Yalnız maç skorunu ve okların yerini yazabilir. Kaynağı aynı depoda, `eklenti/` klasöründe; istersen önce oku.
 
 **Senin yapacağın (Claude):**
 1. `https://flanfinans.github.io/ortak-gezegen/eklenti/istanbul-dart-skoru.zip` dosyasını indir, içindeki `istanbul-dart-skoru` klasörünü kalıcı bir yere koy (örneğin Belgeler). Bu klasör silinirse eklenti de kapanır.
 2. Klasördeki `manifest.json` dosyasına panelimin adresini ekle, başka bir şeyini değiştirme: `"externally_connectable": { "matches": ["https://PANELİMİN-ADRESİ/*"] }`. Böylece "Başlat" açık Autodarts sekmesini öne getirir; eklenti bu adresten yalnız "Autodarts'ı aç" isteğini kabul eder.
-3. Eklenti bende zaten kuruluysa aynı klasörün içini yenile ve bana yalnız şunu söyle: `chrome://extensions`'da eklentinin yenile düğmesine bas, sonra açık Autodarts sayfasını yenile. Sürüm 1.3.0 yazmalı. Aşağıdaki adımlara o zaman gerek yok, bağlantı durur.
+3. Eklenti bende zaten kuruluysa aynı klasörün içini yenile ve bana yalnız şunu söyle: `chrome://extensions`'da eklentinin yenile düğmesine bas, sonra açık Autodarts sayfasını yenile. Sürüm 1.3.1 yazmalı. Aşağıdaki adımlara o zaman gerek yok, bağlantı durur.
 4. Klasörün yerini bana yaz.
 
 **Benim yapacağım (bir kez, Chrome'da; Safari olmaz):**
@@ -51,5 +54,12 @@ Autodarts sayfasına zaten gelen skoru ve okların tahtadaki yerini okuyup oyuna
 4. Chrome'un sağ üstünde eklenti simgesinden "İstanbul Dart Skoru"nu aç, kodu yapıştır, "Bağla"ya bas. "Oyuna bağlı." yazmalı.
 5. Autodarts sayfası açıksa bir kez yenile.
 
-**Sonra her maçta:** Oyunda "Başlat", Autodarts'ta yeni maç. İlk maçta "Bu hesaplar kimin?" diye bir kez sorar. Maç sürerken bilgisayar uykuya geçmesin, Autodarts sekmesi açık kalsın (önde olması gerekmez).
-Bağlantı "Maç ayarı"ndan kapatılır ya da kaldırılır; bunu Ferhat da ben de yapabiliriz. Kapalıyken ya da çalışmazsa skor tuşla girilir.
+## 3. Her maçta
+
+- **Skor:** Oyunda "Başlat", Autodarts'ta yeni maç. İlk maçta "Bu hesaplar kimin?" diye bir kez sorar. Bilgisayar uykuya geçmesin, Autodarts sekmesi açık kalsın (önde olması gerekmez).
+- **Kamera:** Oyunda Maç ayarı → Kameralar → "Kamera ekle"; çıkan karekodu telefonumla bir kez okuturum, kamera ve mikrofon iznini veririm. Telefon bundan sonra tanınır: maçtan önce aynı sayfayı açar, telefonu dik ya da yatay sabitlerim; maç başlayınca kendisi yayına geçer, bitince kapanır. Ekran kilitlenmesin, telefon şarjda olsun. Kamerayı kendi bilgisayarımdan açarsam ayrı bir sekmede açılır ve o sekme açık kalır.
+- **Ses:** Yayındayken sesim Ferhat'a ve seyircilere gider. Bilgisayarda M tuşu, telefonda mikrofon düğmesi sesimi kapatır ve açar. Her yeni maç sesim açık başlar.
+- **Görüntü takılırsa:** Kameralar → "Görüntüyü yenile". Maç durmaz.
+- **Maçı bitir:** Tek kişinin basması yeter, 10 saniye içinde geri alınabilir. Yarıda bitirilen maçın skoru kaydedilmez.
+
+Autodarts bağlantısı "Maç ayarı"ndan kapatılır ya da kaldırılır; bunu Ferhat da ben de yapabiliriz. Kapalıyken ya da çalışmazsa skor tuşla girilir. Kamera ve ses hiçbir yerde kaydedilmez.

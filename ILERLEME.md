@@ -1,5 +1,8 @@
 # İstanbul oyunu · ilerleme
 
+> **Gece görevi (30.12.2026):** tek "Başlat", donma ve kopma onarımları, ses ve M tuşu, seyirci, maç bitirme, tahta geçişi, maç kaydı, kamera çevirme. Yayında değil; adımlar `YAYIN.md`, "Dokuzuncu yayın". Kararlar `KARARLAR.md`, "Gece görevi".
+> Gerçek cihazda denenmedi: gerçek Cloudflare üzerinden uzun maç, iPhone'un ön/arka kamerası, Zoom, GoPro'da yırtılma, iki ayrı ev. Denemeler sahte kamera ve sahte yayın servisiyle, gerçek WebRTC ile yapıldı (`SENARYO=… node inceleme/kamera-cek.mjs`).
+
 > **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
 
 ## Üçüncü görev (24.12.2026)

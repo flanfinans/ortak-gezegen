@@ -22,7 +22,7 @@ const once = (ms: number) => { const d = Math.floor(ms / 60_000); return d < 1 ?
 const gb = (b: number) => (b / 1e9).toLocaleString('tr-TR', { maximumFractionDigits: b < 10e9 ? 1 : 0 });
 type Hal = { d: KamDurum; /** sunucu saati eksi bu cihazınki */ kay: number };
 
-export function Kameralar({ ben }: { ben: Taraf }) {
+export function Kameralar({ ben, onYenile }: { ben: Taraf; /** maç ekranında: takılan ya da bozuk görüntüyü elle onar */ onYenile?: () => void }) {
   const [h, setH] = useState<Hal | null>(null), [mesgul, setMesgul] = useState(false), [hata, setHata] = useState(''), [sil, setSil] = useState(0), [ekle, setEkle] = useState<{ kim: Taraf; rol: KamRol } | null>(null), [kod, setKod] = useState<{ kod: string; adres: string; n: number } | null>(null), [not, setNot] = useState(''), sag = useRef(true);
   /** kendi telefonlarımdan ön ve arka kamerası olanlar · çevrilmesini beklediğim */
   const [ciftler, setCiftler] = useState<{ id: number; yon: 'on' | 'arka' }[]>([]), [donen, setDonen] = useState(0), kamSor = useRef<Sor | null>(null), kamera: Sor = (v) => (kamSor.current ??= oyuncuSor())(v);
@@ -62,7 +62,7 @@ export function Kameralar({ ben }: { ben: Taraf }) {
           <div className="km-sec" role="group" aria-label="Kimin kamerası">{(['ferhat', 'volkan'] as Taraf[]).map((t) => <button key={t} type="button" className="ist-dugme" aria-pressed={ekle.kim === t} onClick={() => setEkle({ ...ekle, kim: t })}>{adi(t)}</button>)}</div>
           <div className="km-sec" role="group" aria-label="Ne çekecek">{(['oyuncu', 'tahta'] as KamRol[]).map((r) => <button key={r} type="button" className="ist-dugme" aria-pressed={ekle.rol === r} onClick={() => setEkle({ ...ekle, rol: r })}>{r === 'oyuncu' ? 'Oyuncuyu çeksin' : 'Tahtayı çeksin'}</button>)}</div>
           <p className="ad-dugmeler"><button type="button" className="ist-dugme is-ana" disabled={mesgul} onClick={() => void kodAl(false)}>Telefon için karekod</button><button type="button" className="ist-dugme" disabled={mesgul} onClick={() => void kodAl(true)}>Bu cihazda aç</button><button type="button" className="ist-dugme" onClick={() => setEkle(null)}>Vazgeç</button></p></div>
-        : <p className="ad-dugmeler"><button type="button" className="ist-dugme" disabled={!h || mesgul} onClick={yeniEkle}>Kamera ekle</button>{l.length > 0 && kopru.yetenek('kamera-ic') && <button type="button" className="ist-dugme" onClick={() => { setHata(''); setNot(''); kopru.istek('kamera-ac', {}).catch((e: Error) => setHata(e.message || 'Olmadı, tekrar dene.')); }}>Bu cihazın kamerası</button>}</p>}
+        : <p className="ad-dugmeler"><button type="button" className="ist-dugme" disabled={!h || mesgul} onClick={yeniEkle}>Kamera ekle</button>{l.length > 0 && kopru.yetenek('kamera-ic') && <button type="button" className="ist-dugme" onClick={() => { setHata(''); setNot(''); kopru.istek('kamera-ac', {}).catch((e: Error) => setHata(e.message || 'Olmadı, tekrar dene.')); }}>Bu cihazın kamerası</button>}{l.length > 0 && onYenile && <button type="button" className="ist-dugme" title="Takılan ya da bozuk görüntüyü onarır; maç durmaz" onClick={() => { onYenile(); setNot('Görüntü yenileniyor.'); }}>Görüntüyü yenile</button>}</p>}
       {l.length > 0 && <button type="button" className="ist-satir ad-anahtar" role="switch" aria-checked={h!.d.ayni} disabled={mesgul} onClick={() => void yap({ t: 'kam-yer', ayni: !h!.d.ayni })}><span className="ist-satir-ad"><b>Aynı yerdeyiz</b><small>Açıkken kameralar iki oyuncu için de geçerli olur.</small></span><i /></button>}
     </section>);
 }

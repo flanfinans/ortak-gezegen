@@ -1,11 +1,15 @@
-# Dokuzuncu yayın: kamera oyunun içinde (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
+# Dokuzuncu yayın: tek tuş, donma ve kopma onarımları (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
 
-1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır, terminalde "yayınla" yazılır. Veritabanı ve Render değerleri değişmez.
-2. "BİTTİ" yazınca uygulama Command Q ile kapatılıp açılır. Bir kerelik: Maç ayarı → Kamera ekle → "Bu cihazda aç" → "Kamerayı aç" → Tamam. Sonra yalnız "Başlat".
+1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-9.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `tamam`. Render'a yeni değer girilmez.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü.
+4. Uygulama Command Q ile kapatılıp açılır. `chrome://extensions`'da eklentinin yenile düğmesine basılır, açık Autodarts sayfası yenilenir (eklenti 1.3.1).
+5. Oyunun ilk açılışında tarayıcı kamera ve mikrofon izni sorar. Sonra yalnız "Başlat".
 
-Parçalar birbirini beklemez: panel yeni, modül eskiyken de çalışır (yalnız "Bu cihazın kamerası" düğmesi görünmez).
+Önce veritabanı, sonra panel ve modül. Eski eklentiyle skor sürer; yalnız Autodarts sayfası arka planda değil önde açılır.
+`istanbul.sql` … `-8.sql` bir daha çalıştırılırsa ardından `istanbul-9.sql` de çalıştırılır.
 
-**Geri dönüş:** Panel: Render'da önceki yayın (kamera yeniden ayrı sekmede açılır). Modül: GitHub'daki `Geri al` işi. Kayıtlara dokunulmaz.
+**Geri dönüş (hiçbir kayıt silinmez), bu sırayla:** modül: GitHub'daki `Geri al` işi (1.0.24). Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-9-geri-al.sql`. Eklenti: `Autodarts Eklentisi/arsiv/` içindeki son kopya. Yalnız kamera sorun çıkarırsa en hızlısı Render'da `KAMERA_UYGULAMA` değerini boşaltmaktır: oyun kamerasız sürer.
 
 ---
 # Sekizinci yayın: canlı kamera (YAPILDI, 29.12.2026 22:21, 1.0.24)

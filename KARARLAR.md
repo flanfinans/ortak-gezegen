@@ -337,7 +337,7 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 
 ## Tek tuş: kamera oyunun içinde (29.12.2026, Ferhat'ın isteği)
 "Hiç bu sayfalar açılmasa, uygulamada Başlat'a basınca kameralar otomatik görülse." Cihaz bir kez tanıtılır, sonra ayrı sayfa açılmaz.
-- Maç yokken kamera **kapalı** bekler, ekranda işaret yoktur. "Başlat" kamerayı açar; maç bir an bile onu beklemez. Maç bitince yayın hemen durur, kamera bir dakika içinde kapanır (arka arkaya setlerde yeniden açılmasın diye).
+- Maç yokken kamera **kapalı** bekler, ekranda işaret yoktur. "Başlat" kamerayı açar; maç bir an bile onu beklemez. Maç bitince yayın hemen durur, kamera 8 saniye içinde kapanır.
 - Kamera açıkken işaret hep görünür ("YAYINDA", "Kamera açık"); dokununca önizleme ve ayar açılır. Oyundan çıkınca yayın durur.
 - Kendiliğinden açılırken **başka kameraya geçilmez**: tanıtılan kamera takılı değilse beklenir. Safari kameraların adını sayfa bir kamera açana kadar söylemez; adı doğrulanmadan görüntü yayına verilmez.
 - Kamera izni panelin yalnız ana sayfasına açıldı; öbür sayfalar, oyunun modülü ve Çelebi kamera isteyemez.
@@ -348,3 +348,34 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - `devicechange`'e güvenilmez, yalnız hızlandırır. Kamera açılana kadar 2 sn'de bir (2 dakikadan sonra 5 sn) denenir. Kopan GoPro'nun yerine başka kamera açılmaz.
 - Görüntü 6 sn bit bit aynı kalırsa kopma sayılır; geri açılan kamera görüntüsü oynayana kadar yayına verilmez. 10 sn'den uzun kopmada yayın baştan kurulur.
 - Mac'te GoPro için Chrome: Safari yeni kimlikli kamerada izni yeniden sorar.
+
+# Gece görevi (30.12.2026)
+
+## Kendiliğinden bulma
+- Kamera sırası: GoPro, kabloyla takılı başka kamera, bilgisayarın kendi kamerası. Yakındaki iPhone'un Mac'e verdiği kamera ve mikrofon ile sanal aygıtlar kendiliğinden **açılmaz**; elle seçilir.
+- Hatırlanan kamera 8 saniyede gelmezse kabloyla takılı başka kamera geçici açılır, asıl kamera gelince ona dönülür. Elle çıkarılan cihaz geri eklenmez.
+- İkinci kamera: görüntüde tahta aranır (kırmızı-yeşil halkalar); emin olunmazsa GoPro oyuncu, öbürü tahta. Elle düzeltme hatırlanır.
+- Autodarts sayfası arka planda açılır ve açık kalır; maç yine orada başlatılır. Maç bitince kapatılmaz, seri sürebilir. Oyun Autodarts'ta hiçbir şeye tıklamaz.
+
+## Görüntü kalitesi
+- Bekleyen kamera 480p'nin altına inmez; sıra yaklaşınca (öbür oyuncunun ikinci oku) kalite önceden yükselir. Darlıkta önce boy 480p'ye, sonra kare hızı 15'e kadar iner.
+- Kişi takibi ayrı iş parçacığında, saniyede 4–5 kez. Tarayıcı bilmiyorsa takip kapalı, kadraj geniştir.
+- Görüntüyü boydan boya kesen, yeni ve kalıcı bir çizgi yırtılma sayılır: kamera yeniden açılır, en çok 30 saniyede bir. Düz duvarda sezilemez; "Görüntüyü yenile" elle onarır.
+
+## Ses
+- Oyuncu başına tek mikrofon: Zoom, başka harici mikrofon, telefon. "Aynı yerdeyiz" açıksa toplam tek mikrofon.
+- M tuşu sesi kapatır ve açar. Her yeni maç ses açık başlar; kapalılık sunucuda tutulur, kopma ve yenileme onu bozmaz. Yazı kutusundayken M harftir.
+- Karşı oyuncunun sesi mikrofonu yakalayan cihazda çalar ki yankı orada silinsin.
+
+## Seyirci ve maç sonu
+- Seyirci maç bitene kadar taraf seçer ve yazar. Şehre bonus yalnız 3. leg bitmeden seçenlerden; sonradan taraf değiştiren, geri dönse de bonusunu kaybeder.
+- "12 izliyor": aynı tarayıcı bir kişidir, 25 saniye ses vermeyen düşer, oyuncular sayılmaz, ad gösterilmez.
+- "Maçı bitir"e tek kişi basar, 10 saniye geri alabilir. Yarıda biten maçın skoru, bugüne kadar olduğu gibi, **kaydedilmez**; yalnız maç kapanır.
+
+## İki kamera
+- Ok algılanınca tahta 1 saniye; üçüncü, leg ve maç bitiren okta 2,5 saniye. Kutlama ve sesi tahta gösterimi bitince başlar. Toplama, düzeltme ve geri alma geçiş yapmaz; tuşla girilen maçta geçiş yoktur.
+- Autodarts'ı okuyan ekran 0,3 saniye bekler: haber görüntüden önce geliyor.
+- Okun elden çıkışını yakalamak eklenmedi: takip saniyede 15–20 kez çalışmalı (bugünkünün yaklaşık 4 katı), telefon ısınır, yanlış alarm verir. Önce gerçek tahtadaki gecikme görülmeli.
+
+## Maç kaydı
+- Her kamera maç boyunca birkaç sayı toplar; özet maç sonunda ve "Kameralar" bölümünde iki oyuncuya görünür. Veritabanına yazılmaz, sunucu yeniden açılınca silinir (son özet oyuncunun tarayıcısında kalır).

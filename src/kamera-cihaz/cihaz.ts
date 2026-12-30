@@ -211,7 +211,7 @@ export class Cihaz {
     const t = performance.now(), s = this.hal, canli = s.mac && !s.durdurdu; if (s.sayfa !== 'hazir') return; if (!s.yalnizSes) this.gozle(t); this.ses.hazirBekle = telefonMu() && this.cekim.acik; this.ses.vur(t, !s.durdurdu);
     if (canli || !document.hidden) this.cekim.vur(t); else this.cekim.dur();
     const ara = canli ? ARA.canli : t - this.bosta > UZUN ? ARA.uzun : ARA.bos; if (!this.soruyor && t - this.sonSoru >= ara) void this.yokla(t);
-    this.tutanak.vur(t, this.yayin ? this.yayin.bagli : null, this.cekim.akiyor, s.ceviriyor || s.durdurdu || s.yalnizSes || !this.istenen);
+    this.tutanak.vur(t, this.yayin ? this.yayin.bagli : null, this.cekim.akiyor, s.ceviriyor || s.durdurdu || s.yalnizSes || !this.istenen || t - this.onardi < 6_000);
     if (this.yayin) { this.koy({ yayinda: this.yayin.bagli && (this.cekim.akiyor || s.ceviriyor), baglaniyor: !this.yayin.bagli }); if (t - this.sonStat > 1_000 && !this.olcuyor) { this.sonStat = t; void this.olc(this.yayin); } }
     if (s.hata === KOPUK && s.dinleniyor && !canli && !this.pencere) this.koy({ hata: null });   // maç bitti: takılı olmayan kamera artık beklenmiyor
     if (canli || this.pencere) this.bosta = t; else if (!s.dinleniyor && this.cekim.acik && t - this.bosta > (this.gomulu ? DINLEN_IC : DINLEN)) { this.koy({ dinleniyor: true }); this.cekim.birak(); if (this.gomulu) void this.kilit?.release().catch(() => null); }   // uzun beklemede kamera kapanır, telefon ısınmaz; maç başlayınca açılır
@@ -229,9 +229,10 @@ export class Cihaz {
   private oynat = 0;
   private async hizUygula() { const b = this.kalite.istenen(this.hedefte, performance.now()); this.cekim.kenar = b.p + this.oynat; await this.yayin?.uygula(b, this.cekim.kucult); }
   /** İzleyen "görüntü bozuk" dedi: önce tam kare, geçmediyse yayın baştan, o da yetmediyse kamera baştan */
+  private onardi = -Infinity;   // kamerayı biz kapatıp açtık: maç kaydında kopma sayılmaz
   private async onar() {
     const t = performance.now(), o = this.onarim; o.n = t - o.son > 60_000 ? 1 : o.n + 1; o.son = t;
-    if (o.n === 1) await this.anahtar(); else if (o.n === 2) { this.yayinKapat(); await this.yayinTazele(); } else if (this.cekim.acik && !this.aciyor) { this.cekim.birak(); this.sonrakiAc = t + 200; this.cekimDegisti(); }
+    if (o.n === 1) await this.anahtar(); else if (o.n === 2) { this.yayinKapat(); await this.yayinTazele(); } else if (this.cekim.acik && !this.aciyor) { this.onardi = t; this.cekim.birak(); this.sonrakiAc = t + 200; this.cekimDegisti(); }
   }
   private async yokla(t: number) {
     this.soruyor = true; this.sonSoru = t;
