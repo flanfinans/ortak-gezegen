@@ -5,7 +5,7 @@
  *   GET  /izle            sayfa (davet kodu adreste "#" sonrasındadır; sunucu kayıtlarına ve başka sitelere gitmez)
  *   GET  /izle/izle.js    /izle/izle.css
  *   GET  /izle/d/<kod>.jpg               davetiye (yatay, bağlantının önizlemesi) · <kod>-dikey.jpg
- *   POST /izle/bak  {k, b?, s?}          canlı skor (s: bildiği sürüm; değişmediyse kısa cevap)
+ *   POST /izle/bak  {k, b?, s?, o?}      canlı skor ve izleyen sayısı (s: bildiği sürüm; değişmediyse kısa cevap)
  *   POST /izle/mesaj {k, b, y}           kısa mesaj; süzgeç ve hız sınırı veritabanında
  *   POST /izle/tahta {k, no}             dart tahtasının son karesi (no: elindeki; değişmediyse 204)
  *   POST /izle/sec  {k, b, ad, taraf}    takma ad ve taraf seçimi
@@ -94,11 +94,11 @@ export function izleyiciSunucusu(a: IzleyiciAyar) {
       if (!sinir.gec(`k|${adres}|${b ?? ''}`, SINIR.kisi, SINIR.dakika)) return json(429, { hata: 'Çok istek geldi, biraz bekle.' });
       if (yol === '/izle/bak') {
         const d = await bak(k, b); if (!d) { sinir.gec(`y|${adres}`, SINIR.yanlisKod, SINIR.dakika); return json(404, { hata: SEC_METNI['davet-yok'] }); }
-        if (b) nabiz(k, b, false, adres);
+        if (b && v.o !== 1) nabiz(k, b, false, adres); // o: oyuncunun kendi cihazı, izleyen sayılmaz
         const { mesaj, tahta, ...skor } = d, tn = typeof v.t === 'number' ? v.t : 0, tv = tahta !== undefined && (tahta?.no ?? 0) !== tn ? { tahta } : {}, m = typeof v.m === 'number' ? v.m : 0, yeni = mesaj?.l.filter((x) => x.no > m) ?? [];   // mesajlar küçük ektir: yalnız görmedikleri
         // h: sayfadaki mesajların numaralarının toplamı; tutmuyorsa arada silinen vardır, duranların listesi gider
         const eksik = !!mesaj && !mesaj.kapali && typeof v.h === 'number' && v.h !== mesaj.l.reduce((q, x) => q + (x.no > m ? 0 : x.no), 0), duran = eksik ? { duran: mesaj!.l.map((x) => x.no) } : {};
-        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, ...(yeni.length || eksik ? { mesaj: { kapali: false, l: yeni, ...duran } } : {}), ...tv });
+        if (d.surum === v.s) return json(200, { surum: d.surum, degismedi: true, izliyor: d.izliyor, ...(yeni.length || eksik ? { mesaj: { kapali: false, l: yeni, ...duran } } : {}), ...tv });
         return json(200, { ...skor, ...(mesaj ? { mesaj: { kapali: mesaj.kapali, l: yeni, ...duran } } : {}), ...tv });
       }
       if (yol === '/izle/tahta') {

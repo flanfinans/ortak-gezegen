@@ -1,7 +1,7 @@
 /** Ortak canlı maçın küçük şeridi: karşı tarafın onayı, kopma, rakip görünmüyorsa tek ekrana geçiş. Aynı anda en çok bir satır. */
 import { useEffect, useRef, useState } from 'react';
 import { TUR_PUANLARI } from '../../ortak/istanbul/dokum';
-import { burada, kisiNo, okuyor, type CanliMacDTO } from '../../ortak/istanbul/canli';
+import { burada, CANLI, kisiNo, okuyor, type CanliMacDTO } from '../../ortak/istanbul/canli';
 import { rakip, type Taraf } from '../../ortak/istanbul/kurallar';
 import { adi, adida, adina, adinin } from '../arayuz/mantik';
 import { karsiDurumu } from './davet';
@@ -27,6 +27,15 @@ export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; 
   // çağıran, daha kimse atmadan karşı tarafın daveti görüp görmediğini bilir; skor kendiliğinden okunurken gerekmez, okları kapatmasın
   if (!ic && !izle && hic && m.acan === ben && !m.e.length && m.kip !== 'tek' && !okuyor(m, t)) { const s = karsiDurumu(m, ben, o.panel); if (s) ic = <span>{s}</span>; }
   return ic ? <div className={`mc-serit ${sinif}`} role="status">{ic}</div> : null;
+}
+
+/** "Maçı bitir"e basıldı: basan 10 saniye içinde geri alır, karşı taraf yalnız haberi görür. Süreyi sunucu tutar; ekran kapansa da maç o anda kapanır */
+export function BitisSeridi({ o, m, ben, izle }: { o: OrtakIstemci; m: CanliMacDTO; ben: Taraf; izle: boolean }) {
+  const b = m.bek!, benim = b.tur === 'birak' && b.kim === ben && !izle, [, ciz] = useState(0), [geri, setGeri] = useState(false), kalan = Math.max(0, b.son - o.simdi()); useEffect(() => { const z = setInterval(() => ciz((n) => n + 1), 200); return () => clearInterval(z); }, []);
+  const al = async () => { setGeri(true); const c = await o.yaz({ t: 'oy', kabul: false }); if (!c?.ok) setGeri(false); }, kim = 'kim' in b ? b.kim : ben;
+  return (
+    <div className={`mc-serit is-bitis ${kim}`} role="alert"><span>{benim ? <><b>Maçı bitirdin</b><small>{geri ? 'Geri alınıyor.' : kalan > 0 ? `${Math.ceil(kalan / 1000)} saniye içinde geri alabilirsin.` : 'Maç kapanıyor.'}</small></> : <><b>{adi(kim)} maçı bitirdi</b><small>{kalan > 0 ? 'Birazdan kapanacak.' : 'Maç kapanıyor.'}</small></>}</span>
+      {benim && kalan > 0 && <button type="button" className="is-ana" disabled={geri} onClick={() => void al()}>Geri al</button>}<i aria-hidden="true" style={{ transform: `scaleX(${Math.min(1, kalan / CANLI.geriAl)})` }} /></div>);
 }
 
 /** Kendi son turunu düzeltme: rakip sonradan attıysa hemen işler, ona bildirilir. (Yalıtılmış çerçeve form göndermeye izin vermez: form yok.) */

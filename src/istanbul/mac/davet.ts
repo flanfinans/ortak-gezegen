@@ -9,10 +9,10 @@ export type DavetSatiri = {
 };
 export const kapanisSozu = (k: Kapanis): string => {
   const ad = k.kim ? AD[k.kim] : '';
-  return k.ne === 'kaydedildi' ? 'Bitti, kaydedildi' : `Kapandı: ${k.ne === 'iptal' ? `${ad} iptal etti` : k.ne === 'olmaz' ? `${ad} şimdi olmaz dedi` : k.ne === 'bayat' ? '6 saat kimse oynamadı' : `${ad} maçı bıraktı`}`;
+  return k.ne === 'kaydedildi' ? 'Bitti, kaydedildi' : `Kapandı: ${k.ne === 'iptal' ? `${ad} iptal etti` : k.ne === 'olmaz' ? `${ad} şimdi olmaz dedi` : k.ne === 'bayat' ? '6 saat kimse oynamadı' : `${ad} maçı bitirdi`}`;
 };
 /** Kapanan maçın ekranda bir kez görünen haberi */
-export const kapanisHaberi = (k: Kapanis): string => { const ad = k.kim ? AD[k.kim] : ''; return k.ne === 'iptal' ? `${ad} daveti iptal etti` : k.ne === 'olmaz' ? `${ad} şimdi olmaz dedi` : k.ne === 'bayat' ? 'Davet 6 saat bekledi, kapandı' : k.ne === 'kaydedildi' ? 'Maç kaydedildi' : 'Maç bırakıldı'; };
+export const kapanisHaberi = (k: Kapanis): string => { const ad = k.kim ? AD[k.kim] : ''; return k.ne === 'iptal' ? `${ad} daveti iptal etti` : k.ne === 'olmaz' ? `${ad} şimdi olmaz dedi` : k.ne === 'bayat' ? 'Davet 6 saat bekledi, kapandı' : k.ne === 'kaydedildi' ? 'Maç kaydedildi' : ad ? `${ad} maçı bitirdi` : 'Maç bitirildi'; };
 /** Çağırana karşı tarafın durumu. Hiç sormayan panel eski sürüm olabilir (kesin bilinemez) */
 export function karsiDurumu(m: CanliMacDTO, ben: Taraf, panel: Record<Taraf, number> | null): string {
   const r = rakip(ben), ad = AD[r]; if (m.acan !== ben) return '';

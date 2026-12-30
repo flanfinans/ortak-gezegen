@@ -63,9 +63,9 @@ test('sıra düzeltme: iki kişi aynı anda basarsa iki kez dönmez; öbür tara
   const q = kur(); q.ac(1); m = tamam(q.v.yaz({ t: 'sira', kim: 2 })); assert.equal(m.ba, 2, 'atış yokken başlayan değişir'); m = tamam(q.f.yaz({ t: 'duzelt-geri' })); assert.equal(m.ba, 1);
 });
 test('son puan öbür oyuncununsa ona geçer', () => { const o = kur(); o.ac(1); tamam(o.f.yaz({ t: 'atis', p: 60 })); const m = tamam(o.v.yaz({ t: 'son-diger' })), d = canliHesap(m.ba, m.e)!; assert.deepEqual(d.kalan, [0, 501, 441]); assert.equal(d.sira, 1); assert.equal(m.duz?.ne, 'son'); assert.deepEqual(tamam(o.f.yaz({ t: 'duzelt-geri' })).e, [60]); tamam(o.v.yaz({ t: 'son-diger' })); assert.deepEqual(tamam(o.v.yaz({ t: 'geri' })).e, [60], 'geri al devri geri alır, puanı silmez'); });
-test('bitiriş sorusu, bırakma onayı ve kopma sırasında sıra çevirme', () => {
+test('bitiriş sorusu, geri alınan bitirme ve kopma sırasında sıra çevirme', () => {
   const o = kur(); o.ac(1); for (const [k, p] of [['f', 180], ['v', 26], ['f', 180], ['v', 26], ['f', 101], ['v', 26], ['f', 40]] as const) tamam(o[k].yaz({ t: 'atis', p })); red(o.v.yaz({ t: 'sira', kim: 2 }), 'geride'); red(o.f.yaz({ t: 'son-diger' }), 'gecersiz'); let m = tamam(o.f.yaz({ t: 'bitti', ok: 1 })); assert.equal(canliHesap(1, m.e)!.sira, 2); red(o.f.yaz({ t: 'son-diger' }), 'gecersiz');
-  tamam(o.v.yaz({ t: 'atis', p: 60 })); tamam(o.f.yaz({ t: 'birak' })); m = tamam(o.v.yaz({ t: 'sira', kim: 2 })); assert.equal(canliHesap(1, m.e)!.sira, 2); assert.equal(m.bek?.tur, 'birak', 'soru açık kalır'); tamam(o.v.yaz({ t: 'oy', kabul: false })); o.s.t += 10 * 60_000; m = tamam(o.f.yaz({ t: 'sira', kim: 1 })); assert.equal(canliHesap(1, m.e)!.sira, 1, 'öbür panel kopukken de döner');
+  tamam(o.v.yaz({ t: 'atis', p: 60 })); tamam(o.f.yaz({ t: 'birak' })); m = tamam(o.v.yaz({ t: 'sira', kim: 2 })); assert.equal(canliHesap(1, m.e)!.sira, 2); assert.equal(m.bek?.tur, 'birak', 'bekleme sürer'); red(o.v.yaz({ t: 'oy', kabul: false }), 'yetki'); m = tamam(o.f.yaz({ t: 'oy', kabul: false })); assert.equal(m.bek, null, 'basan geri aldı'); assert.equal(m.durum, 'suruyor'); o.s.t += 10 * 60_000; m = tamam(o.f.yaz({ t: 'sira', kim: 1 })); assert.equal(canliHesap(1, m.e)!.sira, 1, 'öbür panel kopukken de döner');
 });
 test('maç sonu: kayıt izni tek cihazda; kayıt görününce iki panelde de kapanır, ikinci kayıt yapılamaz', () => {
   const o = kur(); o.ac(1); red(o.f.yaz({ t: 'kaydet' }), 'bitmedi'); let m = o.f.bak().mac!; for (let i = 0; i < 5; i++) m = oyunAl(o, 'ferhat'); assert.equal(m.durum, 'bitti');
@@ -76,9 +76,18 @@ test('maç sonu: kayıt izni tek cihazda; kayıt görününce iki panelde de kap
 test('kaydeden cihaz ölürse izin 45 saniye sonra öbürüne geçer; hata olursa hemen', () => {
   const o = kur(); o.ac(1); for (let i = 0; i < 5; i++) oyunAl(o, 'volkan'); assert.equal(o.f.yaz({ t: 'kaydet' }).izin, true); o.s.t += CANLI.izin + 1; assert.equal(o.v.yaz({ t: 'kaydet' }).izin, true); red(o.f.yaz({ t: 'kayit-olmadi' }), 'yetki'); tamam(o.v.yaz({ t: 'kayit-olmadi' })); assert.equal(o.f.yaz({ t: 'kaydet' }).izin, true);
 });
-test('açma: ikisi birden başlatırsa tek maç olur; bırakma rakip buradaysa onay ister', () => {
+test('açma: ikisi birden başlatırsa tek maç olur', () => {
   const o = kur(); const a = o.oda.ac('ferhat', { ba: 1, kip: 'telefon', u: 2000 }), b = o.oda.ac('volkan', { ba: 2, kip: 'telefon', u: 2000 }); assert.equal(b.vardi, true); assert.equal(a.mac!.id, b.mac!.id); for (const v of [{ ba: 3, kip: 'telefon', u: 1 }, { ba: 1, kip: 'x', u: 1 }, { ba: 1, kip: 'telefon', u: 0 }]) { const q = kur(); red(q.oda.ac('ferhat', v), 'gecersiz'); }
-  tamam(o.f.yaz({ t: 'atis', p: 60 })); let m = tamam(o.f.yaz({ t: 'birak' })); assert.ok(acikMi(m)); m = tamam(o.v.yaz({ t: 'oy', kabul: true })); assert.equal(m.durum, 'birakildi'); red(o.v.yaz({ t: 'atis', p: 1 }), 'kapali');
+});
+test('"Maçı bitir": tek kişi yeter, onay istenmez; 10 saniye geri alınır, dolunca maç bir kez kapanır', () => {
+  for (const kip of ['telefon', 'ekran'] as const) for (const rakipVar of [true, false]) {
+    const o = kur(); o.ac(1, kip); tamam(o.f.yaz({ t: 'atis', p: 60 })); if (!rakipVar) { o.s.t += CANLI.yok + 1; }
+    let m = tamam(o.v.yaz({ t: 'birak' })); const son = o.s.t + CANLI.geriAl; assert.deepEqual([m.durum, m.bek], ['suruyor', { tur: 'birak', kim: 'volkan', son, kesin: true }]); assert.deepEqual(m.e, [60], 'skor durur');
+    o.s.t += 1000; m = tamam(o.f.yaz({ t: 'birak' })); assert.deepEqual([m.bek!.kim, m.bek!.son], ['volkan', son], 'aynı anda basan ikinci kişi süreyi uzatmaz'); red(o.f.yaz({ t: 'oy', kabul: false }), 'yetki'); red(o.v.yaz({ t: 'oy', kabul: true }), 'yetki'); assert.equal(tamam(o.f.yaz({ t: 'oy', kabul: true })).durum, 'suruyor', 'eski ekranın onayı süreyi kısaltmaz');
+    o.s.t = son - 1; m = tamam(o.v.yaz({ t: 'oy', kabul: false })); assert.deepEqual([m.durum, m.bek, m.e], ['suruyor', null, [60]], 'son anda geri alındı, kaldığı yerden sürer'); if (kip === 'telefon') tamam(o.v.yaz({ t: 'atis', p: 45 }));
+    m = tamam(o.f.yaz({ t: 'birak' })); const bas = o.s.t; o.s.t += CANLI.geriAl; m = o.v.bak().mac!; assert.deepEqual([m.durum, m.kapanis], ['birakildi', { ne: 'birakildi', kim: 'ferhat', an: bas + CANLI.geriAl }]); const surum = m.surum; assert.equal(o.f.bak().mac!.surum, surum, 'bir kez kapanır'); red(o.f.yaz({ t: 'oy', kabul: false }), 'kapali'); red(o.v.yaz({ t: 'birak' }), 'kapali'); red(o.v.yaz({ t: 'atis', p: 1 }), 'kapali'); assert.equal(o.v.bak().kapanan!.length, 1);
+  }
+  const o = kur(); o.ac(1); assert.equal(tamam(o.f.yaz({ t: 'birak' })).kapanis?.ne, 'iptal', 'atış yokken hemen iptal'); const q = kur(); q.ac(1); for (let i = 0; i < 4; i++) oyunAl(q, 'ferhat'); tamam(q.v.yaz({ t: 'birak' })); const m = oyunAl(q, 'ferhat'); assert.deepEqual([m.durum, m.bek], ['bitti', null], 'beklerken son leg de biterse maç tamamlanmış sayılır');
 });
 test('tek ekrana geçiş: rakip buradayken olmaz, görünmüyorsa olur; dönünce herkes yine kendi girer', () => {
   const o = kur(); o.ac(1); red(o.f.yaz({ t: 'kip', kip: 'tek' }), 'rakip-burada'); o.s.t += CANLI.yok + 1; tamam(o.f.yaz({ t: 'kip', kip: 'tek' })); tamam(o.f.yaz({ t: 'atis', p: 60 })); tamam(o.f.yaz({ t: 'atis', p: 45 })); red(o.v.yaz({ t: 'atis', p: 45 }), 'sira-degil'); tamam(o.v.yaz({ t: 'kip', kip: 'telefon' })); red(o.v.yaz({ t: 'atis', p: 45 }), 'sira-degil'); tamam(o.f.yaz({ t: 'atis', p: 45 })); tamam(o.v.yaz({ t: 'atis', p: 45 }));

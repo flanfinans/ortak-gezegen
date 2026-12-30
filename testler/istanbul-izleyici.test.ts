@@ -26,10 +26,25 @@ test('yeni davet eskisini kapatır, iptal hemen işler', async () => {
 test('davet yalnız ilk bağlandığı maç için geçerli', async () => {
   const { oda } = kur(), a = await oda.ac('ferhat'); assert.equal(oda.yay(yayin(0)).acik, true); assert.deepEqual(oda.yay(yayin(0, { b: T0 + 5000, z: T0 + 5000 })), { acik: false }); assert.equal((await oda.bak(a.kod))!.yayin!.b, T0);
 });
-test('ilk oyun bitince seçim kilitlenir ve bir daha açılmaz', async () => {
-  const { oda } = kur(), a = await oda.ac('ferhat'), ben = kod(); assert.deepEqual(await oda.sec(a.kod, ben, 'Ada', 'volkan'), { ok: true }); assert.deepEqual(await oda.sec(a.kod, ben, 'Ada', 'ferhat'), { ok: true });
-  assert.deepEqual((await oda.bak(a.kod, ben))!.sayi, { ferhat: 1, volkan: 0 }); oda.yay(yayin(1)); assert.deepEqual(await oda.sec(a.kod, ben, 'Ada', 'volkan'), { ok: false, neden: 'kilitli' }); assert.deepEqual(await oda.sec(a.kod, kod(), 'Mert', 'volkan'), { ok: false, neden: 'kilitli' });
-  oda.yay(yayin(0)); assert.equal((await oda.bak(a.kod))!.kilit, true, 'tur geri alınsa da kilit kalır'); assert.deepEqual(await oda.sec(a.kod, kod(), 'Mert', 'volkan'), { ok: false, neden: 'kilitli' });
+test('taraf maç bitene kadar seçilir; bonusu yalnız 3. leg bitmeden seçen ve sonra değiştirmeyen getirir', async () => {
+  const { oda } = kur(), a = await oda.ac('ferhat'), ada = kod(), mert = kod(), selin = kod(), can = kod(), ben = async (k: string) => (await oda.bak(a.kod, k))!.ben, tamam = { ok: true };
+  assert.deepEqual(await oda.sec(a.kod, ada, 'Ada', 'volkan'), tamam); assert.deepEqual(await oda.sec(a.kod, ada, 'Ada', 'ferhat'), tamam); assert.deepEqual(await oda.sec(a.kod, mert, 'Mert', 'volkan'), tamam); assert.deepEqual((await oda.bak(a.kod, ada))!.sayi, { ferhat: 1, volkan: 1 });
+  oda.yay(yayin(2)); assert.equal((await oda.bak(a.kod))!.kilit, false, '2. leg bitti: bonus daha açık'); assert.deepEqual(await oda.sec(a.kod, selin, 'Selin', 'volkan'), tamam); assert.deepEqual(await ben(selin), { ad: 'Selin', taraf: 'volkan', bonus: true });
+  oda.yay(yayin(3)); assert.equal((await oda.bak(a.kod))!.kilit, true); assert.deepEqual(await oda.sec(a.kod, can, 'Can', 'ferhat'), tamam, 'geç gelen de seçer'); assert.deepEqual(await ben(can), { ad: 'Can', taraf: 'ferhat', bonus: false });
+  assert.deepEqual(await oda.sec(a.kod, ada, 'Ada T', 'ferhat'), tamam); assert.equal((await ben(ada))!.bonus, true, 'yalnız adını değiştiren bonusu kaybetmez');
+  assert.deepEqual(await oda.sec(a.kod, mert, 'Mert', 'ferhat'), tamam); assert.deepEqual(await ben(mert), { ad: 'Mert', taraf: 'ferhat', bonus: false }); await oda.sec(a.kod, mert, 'Mert', 'volkan'); assert.equal((await ben(mert))!.bonus, false, 'geri dönünce de gelmez');
+  oda.yay(yayin(2)); assert.equal((await oda.bak(a.kod))!.kilit, true, 'tur geri alınsa da kilit kalır'); const y = oda.yay() as { sayi: unknown; bonus: unknown }; assert.deepEqual([y.sayi, y.bonus], [{ ferhat: 2, volkan: 2 }, { ferhat: 1, volkan: 1 }]);
+  oda.yay(yayin(5)); assert.deepEqual(await oda.sec(a.kod, kod(), 'Efe', 'volkan'), { ok: false, neden: 'kilitli' }); assert.deepEqual(oda.secimler(T0), { i: { ferhat: 1, volkan: 1 }, a: { ferhat: ['Ada T', 'Can'], volkan: ['Mert', 'Selin'] } });
+});
+test('maç ortasında gelen seyirci hemen skoru görür, taraf seçer ve yazar', async () => {
+  const { oda } = kur(), a = await oda.ac('ferhat'); oda.yay(yayin(4)); const k = kod(), v = (await oda.bak(a.kod, k))!; assert.equal(v.yayin!.e.length, yayin(4).e.length); assert.equal(v.ben, null); assert.equal(v.bitti, false);
+  assert.equal((await oda.mesaj(a.kod, k, 'selam')).ok, false, 'önce adını ve tarafını söyler'); assert.deepEqual(await oda.sec(a.kod, k, 'Derya', 'volkan'), { ok: true }); assert.equal((await oda.mesaj(a.kod, k, 'selam')).ok, true); assert.deepEqual((await oda.bak(a.kod, kod()))!.mesaj!.l.map((m) => m.y), ['selam']);
+});
+test('"12 izliyor": iki sekme ve yenileme bir kişi sayılır, oyuncunun cihazı sayılmaz, çıkan düşer', async () => {
+  const { isle, oda, s } = sunucu(), a = await oda.ac('ferhat'), b1 = kod(), b2 = kod(), oyuncu = kod(); oda.yay(yayin(1));
+  const gor = async (b: string, ek: object = {}, ip = '1') => (await (await isle(iste('/izle/bak', { k: a.kod, b, ...ek }), ip))!.json()) as { izliyor: number }, n = async () => { s.t += 3000; return (await gor(oyuncu, { o: 1 }, '9')).izliyor; };
+  await gor(b1); await gor(b1); assert.equal(await n(), 1, 'aynı kişi iki sekmede'); await gor(b2, {}, '2'); assert.equal(await n(), 2); await gor(oyuncu, { o: 1 }, '9'); assert.equal(await n(), 2, 'oyuncu sayılmaz');
+  const v = (await gor(b1)) as unknown as { surum: number }; assert.deepEqual(await gor(b1, { s: v.surum }), { surum: v.surum, degismedi: true, izliyor: 2 }, 'skor değişmese de sayı gelir'); s.t += 26_000; await gor(b2, {}, '2'); assert.equal(await n(), 1, 'ses çıkmayan düşer');
 });
 test('maç bitince 2 saat, hiç bitmezse 12 saat sonra kapanır', async () => {
   const { s, oda } = kur(), a = await oda.ac('ferhat'); s.t += SAAT; oda.yay(yayin(5)); assert.equal((await oda.bak(a.kod))!.bitti, true);
@@ -56,7 +71,7 @@ test('yayın süzgeci: yalnız bilinen alanlar geçer', () => {
 });
 
 // —— açık sunucu yolu
-const sunucu = () => { const { s, oda } = kur(); let sayac = 0; const isle = izleyiciSunucusu({ saat: () => s.t, dosya: async (ad) => `/* ${ad} */`, depo: { bak: (k, b) => { sayac++; return oda.bak(k, b); }, sec: (k, b, ad, t) => oda.sec(k, b, ad, t) } }); return { s, oda, isle, say: () => sayac }; };
+const sunucu = () => { const { s, oda } = kur(); let sayac = 0; const isle = izleyiciSunucusu({ saat: () => s.t, dosya: async (ad) => `/* ${ad} */`, depo: { bak: (k, b) => { sayac++; return oda.bak(k, b); }, sec: (k, b, ad, t) => oda.sec(k, b, ad, t), nabiz: (k, g, c) => oda.nabiz(k, g, c) } }); return { s, oda, isle, say: () => sayac }; };
 const iste = (yol: string, v?: unknown, ek: Record<string, string> = {}) => new Request(`https://panel.ornek${yol}`, v === undefined ? {} : { method: 'POST', body: typeof v === 'string' ? v : JSON.stringify(v), headers: { 'content-type': 'application/json', ...ek } });
 test('sunucu: sayfa sıkı politikayla gelir, başka yola karışmaz', async () => {
   const { isle } = sunucu(), r = (await isle(iste('/izle'), '1'))!; assert.equal(r.status, 200); const c = r.headers.get('content-security-policy')!; assert.match(c, /default-src 'none'/); assert.match(c, /frame-ancestors 'none'/); assert.ok(!/unsafe/.test(c)); assert.equal(r.headers.get('referrer-policy'), 'no-referrer'); assert.equal(r.headers.get('set-cookie'), null);
@@ -65,8 +80,8 @@ test('sunucu: sayfa sıkı politikayla gelir, başka yola karışmaz', async () 
 });
 test('sunucu: izleyici yalnız yayını görür, yazamaz', async () => {
   const { isle, oda } = sunucu(), a = await oda.ac('ferhat'), b = kod(); oda.yay(yayin(0)); assert.equal((await isle(iste('/izle/sec', { k: a.kod, b, ad: 'Ada', taraf: 'ferhat' }), '1'))!.status, 200);
-  const v = await (await isle(iste('/izle/bak', { k: a.kod, b }), '1'))!.json(); assert.deepEqual(Object.keys(v).sort(), ['adlar', 'ben', 'bitti', 'kapanir', 'kilit', 'mesaj', 'saat', 'sayi', 'surum', 'yayin']); assert.deepEqual(v.ben, { ad: 'Ada', taraf: 'ferhat' });
-  assert.deepEqual(await (await isle(iste('/izle/bak', { k: a.kod, b, s: v.surum }), '1'))!.json(), { surum: v.surum, degismedi: true });
+  const v = await (await isle(iste('/izle/bak', { k: a.kod, b }), '1'))!.json(); assert.deepEqual(Object.keys(v).sort(), ['adlar', 'ben', 'bitti', 'izliyor', 'kapanir', 'kilit', 'mesaj', 'saat', 'sayi', 'surum', 'yayin']); assert.deepEqual(v.ben, { ad: 'Ada', taraf: 'ferhat', bonus: true });
+  assert.deepEqual(await (await isle(iste('/izle/bak', { k: a.kod, b, s: v.surum }), '1'))!.json(), { surum: v.surum, degismedi: true, izliyor: 0 }, 'cevap 0,8 sn saklanır');
   // izleyici skoru değiştiremez: böyle bir yol yok, fazladan alanlar yok sayılır
   assert.equal((await isle(iste('/izle/yay', yayin(9)), '1'))!.status, 404); await isle(iste('/izle/sec', { k: a.kod, b, ad: 'Ada', taraf: 'ferhat', yayin: yayin(9), kilit: true, i: 99 }), '1'); assert.equal((await oda.bak(a.kod))!.yayin!.e.length, 0);
 });

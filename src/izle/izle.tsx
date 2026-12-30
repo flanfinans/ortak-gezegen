@@ -14,7 +14,7 @@ import { Isaret } from '../istanbul/arayuz/parca';
 import { KutlamaKatmani, SURE, kademeMi, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
 import { OkTahtasi, okYaz } from '../istanbul/mac/OkTahtasi';
 import { kamDuzen, type KamCevap } from '../ortak/istanbul/kamera';
-import { KameraSahnesi, useKameralar } from '../kamera/Sahne';
+import { Canli, KameraSahnesi, useKameralar } from '../kamera/Sahne';
 import { DinleDugmesi, SesDurumu } from '../kamera/SesYeri';
 import type { Sor } from '../kamera/istemci';
 import { Tahta } from './Tahta';
@@ -32,6 +32,8 @@ const odakKalsin = (e: { preventDefault(): void }) => e.preventDefault();
 const rastgele = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 /** Bu telefonun bu davetteki gizli kimliği; sayfa yenilenince seçim kaybolmasın */
 function kimlikAl(kod: string) { try { const v = JSON.parse(localStorage.getItem('izle') ?? 'null') as { k?: string; b?: string } | null; if (v?.k === kod && KOD.test(v.b ?? '')) return v.b!; const b = rastgele(); localStorage.setItem('izle', JSON.stringify({ k: kod, b })); return b; } catch { return rastgele(); } }
+/** Oyuncunun kendi cihazı: panelin açıldığı ya da maçın kamerası olan tarayıcı. İzleyen sayısına girmez */
+const oyuncuMu = () => { try { return ['ortak-gezegen:son-calisan', 'kam1', 'kam2'].some((a) => localStorage.getItem(a) !== null); } catch { return false; } };
 class Hata extends Error { constructor(readonly kod: number, m: string) { super(m); } }
 async function iste<T>(yol: 'bak' | 'sec' | 'mesaj', v: unknown): Promise<T> {
   const r = await fetch(`/izle/${yol}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v), credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) }), c = (await r.json().catch(() => ({}))) as T & { hata?: string };
@@ -114,7 +116,7 @@ function Secim({ v, kod, kimlik, onSecti, onVazgec }: { v: Bakis; kod: string; k
   const sec = async (t: Taraf) => { if (mesgul) return; if (ad.trim().length < 2) { setHata('Önce takma adını yaz.'); kutu.current?.focus(); return; } setMesgul(true); setHata(''); try { await iste('sec', { k: kod, b: kimlik, ad, taraf: t }); onSecti(t); } catch (x) { setHata((x as Error).message); } finally { setMesgul(false); } };
   return (
     <form className="iz-secim" onSubmit={(e) => { e.preventDefault(); setHata(ad.trim().length < 2 ? 'Önce takma adını yaz.' : 'Şimdi tarafına dokun.'); }}>
-      <p><b>Kimi tutuyorsun?</b><span className={hata ? 'iz-hata' : ''} role="status">{hata || 'Adını ve izlediğini Ferhat ile Volkan görür.'}</span>{onVazgec && <button type="button" onClick={onVazgec}>Vazgeç</button>}</p>
+      <p><b>Kimi tutuyorsun?</b><em>{!v.kilit ? 'Bonus: ilk 3 leg’de seçene' : v.ben?.bonus ? 'Değiştirirsen bonus gider' : '3. leg bitti, bonus getirmez'}</em><span className={hata ? 'iz-hata' : ''} role="status">{hata || 'Adını ve izlediğini Ferhat ile Volkan görür.'}</span>{onVazgec && <button type="button" onClick={onVazgec}>Vazgeç</button>}</p>
       <div><label className="iz-gizli" htmlFor="iz-ad">Takma adın</label><input id="iz-ad" ref={kutu} value={ad} maxLength={ORANLAR.izleyici.adUzunlugu} placeholder="Takma adın" autoComplete="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" onChange={(e) => setAd(e.target.value)} />
         {TARAF.map((k) => <button key={k} type="button" className={`${k}${v.ben?.taraf === k ? ' is-secili' : ''}`} disabled={mesgul} onMouseDown={odakKalsin} onClick={() => void sec(k)}><Isaret kim={k} />{adi(k)}</button>)}</div>
     </form>
@@ -135,7 +137,7 @@ const kameraSor = (kod: string, kimlik: string): Sor | null => (document.body.da
 });
 
 function Sayfa({ kod }: { kod: string }) {
-  const [mesaj, setMesaj] = useState<MesajEki | null>(null), [tahta, setTahta] = useState<TahtaEki | null>(null), kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const [mesaj, setMesaj] = useState<MesajEki | null>(null), [izliyor, setIzliyor] = useState<number | null>(null), [tahta, setTahta] = useState<TahtaEki | null>(null), kimlik = useMemo(() => kimlikAl(kod), [kod]), [v, setV] = useState<Bakis | null>(null), [kapandi, setKapandi] = useState(false), [kopuk, setKopuk] = useState(false), [sahne, setSahne] = useState<Gosteri[]>([]), no = useRef(0), once = useRef<MacDurumu | null>(null), hemen = useRef<() => void>(() => {}), az = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const kutu = useRef<HTMLElement>(null), klavye = useKlavye(kutu), [satir, kaydi] = useKaydi(), [dibe, setDibe] = useState(0), [degis, setDegis] = useState(false), [not, setNot] = useState<Not | null>(null), notZ = useRef(0);
   const haber = (n: Not | null, sure = 5000) => { clearTimeout(notZ.current); setNot(n); if (n) notZ.current = window.setTimeout(() => setNot(null), sure); };
   const plan = useRef(false), [sohbet, setSohbet] = useState<Satir[]>([]), duran = useRef<Satir[]>([]);
@@ -143,7 +145,7 @@ function Sayfa({ kod }: { kod: string }) {
     let bitti = false, z = 0, surum = 0, hata = 0, sonMesaj = 0, sonTahta = 0, suren = false;
     const tur = async () => { clearTimeout(z); if (bitti || suren) return; suren = true; let ara = 1000; // okun seyirciye gelişi; kalabalıkta sunucu seyreltir
      
-      try { const c = await iste<(Bakis | { surum: number; degismedi: true; mesaj?: MesajEki; tahta?: TahtaEki | null }) & { ara?: number }>('bak', { k: kod, b: kimlik, s: surum, m: sonMesaj, h: duran.current.reduce((q, x) => q + x.no, 0), t: sonTahta }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (c.mesaj) { setMesaj(c.mesaj); duran.current = sohbetKoy(duran.current, c.mesaj); setSohbet(duran.current); sonMesaj = Math.max(sonMesaj, ...c.mesaj.l.map((m) => m.no)); } if (c.tahta !== undefined) { setTahta(c.tahta); sonTahta = c.tahta?.no ?? 0; } if (!('degismedi' in c)) plan.current = !!c.plan; if (sonBitti.current || plan.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
+      try { const c = await iste<(Bakis | { surum: number; degismedi: true; mesaj?: MesajEki; tahta?: TahtaEki | null }) & { ara?: number; izliyor?: number }>('bak', { k: kod, b: kimlik, ...(oyuncuMu() ? { o: 1 } : {}), s: surum, m: sonMesaj, h: duran.current.reduce((q, x) => q + x.no, 0), t: sonTahta }); hata = 0; setKopuk(false); if (!('degismedi' in c)) { surum = c.surum; setV(c); } if (typeof c.izliyor === 'number') setIzliyor(c.izliyor); if (c.mesaj) { setMesaj(c.mesaj); duran.current = sohbetKoy(duran.current, c.mesaj); setSohbet(duran.current); sonMesaj = Math.max(sonMesaj, ...c.mesaj.l.map((m) => m.no)); } if (c.tahta !== undefined) { setTahta(c.tahta); sonTahta = c.tahta?.no ?? 0; } if (!('degismedi' in c)) plan.current = !!c.plan; if (sonBitti.current || plan.current) ara = 15_000; else if (typeof c.ara === 'number') ara = Math.min(15_000, Math.max(ara, c.ara)); /* kalabalıkta sunucu daha seyrek sorulmasını ister */ }
       catch (e) { if (e instanceof Hata && e.kod === 404) { bitti = true; setKapandi(true); return; } hata++; if (hata > 1) setKopuk(true); ara = Math.min(15_000, 2000 * hata); } finally { suren = false; }
       if (!bitti && document.visibilityState === 'visible') z = window.setTimeout(() => void tur(), ara); };
     // sayfa kapanınca hemen haber verilir; haber gitmezse sunucu 25 saniye sonra kendisi "çıktı" sayar
@@ -158,9 +160,9 @@ function Sayfa({ kod }: { kod: string }) {
 
   if (kapandi) return <div className="iz-bos"><h1>Bu davet kapandı</h1><p>Bağlantı yalnız tek maç için geçerli. Yeni maç için yeni davet iste.</p></div>;
   if (!v) return <div className="iz-bos"><h1>Canlı maç</h1><p>{kopuk ? 'Bağlantı kurulamadı, yeniden deneniyor.' : 'Skor geliyor.'}</p></div>;
-  const kaz = d?.kazanan ? kim(d.kazanan) : null, seciyor = !v.plan && !v.kilit && !v.bitti && (!v.ben || degis);
-  const secim = seciyor && <Secim v={v} kod={kod} kimlik={kimlik} onSecti={(t) => { setDegis(false); haber({ iyi: true, m: `${adi(t)} tribünündesin. İlk leg bitene kadar değiştirebilirsin.` }, 6000); hemen.current(); }} onVazgec={v.ben ? () => setDegis(false) : undefined} />;
-  const ust = <p className="iz-sohbet-ust" role="status">{kopuk ? <span className="iz-hata">Bağlantı koptu, deneniyor.</span> : not ? <span className={not.iyi ? '' : 'iz-hata'}>{not.m}</span> : seciyor || v.plan ? <b>Sohbet</b> : v.ben ? <><Isaret kim={v.ben.taraf} /><span><b className={v.ben.taraf}>{v.ben.ad}</b>, {adi(v.ben.taraf)} tribünündesin.</span>{!v.kilit && !v.bitti && <button type="button" onClick={() => setDegis(true)}>Değiştir</button>}</> : <span>İlk leg bitti, taraf seçimi kapandı.</span>}<DinleDugmesi kam={kam} /></p>;
+  const kaz = d?.kazanan ? kim(d.kazanan) : null, seciyor = !v.plan && !v.bitti && (!v.ben || degis);
+  const secim = seciyor && <Secim v={v} kod={kod} kimlik={kimlik} onSecti={(t) => { setDegis(false); haber({ iyi: true, m: `${adi(t)} tribünündesin. ${!v.kilit || (v.ben?.bonus && v.ben.taraf === t) ? 'Kazanırsa şehrine bonus getirirsin.' : 'Bonus getirmez, 3. leg bitti.'}` }, 6000); hemen.current(); }} onVazgec={v.ben ? () => setDegis(false) : undefined} />;
+  const ust = <p className="iz-sohbet-ust" role="status">{kopuk ? <span className="iz-hata">Bağlantı koptu, deneniyor.</span> : not ? <span className={not.iyi ? '' : 'iz-hata'}>{not.m}</span> : seciyor || v.plan ? <b>Sohbet</b> : v.ben ? <><Isaret kim={v.ben.taraf} /><span><b className={v.ben.taraf}>{v.ben.ad}</b>, {adi(v.ben.taraf)} tribünündesin.</span>{!v.bitti && <button type="button" onClick={() => setDegis(true)}>Değiştir</button>}</> : <b>Sohbet</b>}<DinleDugmesi kam={kam} /></p>;
   const yaz = secim || (mesaj && d && !v.bitti && v.ben ? mesaj.kapali ? <p className="iz-kapali">Mesajlar şu an kapalı.</p> : <MesajKutusu kod={kod} kimlik={kimlik} onNot={(n) => haber(n)} onGitti={() => setDibe((n) => n + 1)} /> : null);
   const sohbeti = <Sohbet l={sohbet} ust={ust} yazar={!!yaz && !mesaj?.kapali} dibe={dibe + (klavye ? 0.5 : 0)} />, skor = (y: MacDurumu) => <div className="iz-skor" aria-label={`Legler ${y.skor[1]}-${y.skor[2]}`}>{taraftar(1)}<strong><span>{y.skor[1]}</span><i>–</i><span>{y.skor[2]}</span></strong>{taraftar(2)}</div>;
   const taraftar = (n: No) => { const t = kim(n), k = v.sayi[t]; return <small className={t} aria-label={`${adi(t)}: ${k} taraftar`}>{v.sayi.ferhat + v.sayi.volkan > 0 && <><Isaret kim={t} />{k}</>}</small>; };
@@ -175,7 +177,7 @@ function Sayfa({ kod }: { kod: string }) {
     return (
       <>
         <div className={`iz-yer${kamerali ? ' is-kamerali' : ''}`}><main ref={kutu} className={`iz-ilk${klavye ? ' is-klavye' : ''}`}>
-          {kamerali && <KameraSahnesi h={kam} duzen={duzen} />}
+          {kamerali ? <KameraSahnesi h={kam} duzen={duzen} izleyen={izliyor} /> : <Canli n={izliyor} />}
           {klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit={false} />}
           {skor(d)}
           <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>
@@ -195,7 +197,7 @@ function Sayfa({ kod }: { kod: string }) {
         <div className={`iz-kazanan ${kaz}`}><p><Isaret kim={kaz} />{adi(kaz)} kazandı</p>{v.yayin.y && <p className="iz-ev">{simgeBul(v.yayin.y).ad} artık {adi(kaz)}’ın.</p>}{v.yayin.ev && <p className="iz-ev">{adi(kaz)} tribünü {semtBul(v.yayin.ev).ad} semtine 1 ev ekledi.</p>}{v.adlar && ([kaz, kaz === 'ferhat' ? 'volkan' : 'ferhat'] as Taraf[]).map((t) => v.adlar![t].length > 0 && <p key={t} className={`iz-adlar ${t}`}><b>{adi(t)} tribünü</b>{v.adlar![t].join(', ')}</p>)}
           <table><tbody>{([['Ortalama', (n: No) => (d.ist[n].ok ? `${yakIsareti(d.ist[n])}${ondalik(ortalama(d.ist[n]))}` : '–')], ['180', (n: No) => d.ist[n].yuzSeksen], ['En yüksek bitiriş', (n: No) => (d.ist[n].bitisler.length ? Math.max(...d.ist[n].bitisler) : '–')]] as [string, (n: No) => string | number][]).map(([a, f]) => <tr key={a}><td>{f(1)}</td><th scope="row">{a}</th><td>{f(2)}</td></tr>)}</tbody></table></div>
       </> : <p className="iz-bekle">{v.saat && v.saat > Date.now() - 600_000 ? <b>Maç {ayniGun(v.saat, Date.now()) ? '' : `${gunYazi(v.saat)} `}{saatYazi(v.saat)}’{saatEki(v.saat)} başlıyor.</b> : null} {v.plan ? 'Bu bağlantıyı sakla: maç başlayınca canlı skor burada açılır, tarafını da o zaman seçersin.' : 'Maç başlayınca skor kendiliğinden burada belirir.'}</p>}
-      {(sohbet.length > 0 || v.ben || v.kilit) && !v.plan && sohbeti}{yaz}
+      {(sohbet.length > 0 || v.ben || v.bitti) && !v.plan && sohbeti}{yaz}
       {v.yayin && alt(v.yayin)}{son}{kutlu}
     </>
   );

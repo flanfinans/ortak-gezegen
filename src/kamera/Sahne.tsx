@@ -23,13 +23,16 @@ function Goruntu({ a, yer, onDur }: { a: KamAkis; yer: 'buyuk' | 'gizli'; onDur:
   return <video ref={v} className={`ks-v is-${yer}${kare ? ' is-kare' : ''}`} muted playsInline autoPlay disablePictureInPicture aria-hidden={yer === 'gizli'} aria-label={`${a.kim === 'ferhat' ? 'Ferhat' : 'Volkan'}, ${a.rol === 'tahta' ? 'tahta' : 'oyuncu'} kamerası`}
     onResize={(e) => { const x = e.currentTarget; setKare(x.videoWidth > 0 && x.videoWidth / x.videoHeight < 1.3); }} onLoadedMetadata={(e) => { const x = e.currentTarget; setKare(x.videoWidth / x.videoHeight < 1.3); }} />;
 }
+/** "Canlı" ve yanında o an kaç kişinin izlediği. n bilinmiyorsa (davet yok, eski veritabanı) yalnız "Canlı" */
+export const Canli = ({ n }: { n?: number | null }) => <p className="canli"><b>Canlı</b>{typeof n === 'number' && <span>{n} izliyor</span>}</p>;
 /** duzen.buyuk doluyken çizilir */
-export function KameraSahnesi({ h, duzen }: { h: KamHal; duzen: KamDuzen }) {
+export function KameraSahnesi({ h, duzen, izleyen }: { h: KamHal; duzen: KamDuzen; izleyen?: number | null }) {
   const kap = useRef<HTMLElement>(null), [dur, setDur] = useState(false);
   const oynat = () => { for (const v of kap.current!.querySelectorAll('video')) void v.play().then(() => setDur(false)).catch(() => null); };
   return (
     <section className="ks" ref={kap} aria-label="Canlı görüntü">
       {h.l.map((a) => <Goruntu key={a.akis.id} a={a} yer={a.iz === duzen.buyuk?.iz ? 'buyuk' : 'gizli'} onDur={setDur} />)}
+      <Canli n={izleyen} />
       {dur && <button type="button" className="ks-oynat" onClick={oynat}>Görüntüyü aç</button>}
     </section>);
 }
