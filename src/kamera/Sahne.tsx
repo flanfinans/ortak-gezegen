@@ -1,8 +1,8 @@
 /**
- * Canlı görüntü: büyük kamera ve sağ üstteki pencere (tahta kamerası ya da sanal dartboard). Düzeni kamDuzen kurar.
+ * Canlı görüntü: atan oyuncunun kamerası, bütün alanda. Üstünde hiçbir pencere durmaz; sanal dartboard yanda ya da altta kendi yerindedir. Düzeni kamDuzen kurar.
  * Bağlı bütün kameraların görüntüsü sayfada durur, gösterilmeyen saydamdır; sıra değişince geçiş anında olur.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KamDuzen } from '../ortak/istanbul/kamera';
 import type { Taraf } from '../ortak/istanbul/kurallar';
 import { KAM_BOS, KameraIstemci, type KamAkis, type KamHal, type Sor } from './istemci';
@@ -17,20 +17,19 @@ export function useKameralar(sor: Sor | null, kim: Taraf | null = null, cal = tr
   useEffect(() => { if (!sor) return; const i = (ist.current = new KameraIstemci(sor, setH)); i.kim = kim; if (!cal || (!kim && !sesOku())) i.dinleKoy(false); i.basla(); return () => { ist.current = null; i.durdur(); setH(KAM_BOS); }; }, [sor, kim, cal]); return useMemo(() => ({ ...h, ...is }), [h, is]);
 }
 
-function Goruntu({ a, yer, onDur }: { a: KamAkis; yer: 'buyuk' | 'kose' | 'gizli'; onDur: (dur: boolean) => void }) {
+function Goruntu({ a, yer, onDur }: { a: KamAkis; yer: 'buyuk' | 'gizli'; onDur: (dur: boolean) => void }) {
   const v = useRef<HTMLVideoElement>(null), [kare, setKare] = useState(false);
   useEffect(() => { const e = v.current!; e.srcObject = a.akis; e.play().then(() => onDur(false), (x: Error) => { if (x.name === 'NotAllowedError') onDur(true); }); return () => { e.srcObject = null; }; }, [a.akis]); // eslint-disable-line react-hooks/exhaustive-deps
   return <video ref={v} className={`ks-v is-${yer}${kare ? ' is-kare' : ''}`} muted playsInline autoPlay disablePictureInPicture aria-hidden={yer === 'gizli'} aria-label={`${a.kim === 'ferhat' ? 'Ferhat' : 'Volkan'}, ${a.rol === 'tahta' ? 'tahta' : 'oyuncu'} kamerası`}
     onResize={(e) => { const x = e.currentTarget; setKare(x.videoWidth > 0 && x.videoWidth / x.videoHeight < 1.3); }} onLoadedMetadata={(e) => { const x = e.currentTarget; setKare(x.videoWidth / x.videoHeight < 1.3); }} />;
 }
-/** duzen.buyuk doluyken çizilir; sanal: köşedeki sanal dartboard */
-export function KameraSahnesi({ h, duzen, sanal }: { h: KamHal; duzen: KamDuzen; sanal: ReactNode }) {
-  const kap = useRef<HTMLElement>(null), [dur, setDur] = useState(false), kose = duzen.kose;
+/** duzen.buyuk doluyken çizilir */
+export function KameraSahnesi({ h, duzen }: { h: KamHal; duzen: KamDuzen }) {
+  const kap = useRef<HTMLElement>(null), [dur, setDur] = useState(false);
   const oynat = () => { for (const v of kap.current!.querySelectorAll('video')) void v.play().then(() => setDur(false)).catch(() => null); };
   return (
     <section className="ks" ref={kap} aria-label="Canlı görüntü">
-      {h.l.map((a) => <Goruntu key={a.akis.id} a={a} yer={a.iz === duzen.buyuk?.iz ? 'buyuk' : kose && kose !== 'sanal' && a.iz === kose.iz ? 'kose' : 'gizli'} onDur={setDur} />)}
-      {kose === 'sanal' && <div className="ks-sanal">{sanal}</div>}
+      {h.l.map((a) => <Goruntu key={a.akis.id} a={a} yer={a.iz === duzen.buyuk?.iz ? 'buyuk' : 'gizli'} onDur={setDur} />)}
       {dur && <button type="button" className="ks-oynat" onClick={oynat}>Görüntüyü aç</button>}
     </section>);
 }

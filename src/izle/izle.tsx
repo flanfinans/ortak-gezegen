@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { ORANLAR, SEMTLER, taraf, type Taraf } from '../ortak/istanbul/kurallar';
 import { MAC_HEDEF, canliKalan, digerNo, kalanYol, kademe, ortalama, yakIsareti, type MacDurumu, type No } from '../ortak/istanbul/mac';
 import { ayniGun, gunYazi, KOD, saatYazi, MESAJ, mesajKes, yayinMaci, type Bakis, type Mesaj, type MesajEki, type TahtaEki, type Yayin } from '../ortak/istanbul/izleyici';
-import { adi, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
+import { adi, adida, semtBul, simgeBul } from '../istanbul/arayuz/mantik';
 import { ekli } from '../istanbul/arayuz/ekler';
 import { Isaret } from '../istanbul/arayuz/parca';
 import { KutlamaKatmani, SURE, kademeMi, ozelGosteri, type Gosteri } from '../istanbul/mac/Kutlama';
@@ -175,12 +175,12 @@ function Sayfa({ kod }: { kod: string }) {
     return (
       <>
         <div className={`iz-yer${kamerali ? ' is-kamerali' : ''}`}><main ref={kutu} className={`iz-ilk${klavye ? ' is-klavye' : ''}`}>
-          {kamerali && <KameraSahnesi h={kam} duzen={duzen} sanal={<OkTahtasi oklar={t.oklar} yerler={ok?.y} kim={t.kim} />} />}
+          {kamerali && <KameraSahnesi h={kam} duzen={duzen} />}
           {klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit={false} />}
           {skor(d)}
           <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>
-          <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}><p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
-          {!kamerali && <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />}
+          <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}>{kamerali && <p className="iz-sira">Sıra {adida(t.kim)}</p>}<p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
+          {kamerali ? <div className="iz-dart"><div><OkTahtasi oklar={t.oklar} yerler={ok?.y} kim={t.kim} /></div></div> : <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />}
           <div className="iz-konus"><SesDurumu kam={kam} />{sohbeti}<div className="iz-yaz">{yaz}</div></div>
         </main></div>
         {kaydi && !klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit />}

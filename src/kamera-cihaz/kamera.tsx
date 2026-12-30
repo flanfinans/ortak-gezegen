@@ -74,7 +74,7 @@ function Hazir({ h }: { h: Hal }) {
     {h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}
     {!h.yalnizSes && <Onizleme h={h} />}
     <SesBolumu h={h} />
-    {h.rol === 'oyuncu' && !h.yalnizSes && <p className="ka-bilgi">{!algiVar() ? 'Kişi algılama bu panelde kurulu değil. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : c.cihazTakibi ? 'Bu cihazın kendi takibi (Center Stage) açık; uygulamanın takibi karışmıyor.' : c.yuk >= 2 ? 'Cihaz zorlandığı için takip durdu, geniş görüntü gidiyor. Rahatlayınca geri açılır.' : !h.takip ? 'Takip kapalı. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : 'Oyuncunun atış yaptığı yere dokun. En iyi görüntü için oyuncu ortada ya da solda dursun.'}</p>}
+    {h.rol === 'oyuncu' && !h.yalnizSes && <p className="ka-bilgi">{!algiVar() ? 'Kişi algılama bu panelde kurulu değil. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : c.cihazTakibi ? 'Bu cihazın kendi takibi (Center Stage) açık; uygulamanın takibi karışmıyor.' : c.yuk >= 2 ? 'Cihaz zorlandığı için takip durdu, geniş görüntü gidiyor. Rahatlayınca geri açılır.' : !h.takip ? 'Takip kapalı. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : 'Oyuncunun atış yaptığı yere dokun. En iyi görüntü için oyuncu ortada dursun.'}</p>}
     <section className="ka-ayar">
       <Secenek<Taraf> ad="Kimin kamerası" deger={h.kim} secenekler={[['ferhat', AD.ferhat], ['volkan', AD.volkan]]} sec={(v) => void cihaz.gorev(v, h.rol)} />
       <Secenek<KamRol> ad="Ne çekiyor" deger={h.rol} secenekler={[['oyuncu', 'Oyuncu'], ['tahta', 'Tahta']]} sec={(v) => void cihaz.gorev(h.kim, v)} />

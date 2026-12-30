@@ -32,13 +32,13 @@ export const KAM = {
   /** görüntü bu kadar gelmezse düzen o kamera yokmuş gibi değişir · bu kadar gelmezse yeniden bağlanılır */ donuk: 3_000, kopuk: 5_000,
   /** kare gelmiyor ya da geldiği hâlde çözülmüyorsa bu kadar sonra kameradan tam kare istenir · aynı kamera için iki istek arası */ takildi: 1_500, tazeleAra: 8_000,
 };
-/** buyuk: ana görüntü · kose: sağ üstteki pencere ('sanal': sanal dartboard). İkisi de null ise ekran kamerasız, bugünkü halindedir */
-export type KamDuzen = { buyuk: KamYayin | null; kose: KamYayin | 'sanal' | null };
+/** buyuk: ana görüntü (null ise ekran kamerasız, bugünkü halindedir) · tahta: atanın iki kamerası da akıyorsa tahta kamerası; ok atılınca kısa süre büyük görüntüye geçer (gecis.ts), hiçbir zaman küçük pencerede durmaz */
+export type KamDuzen = { buyuk: KamYayin | null; tahta: KamYayin | null };
 /** gelen: şu an görüntüsü gerçekten akan kameralar · atan: sırası olan oyuncu */
 export function kamDuzen(gelen: readonly KamYayin[], atan: Taraf, ayni = false): KamDuzen {
   const bul = (rol: KamRol) => gelen.find((x) => x.kim === atan && x.rol === rol) ?? (ayni ? gelen.find((x) => x.kim === rakip(atan) && x.rol === rol) : undefined) ?? null;
   const oyuncu = bul('oyuncu'), tahta = bul('tahta');
-  return oyuncu ? { buyuk: oyuncu, kose: tahta ?? 'sanal' } : { buyuk: tahta, kose: null };
+  return { buyuk: oyuncu ?? tahta, tahta: oyuncu ? tahta : null };
 }
 const IZ = /^[A-Za-z0-9_-]{16}$/;
 /** Sunucudan gelen liste: yalnız bilinen biçim, en çok dört kamera (oyuncu başına bir tahta, bir oyuncu) */

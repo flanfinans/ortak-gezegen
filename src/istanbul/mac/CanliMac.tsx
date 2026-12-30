@@ -279,6 +279,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   const sohbetVar = davetVar && buMacin && !!iz.mesaj && (!!iz.davet || iz.b !== null), sohbet = useSohbet({ b: d.baslangic, ek: sohbetVar ? iz.mesaj : null, kalici: !!ortak && ortak.v >= 4, acik: davetVar && !!ortak, skor: [d.skor[kisiNo('ferhat')], d.skor[kisiNo('volkan')]], simdi: () => ortakRef.current?.simdi() ?? Date.now(), onYeni: () => ses.current?.baloncuk() }), sohbetAcik = sohbetVar || sohbet.l.length > 0;
 
   useEffect(() => { const t = setTimeout(() => S?.boyut(), 0); return () => clearTimeout(t); }, [S, tv, buyukSahne, bitti, kamerali]);
+  const siraYazi = (n: No) => (siraOlur ? <button type="button" className="mc-sirada" title="Sırayı düzelt (D)" onClick={() => setSiraSor(true)}>{ortak && kimdir(n) === ben && yazarMi(n) ? 'Sıra sende' : `Sıra ${adida(kimdir(n))}`}<i>değiştir</i></button> : <p className="mc-sirada">{`Sıra ${adida(kimdir(n))}`}</p>);
   const kolon = (n: No) => {
     const t = kimdir(n), sira = d.sira === n && !d.kazanan, i = d.ist[n], cn = sira && canliTur?.oklar.length ? canliTur : null, ck = cn ? canliKalan(d.kalan[n], cn) : null, gorunen = ck?.kalan ?? d.kalan[n], y = sira && !d.bekleyen && !cn ? bitisYolu(d.kalan[n]) : [], sonT = d.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], sa = d.sonAtis?.oyuncu === n ? d.sonAtis : null;
     return (
@@ -288,22 +289,30 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         <div className="mc-kalan"><Rakam n={gorunen} az={az} /></div>
         <dl className="mc-ist"><div><dt>Son tur</dt><dd key={sa?.no ?? 'x'} className={sa ? `is-yeni${sa.patladi ? ' is-patladi' : ''}` : ''}>{sa?.patladi ? 'Patladı' : sonT ?? '–'}</dd></div><div><dt>Ortalama</dt><dd title={i.yak ? 'Yaklaşık: bitiren okun kaçıncı olduğu kesin bilinmiyor' : undefined}>{i.ok ? `${yakIsareti(i)}${ondalik(ortalama(i))}` : '–'}</dd></div></dl>
         <div className="mc-alt">
-          {sira && giris ? <p className="mc-yazilan"><b>{giris}</b><span>{(() => { const p = Number(giris), s = turSonucu(d.kalan[n], p); return s === 'patladi' ? 'patlar' : s === 'bitti' ? 'bitirir' : `${d.kalan[n] - p} kalır`; })()}</span></p>
+          {kamerali ? null : sira && giris ? <p className="mc-yazilan"><b>{giris}</b><span>{(() => { const p = Number(giris), s = turSonucu(d.kalan[n], p); return s === 'patladi' ? 'patlar' : s === 'bitti' ? 'bitirir' : `${d.kalan[n] - p} kalır`; })()}</span></p>
             : sira && uyari && !ortak ? <p className="mc-uyari" role="alert">{uyari}</p>
             : cn ? <p className={`mc-atilan${ck!.patladi ? ' is-patladi' : ''}`}>{[0, 1, 2].map((o) => <b key={o} className={o < cn.oklar.length ? 'is-dolu' : ''}>{o < cn.oklar.length ? (cn.oklar[o] ? okYaz(cn.oklar[o]!) : '?') : ''}</b>)}<span>{ck!.patladi ? 'Patladı' : cn.tur}</span></p>
             : y.length ? <p className="mc-yol" aria-label="Bitiriş önerisi">{y.map((o, k) => <b key={k}>{okYaz(o)}</b>)}</p>
-            : sira ? (siraOlur ? <button type="button" className="mc-sirada" title="Sırayı düzelt (D)" onClick={() => setSiraSor(true)}>{ortak && t === ben && yazarMi(n) ? 'Sıra sende' : `Sıra ${adida(t)}`}<i>değiştir</i></button> : <p className="mc-sirada">{`Sıra ${adida(t)}`}</p>) : sa?.oklar ? <p className="mc-oklar">{sa.oklar.map((o, k) => <span key={k}>{okYaz(o)}</span>)}</p> : null}
+            : sira ? siraYazi(n) : sa?.oklar ? <p className="mc-oklar">{sa.oklar.map((o, k) => <span key={k}>{okYaz(o)}</span>)}</p> : null}
           {ozelSec(n).length > 0 && <p className="mc-ozel">{ozelSec(n).map((x) => <button key={x} type="button" onClick={() => ozelYaz(x)}>{x === 't' ? 'Üç triple' : 'Üç double'}</button>)}</p>}
           <p className="mc-kira"><span>Seti alırsa</span> <span><b>{setAkcesi(n).toLocaleString('tr-TR')}</b> akçe</span></p>
         </div>
       </section>);
+  };
+  // Kamera varken sıra, atılan üç ok ve bitiriş önerisi tek yerde, tahtanın altında durur; sütunlarda yalnız skor kalır
+  const turu = () => {
+    const n = d.sira, cn = canliTur?.oklar.length ? canliTur : null, ck = cn ? canliKalan(d.kalan[n], cn) : null, y = !d.bekleyen && !cn ? bitisYolu(d.kalan[n]) : [], p = Number(giris), s = giris ? turSonucu(d.kalan[n], p) : null;
+    return <section className={`mc-tur ${kimdir(n)}${ck?.patladi ? ' is-patladi' : ''}`} aria-label="Bu tur">{siraYazi(n)}
+      {giris ? <p className="mc-yazilan"><b>{giris}</b><span>{s === 'patladi' ? 'patlar' : s === 'bitti' ? 'bitirir' : `${d.kalan[n] - p} kalır`}</span></p> : uyari && !ortak ? <p className="mc-uyari" role="alert">{uyari}</p>
+        : <p className={`mc-atilan${ck?.patladi ? ' is-patladi' : ''}`} aria-label={y.length ? 'Bitiriş önerisi' : undefined}>{[0, 1, 2].map((o) => <b key={o} className={cn && o < cn.oklar.length ? 'is-dolu' : y[o] ? 'is-oneri' : ''}>{cn && o < cn.oklar.length ? (cn.oklar[o] ? okYaz(cn.oklar[o]!) : '?') : y[o] ? okYaz(y[o]) : ''}</b>)}<span>{cn ? (ck!.patladi ? 'Patladı' : cn.tur) : ''}</span></p>}
+    </section>;
   };
   const tuslu = elle && !bitti && !izle && !okunuyor && !basAcik, siradaki = d.bekleyen?.oyuncu ?? d.sira, kapali = tuslu && !yazarMi(siradaki), okumaAyagi = elle && okunuyor && !bitti && !izle && !basAcik, seriti = izle ? null : otoSerit(oto.current, d, okumaDurdu, () => otoBasla(ortak?.oto ? 'autodarts' : 'ekran'), siraOlur);
   // Autodarts okunurken bu turun okları tahtada; tuşlar açıkken yeri yoktur
   const okTahtasi = adOku && !bitti && !tuslu && !kamerali && <div className="mc-okt"><OkTahtasi oklar={canliTur?.oklar ?? []} yerler={canliTur?.yerler} kim={kimdir(d.sira)} /></div>;
   return (<>
     <div className={`mc${tv ? ' is-tv' : ''}${sohbetAcik && !basAcik ? ' is-sohbetli' : ''}${tuslu || okumaAyagi ? ' is-tuslu' : ''}${kapali ? ' is-beklemede' : ''}${sakin ? ' is-sakin' : ''}${buyukSahne ? ' is-buyuk' : ''}${basAcik ? ' is-bas' : ''}${telefon ? ' is-telefon' : ''}${az ? ' is-az' : ''}${kamerali ? ' is-kamerali' : ''}`} lang="tr">
-      {kamerali && <KameraSahnesi h={kam} duzen={duzen} sanal={<OkTahtasi oklar={canliTur?.oklar ?? []} yerler={canliTur?.yerler} kim={kimdir(d.sira)} />} />}
+      {kamerali && <><KameraSahnesi h={kam} duzen={duzen} /><div className="mc-okt"><OkTahtasi oklar={canliTur?.oklar ?? []} yerler={canliTur?.yerler} kim={kimdir(d.sira)} /></div>{turu()}</>}
       <div className={`mc-gok${perde ? ' is-kapali' : ''}`} />
       <header className="mc-ust">
         <p className="mc-seri"><b>{`${seri.siradakiNo}. seri`}</b><span>{macNo}. set</span></p>

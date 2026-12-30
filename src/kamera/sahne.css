@@ -1,9 +1,7 @@
-/* Canlı görüntü alanı (maç ekranı ve seyirci sayfası). Yalnız kamera varken sayfaya girer. --kose: köşe penceresinin eni */
-.ks { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0b1319; container-type: size; --kose: min(55cqw, 66cqh); --bosluk: 8px; }
-.ks-v { position: absolute; display: block; background: #0b1319; object-fit: cover; }
-.ks-v.is-buyuk { inset: 0; width: 100%; height: 100%; } /* takip eden kamera kare yollar ve kişiyi köşe penceresinin soluna ya da altına koyar: sol üst köşe hep görünür */ .ks-v.is-buyuk.is-kare { object-position: 0 12%; }
-.ks-v.is-kose, .ks-sanal { position: absolute; z-index: 1; top: var(--bosluk); right: var(--bosluk); box-sizing: border-box; width: var(--kose); height: var(--kose); border-radius: 10px; box-shadow: 0 0 0 2px rgba(243, 241, 234, .85), 0 6px 22px rgba(0, 0, 0, .5); }
-.ks-sanal { padding: 3px; background: #05080c; } .ks-v.is-gizli { inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+/* Canlı görüntü alanı (maç ekranı ve seyirci sayfası). Yalnız kamera varken sayfaya girer; üstünde pencere durmaz */
+.ks { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0b1319; container-type: size; }
+.ks-v { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #0b1319; object-fit: cover; transition: opacity .18s linear; }
+.ks-v.is-buyuk { z-index: 1; } /* takip eden kamera kare yollar, kişi karenin ortasındadır; alan dar ya da genişse baş kesilmez */ .ks-v.is-buyuk.is-kare { object-position: 50% 12%; }
+.ks-v.is-gizli { opacity: 0; pointer-events: none; }
 .ks .ks-oynat { position: absolute; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); min-height: 46px; padding: 0 20px; border: 0; border-radius: 10px; background: #f3f1ea; color: #0b1117; font: 700 16px/1 "Avenir Next", system-ui, sans-serif; cursor: pointer; }
-/* geniş ekran: pencere görüntünün eninin %38'i */
-@media (min-aspect-ratio: 1/1) { .ks { --kose: min(38cqw, 60cqh); --bosluk: 12px; } }
+@media (prefers-reduced-motion: reduce) { .ks-v { transition: none; } }

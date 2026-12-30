@@ -12,16 +12,16 @@ const FO = y('ferhat', 'oyuncu'), FT = y('ferhat', 'tahta'), VO = y('volkan', 'o
 
 test('düzen: dört durum iki oyuncuda da aynı', () => {
   for (const [kim, o, t] of [['ferhat', FO, FT], ['volkan', VO, VT]] as const) {
-    assert.deepEqual(kamDuzen([o, t], kim), { buyuk: o, kose: t }); assert.deepEqual(kamDuzen([o], kim), { buyuk: o, kose: 'sanal' });
-    assert.deepEqual(kamDuzen([t], kim), { buyuk: t, kose: null }); assert.deepEqual(kamDuzen([], kim), { buyuk: null, kose: null });
+    assert.deepEqual(kamDuzen([o, t], kim), { buyuk: o, tahta: t }); assert.deepEqual(kamDuzen([o], kim), { buyuk: o, tahta: null });
+    assert.deepEqual(kamDuzen([t], kim), { buyuk: t, tahta: null }); assert.deepEqual(kamDuzen([], kim), { buyuk: null, tahta: null });
   }
 });
 test('düzen: sıra değişince öbür oyuncunun kameraları, eksikse sanal tahta', () => {
-  const l = [FO, FT, VO]; assert.deepEqual(kamDuzen(l, 'ferhat'), { buyuk: FO, kose: FT }); assert.deepEqual(kamDuzen(l, 'volkan'), { buyuk: VO, kose: 'sanal' });
-  assert.deepEqual(kamDuzen([FO, FT], 'volkan'), { buyuk: null, kose: null }, 'ayrı evlerde öbür oyuncunun kamerası kullanılmaz');
+  const l = [FO, FT, VO]; assert.deepEqual(kamDuzen(l, 'ferhat'), { buyuk: FO, tahta: FT }); assert.deepEqual(kamDuzen(l, 'volkan'), { buyuk: VO, tahta: null });
+  assert.deepEqual(kamDuzen([FO, FT], 'volkan'), { buyuk: null, tahta: null }, 'ayrı evlerde öbür oyuncunun kamerası kullanılmaz');
 });
 test('düzen: aynı mekânda tek çift kamera iki oyuncu için de geçerli', () => {
-  assert.deepEqual(kamDuzen([FO, FT], 'volkan', true), { buyuk: FO, kose: FT }); assert.deepEqual(kamDuzen([FT, VO], 'ferhat', true), { buyuk: VO, kose: FT }); assert.deepEqual(kamDuzen([FO, VO, FT], 'volkan', true), { buyuk: VO, kose: FT });
+  assert.deepEqual(kamDuzen([FO, FT], 'volkan', true), { buyuk: FO, tahta: FT }); assert.deepEqual(kamDuzen([FT, VO], 'ferhat', true), { buyuk: VO, tahta: FT }); assert.deepEqual(kamDuzen([FO, VO, FT], 'volkan', true), { buyuk: VO, tahta: FT });
 });
 test('liste: yalnız bilinen biçim, görev başına bir yayın', () => {
   assert.deepEqual(yayinListesi([FO, { ...FO, iz: 'b'.repeat(16) }, { ...VT, kim: 'ali' }, { ...VT, iz: '<x>' }, null, 5, { ...VT, ek: 1 }]), [FO, VT]); assert.deepEqual(yayinListesi('x'), []); assert.deepEqual(yayinListesi(undefined), []);
