@@ -46,10 +46,12 @@ export class Cekim {
   /** Kameranın görüntüsü olduğu gibi gidiyorsa kaç kat küçültülecek (kesilen görüntü zaten istenen boyda çizilir) */
   get kucult() { const v = this.video; return this.kesiyor || !v.videoWidth ? 1 : Math.max(1, Math.min(v.videoWidth, v.videoHeight) / this.kenar); }
   /** geri: kopan kamera yeniden açılıyor */
-  async ac(s: Secim, geri = false) {
+  /** mik: ilk açılışta mikrofon da istenir (tek izin penceresi). Ses ayrı verilir; mikrofon açılamazsa kamera yine açılır */
+  async ac(s: Secim, geri = false, mik: { istek: MediaTrackConstraints; al: (t: MediaStreamTrack) => void } | null = null) {
     // En çok 720p: 1080p çekmek telefonu ısıtıyor ve akışı bozuyordu
     const oyuncu = this.rol === 'oyuncu', kip = s.aygit ? { deviceId: { exact: s.aygit } } : { facingMode: { ideal: s.yon === 'on' ? 'user' : 'environment' } };
-    this.birak(); const n = this.nesil, akis = await sureli(navigator.mediaDevices.getUserMedia({ audio: false, video: { ...kip, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } } }));
+    this.birak(); const n = this.nesil, video = { ...kip, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, iste = (audio: false | MediaTrackConstraints) => sureli(navigator.mediaDevices.getUserMedia({ audio, video }));
+    const akis = await (mik ? iste(mik.istek).catch((e: Error) => { if (e.name === 'TimeoutError') throw e; return iste(false); }) : iste(false)); for (const t of akis.getAudioTracks()) { akis.removeTrack(t); if (mik && n === this.nesil) mik.al(t); else t.stop(); }
     if (n !== this.nesil) { kapat(akis); throw new DOMException('başka kamera istendi', 'AbortError'); }
     this.akis = akis; this.kanitli = !geri; this.oynadi = 0; this.iz = null; this.yirtikci.sifirla(geri); this.yirtik = false; this.sonKare = -1; this.sonGoz = this.sonDegisim = performance.now(); const t = akis.getVideoTracks()[0]; try { t.contentHint = oyuncu ? 'motion' : 'detail'; } catch { /* eski tarayıcı */ }
     t.addEventListener('ended', () => { if (this.akis === akis) this.degisti(); }); await this.kendiTakibi(t); t.addEventListener('configurationchange', () => void this.kendiTakibi(t).then(this.degisti));

@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs'; import { bekle, modulYolu, ortakAlan, panelAc } from './panel-ortak.mjs'; import { chrome, evSayfasi, KAMERA_SAYFASI, kameraAc, kameraJs, sahteServis } from './kamera-ortak.mjs';
 /** Her senaryo kendi temiz veritabanı, paneli ve kameralarıyla ayrı süreçte koşar: birinden kalan kamera ya da maç öbürünü etkilemesin. SENARYO=kutla,saglam */
-const ADLAR = (process.env.SENARYO ?? 'duzen,boylar,kutla,saglam,kablo,onar,oto,ic,izin,takip,ayni').split(',');
+const ADLAR = (process.env.SENARYO ?? 'duzen,boylar,kutla,saglam,kablo,onar,oto,ses,ic,izin,takip,ayni').split(',');
 if (ADLAR.length > 1) { let k = 0; for (const ad of ADLAR) { console.log(`—— ${ad}`); if (spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, SENARYO: ad } }).status) k++; } console.log(k ? `${k} senaryo YANLIŞ` : 'altı senaryo da tamam'.replace('altı', ADLAR.length)); process.exit(k ? 1 : 0); }
 const KL = process.argv[2] ?? '.yerel-arac/kamera', klasor = process.env.PANEL ?? '../bulut-panel-istanbul', PF = 3431, PV = 3432, PS = 3433, GIZLI = 'sinama-gizli-anahtar'; mkdirSync(KL, { recursive: true }); let yanlis = 0;
 const olc = (ad, v, h = true) => { const t = h instanceof RegExp ? h.test(typeof v === 'string' ? v : JSON.stringify(v)) : typeof h === 'function' ? !!h(v) : JSON.stringify(v) === JSON.stringify(h); if (!t) yanlis++; console.log(t ? 'TAMAM ' : 'YANLIŞ', ad, t && typeof h !== 'function' ? '' : `→ ${JSON.stringify(v)?.slice(0, 700)}`); return t; };

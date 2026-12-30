@@ -2,15 +2,19 @@
  * Canlı görüntü: büyük kamera ve sağ üstteki pencere (tahta kamerası ya da sanal dartboard). Düzeni kamDuzen kurar.
  * Bağlı bütün kameraların görüntüsü sayfada durur, gösterilmeyen saydamdır; sıra değişince geçiş anında olur.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { KamDuzen } from '../ortak/istanbul/kamera';
+import type { Taraf } from '../ortak/istanbul/kurallar';
 import { KAM_BOS, KameraIstemci, type KamAkis, type KamHal, type Sor } from './istemci';
 import './sahne.css';
 
-/** sor null iken hiçbir istek gitmez */
-export function useKameralar(sor: Sor | null): KamHal & { yenile: () => void } {
-  const [h, setH] = useState<KamHal>(KAM_BOS), ist = useRef<KameraIstemci | null>(null), yenile = useCallback(() => ist.current?.yenile(), []);
-  useEffect(() => { if (!sor) return; const i = (ist.current = new KameraIstemci(sor, setH)); i.basla(); return () => { ist.current = null; i.durdur(); setH(KAM_BOS); }; }, [sor]); return useMemo(() => ({ ...h, yenile }), [h, yenile]);
+const SES_K = 'ist-dinle', sesOku = () => { try { return localStorage.getItem(SES_K) !== '0'; } catch { return true; } };
+export type Kameralar = KamHal & { yenile: () => void; /** oyuncu: kendi sesini kapat ya da aç */ sessiz: (v: boolean) => void; /** seyirci: sesi kapat ya da aç */ dinleKoy: (v: boolean) => void; /** tarayıcı dokunuş istiyorsa */ sesAc: () => void };
+/** sor null iken hiçbir istek gitmez. kim: soran oyuncu; seyircide null · cal: bu ekran sesleri çalar */
+export function useKameralar(sor: Sor | null, kim: Taraf | null = null, cal = true): Kameralar {
+  const [h, setH] = useState<KamHal>(KAM_BOS), ist = useRef<KameraIstemci | null>(null);
+  const is = useMemo(() => ({ yenile: () => ist.current?.yenile(), sessiz: (v: boolean) => ist.current?.sessiz(v), sesAc: () => ist.current?.sesAc(), dinleKoy: (v: boolean) => { try { localStorage.setItem(SES_K, v ? '1' : '0'); } catch { /* özel mod */ } ist.current?.dinleKoy(v); } }), []);
+  useEffect(() => { if (!sor) return; const i = (ist.current = new KameraIstemci(sor, setH)); i.kim = kim; if (!cal || (!kim && !sesOku())) i.dinleKoy(false); i.basla(); return () => { ist.current = null; i.durdur(); setH(KAM_BOS); }; }, [sor, kim, cal]); return useMemo(() => ({ ...h, ...is }), [h, is]);
 }
 
 function Goruntu({ a, yer, onDur }: { a: KamAkis; yer: 'buyuk' | 'kose' | 'gizli'; onDur: (dur: boolean) => void }) {

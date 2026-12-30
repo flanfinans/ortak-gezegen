@@ -1,7 +1,7 @@
 /** Tek tuş: hangi kamera ve mikrofon kendiliğinden seçilir, hangisi tahtayı görür, hazırlık satırı ne gösterir (saf kurallar) */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ikinciKamera, kameraSirala, mikSec, tahtaHangisi, tahtaPuani } from '../ev-sahibi/kamera-aday';
+import { ikinciKamera, kameraSirala, kanalSec, mikPuani, mikSec, tahtaHangisi, tahtaPuani } from '../ev-sahibi/kamera-aday';
 import { HS, YK, gorunen, kameraMaddeleri, tanitGerek, type HazirMadde } from '../src/istanbul/mac/hazirOlus';
 
 const A = (...ad: string[]) => ad.map((x, i) => ({ id: `c${i}`, ad: x })), adlar = (l: { ad: string }[]) => l.map((x) => x.ad);
@@ -14,7 +14,7 @@ test('ikinci kamera: kablolu olan; bilgisayarın kendi kamerası ikinci sayılma
 });
 test('mikrofon: Zoom H8 ya da H6 takılıysa o, yoksa sistemin varsayılanı; Zoom görüşme programının sanal aygıtı sayılmaz', () => {
   for (const ad of ['ZOOM H8 Audio', 'H8', 'H6', 'ZOOM H6 Driver', 'H8 Audio', 'Zoom H8essential', 'H6essential']) assert.equal(mikSec(A('MacBook Pro Mikrofonu', ad))?.ad, ad, ad);
-  assert.equal(mikSec(A('MacBook Pro Mikrofonu', 'ZoomAudioDevice', 'USB Audio')), null); assert.equal(mikSec([{ id: 'default', ad: 'Varsayılan - H8' }, { id: 'x', ad: 'H8' }])?.id, 'x');
+  assert.equal(mikSec(A('MacBook Pro Mikrofonu', 'ZoomAudioDevice', 'USB Audio'))?.ad, 'USB Audio'); assert.equal(mikSec(A('ZoomAudioDevice', 'BlackHole 2ch', 'Ferhat’ın iPhone Mikrofonu')), null); assert.equal(mikSec([{ id: 'default', ad: 'Varsayılan - MacBook Pro Mikrofonu' }, ...A('MacBook Pro Mikrofonu', 'USB Audio')])?.ad, 'MacBook Pro Mikrofonu'); assert.equal(mikSec([{ id: 'default', ad: 'Varsayılan - H8' }, { id: 'x', ad: 'H8' }])?.id, 'x');
 });
 
 /** Çizilmiş kare: tahta (kırmızı-yeşil halkalar), oda ya da kişi */
@@ -42,4 +42,11 @@ test('hazırlık satırı: kamera ve yayın maddeleri', () => {
   assert.equal(m('ferhat', { ...bos, l: [{ kamera: 'acik' }] }, null, false), 'Kamera:tamam Yayın:bekliyor'); assert.equal(m('ferhat', { ...bos, l: [{ kamera: 'acik' }] }, null, true), 'Kamera:tamam Yayın:tamam'); assert.equal(m('ferhat', { ...bos, engel: 'izin' }, null, false), 'Kamera:yok:izin verilmemiş');
   assert.equal(m('ferhat', { ...bos, engel: 'yok' }, K([]), false), 'Kamera:yok:yok'); assert.equal(m('ferhat', { ...bos, engel: 'yok' }, K([{ kim: 'ferhat', son: 1e6 - 1000 }]), false), 'Kamera:bekliyor Yayın:bekliyor', 'telefonu açık');
   assert.equal(m('volkan', null, K([{ kim: 'volkan', son: 0 }]), false), 'Kamera:yok:telefonda kamera sayfasını aç'); assert.equal(m('volkan', null, K([{ kim: 'ferhat', son: 1e6 }]), false), 'Kamera:yok:eklenmemiş'); assert.equal(m('ferhat', { ...bos, l: [{ kamera: 'acik' }] }, K([], 951e9), false), 'Kamera:tamam Yayın:yok:aylık sınır doldu');
+});
+
+test('mikrofon puanı: Zoom 3, takılan başka mikrofon 2, bilgisayarınki 1, sanal aygıt ve yakındaki iPhone 0', () => {
+  assert.deepEqual(['H8', 'USB Audio', 'MacBook Pro Mikrofonu', 'ZoomAudioDevice', 'iPhone Mikrofonu', ''].map(mikPuani), [3, 2, 1, 0, 0, 0]);
+});
+test('çok kanallı kaydedici: konuşulan kanal bulunur, küçük farkta kanal değişmez, sessizlikte yerinde kalır', () => {
+  assert.equal(kanalSec([0, 0, 0.01, 0], -1), 2); assert.equal(kanalSec([0.006, 0.01], 0), 0); assert.equal(kanalSec([0.001, 0.01], 0), 1); assert.equal(kanalSec([0, 1e-9], 0), 0);
 });

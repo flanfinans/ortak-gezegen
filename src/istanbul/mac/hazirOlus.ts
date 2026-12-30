@@ -1,5 +1,5 @@
 /** "Başlat"tan sonraki hazırlığın saf kuralları: satırda ne görünür, takılı kamera ne zaman tanıtılır. Ekran: HazirlikSatiri.tsx, işler: yerelKamera.ts */
-import { KAM, type KamDurum } from '../../ortak/istanbul/kamera';
+import { KAM, type KamDurum, type SesBen } from '../../ortak/istanbul/kamera';
 import type { Taraf } from '../../ortak/istanbul/kurallar';
 import type { KamYerel } from '../../ortak/kopruTipleri';
 
@@ -23,4 +23,11 @@ export function kameraMaddeleri(ben: Taraf, y: KamYerel | null, k: { d: KamDurum
   else if (y?.engel && !yerel.length && !acik) Object.assign(kamera, { hal: 'yok', not: kayit.length ? 'telefonda kamera sayfasını aç' : y.engel === 'hata' ? 'açılamadı' : 'yok' });
   else if (k && !y && !acik) Object.assign(kamera, { hal: 'yok', not: kayit.length ? 'telefonda kamera sayfasını aç' : 'eklenmemiş' });
   if (kamera.hal === 'yok') return [kamera]; return [kamera, geliyor ? { ad: 'Yayın', hal: 'tamam' } : dolu ? { ad: 'Yayın', hal: 'yok', not: 'aylık sınır doldu' } : { ad: 'Yayın', hal: 'bekliyor' }];
+}
+/** Hazırlık satırının ses maddesi. ses: sunucunun bildiği hal; null iken yayın servisine ulaşılamadı */
+export function sesMaddesi(ben: Taraf, y: KamYerel | null, k: { d: KamDurum; simdi: number } | null, ses: SesBen | null): HazirMadde {
+  const yerel = y?.l ?? [], acik = k?.d.l.some((x) => x.kim === ben && k.simdi - x.son < KAM.sessiz);
+  if (ses?.var || ses?.kapali) return { ad: 'Ses', hal: 'tamam' }; if (yerel.some((x) => x.ses === 'izin') && !ses?.cihaz) return { ad: 'Ses', hal: 'yok', not: 'mikrofon izni verilmemiş' };
+  if (ses?.cihaz) return { ad: 'Ses', hal: 'bekliyor' }; if (yerel.length ? yerel.every((x) => x.ses === 'yok') : !!y?.engel) return { ad: 'Ses', hal: 'yok', not: 'mikrofon yok' };
+  return k && !y && !acik ? { ad: 'Ses', hal: 'yok', not: 'telefonda kamera sayfasını aç' } : { ad: 'Ses', hal: 'bekliyor' };
 }

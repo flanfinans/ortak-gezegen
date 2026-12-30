@@ -29,6 +29,8 @@ export class Hat {
     let hat = 0, iz = 0; (await this.pc.getStats().catch(() => null))?.forEach((r: { type: string; bytesSent?: number; headerBytesSent?: number }) => { if (r.type === 'transport') hat += r.bytesSent ?? 0; if (r.type === 'outbound-rtp') iz += (r.bytesSent ?? 0) + (r.headerBytesSent ?? 0); });
     const g = Math.round(Math.max(hat, iz)); return g > 0 ? g : null;
   }
+  /** Görüntü ya da ses değişti: bağlantı kopmadan yenisi geçer */
+  async degistir(track: MediaStreamTrack | null) { if (this.tr.sender.track !== track) await this.tr.sender.replaceTrack(track).catch(() => null); }
   kapat() { this.pc.close(); }
 }
 
@@ -40,8 +42,6 @@ export class Yayin extends Hat {
   private hiz = ''; private is: Promise<unknown> = Promise.resolve(); private son: { t: number; kare: number; sure: number; bayt: number; paket: number; kayip: number; anahtar: number } | null = null; private durgunluk = 0;
   constructor(track: MediaStreamTrack, readonly rol: KamRol, ice: Ice, private b: Basamak) { super(track, ice, { maxBitrate: b.b, maxFramerate: b.f }); h264Once(this.tr); }
   override async kur(sdp: string, iz: string) { await super.kur(baslangic(sdp, Math.round(this.b.b / 1_300)), iz); this.hiz = ''; await this.uygula(this.b, 1); }
-  /** Görüntü değişti: bağlantı kopmadan yenisi geçer */
-  async degistir(track: MediaStreamTrack | null) { if (this.tr.sender.track !== track) await this.tr.sender.replaceTrack(track).catch(() => null); }
   /** Ayarlar sırayla yazılır: tarayıcı aynı anda iki değişikliği kabul etmez */
   private yaz(degis: (p: RTCRtpSendParameters) => void, anahtar = false) {
     const y = this.is.then(async () => { const p = this.tr.sender.getParameters(); if (!p.encodings?.length) return false; degis(p); const set = this.tr.sender.setParameters.bind(this.tr.sender) as (p: RTCRtpSendParameters, o?: unknown) => Promise<void>; await (anahtar ? set(p, { encodingOptions: p.encodings.map(() => ({ keyFrame: true })) }) : set(p)); return true; }).catch(() => false); this.is = y; return y;

@@ -39,12 +39,13 @@ import { kapanisHaberi } from './davet';
 import { DuzeltKarti, OrtakSerit, SiraKarti } from './OrtakSerit';
 import { kamDuzen } from '../../ortak/istanbul/kamera';
 import { KameraSahnesi, useKameralar } from '../../kamera/Sahne';
+import { SesDugmesi, SesDurumu } from '../../kamera/SesYeri';
 import { Kameralar, kameraVar, oyuncuSor } from './Kameralar';
 import { OTO } from '../../ortak/istanbul/oto';
 import { sayfayiAcikTut } from './AdSerit';
 import { AutodartsOkuma } from './autodarts';
 import { HazirlikSatiri } from './HazirlikSatiri';
-import { kameraMaddeleri, type HazirMadde } from './hazirOlus';
+import { kameraMaddeleri, sesMaddesi, type HazirMadde } from './hazirOlus';
 import { useKamKayit, useYerelKamera } from './yerelKamera';
 import './mac.css';
 import './kamerali.css';
@@ -233,15 +234,16 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   const cik = (birak: boolean) => { if (ortak) { if (birak && !izle && om && om.durum !== 'birakildi') { birakIstedim.current = true; void ortak.yaz({ t: 'birak' }); } else onCik(false); return; } if (birak) { yerelBellek.yaz(MAC_YEREL, null); if (d.skor[1] + d.skor[2] > 0 && kopru.yetenek('istanbul')) void kopru.istek('istanbul-hamle', { tur: 'mac-birakildi', baslangic: iso(d.baslangic) }).catch(() => null); } onCik(birak); };
 
   const bitirRef = useRef(false); bitirRef.current = bitirSor;
+  /** M: oyuncunun kendi mikrofonu (null: mikrofonu yok) */ const sesimRef = useRef<(() => void) | null>(null);
   const davetRef = useRef(false), kamRef = useRef(false), cikRef = useRef<() => void>(() => {}); davetRef.current = davetAcik; cikRef.current = () => cik(false);
   // —— klavye
   const bitti = !!d.kazanan && !sahne.length, yazilir = ayar.kaynak !== 'sim' || deneme, kayda = useOtoKayit(bitti && yazilir && !izle && !bitirSor && (!ortak || om?.durum === 'bitti' || om?.durum === 'kaydediliyor'), kayit.d, oncelikli(ortak ?? null, ben), () => void kaydet());
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT)$/.test((e.target as HTMLElement)?.tagName)) return; const t = e.key.toLocaleLowerCase('tr-TR'); let is = true;
+      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable) return; const t = e.key.toLocaleLowerCase('tr-TR'); let is = true;
       if (/^\d$/.test(e.key)) { if (elle && !okunuyorRef.current) rakamBas(e.key); } else if (e.key === 'Enter') { if ((e.target as HTMLElement)?.tagName === 'BUTTON' && basRef.current) return; if (sahneRef.current.length) gec(); else if (girisRef.current) gir(Number(girisRef.current)); else if (dRef.current.kazanan) { if (!e.repeat) void kaydet(); } else if (basRef.current) setBasKapali(true); else is = false; }
       else if (e.key === 'Backspace') { if ((elle && !okunuyorRef.current) || dRef.current.kazanan) sil(); } else if (t === 'z') { if (!okunuyorRef.current) geri(); } else if (e.key === ' ') { if (sahneRef.current.length) gec(); else if (basRef.current) setBasKapali(true); else { setKartlar((k) => k.slice(1)); setSonuclar((q) => q.slice(1)); } }
-      else if (t === 'b' && elle && !okunuyorRef.current) { const m = dRef.current; if (enAzOk(m.kalan[m.sira])) gir(m.kalan[m.sira]); } else if (t === 't') tvSec(!tvRef.current); else if (t === 's') sesSec(); else if (t === 'd' && siraOlurRef.current && !basRef.current) setSiraSor((v) => !v);
+      else if (t === 'b' && elle && !okunuyorRef.current) { const m = dRef.current; if (enAzOk(m.kalan[m.sira])) gir(m.kalan[m.sira]); } else if (t === 't') tvSec(!tvRef.current); else if (t === 'm' && sesimRef.current) { if (!e.repeat) sesimRef.current(); } else if (t === 's') sesSec(); else if (t === 'd' && siraOlurRef.current && !basRef.current) setSiraSor((v) => !v);
       else if (e.key === 'Escape') { if (sahneRef.current.length) gec(); else if (girisRef.current) girisYaz(''); else if (bitirRef.current) setBitirSor(false); else if (davetRef.current) setDavetAcik(false); else if (kamRef.current) setKamAcik(false); else if (tvRef.current) tvSec(false); else cikRef.current(); } else is = false;
       if (is) { e.preventDefault(); e.stopPropagation(); }
     };
@@ -268,11 +270,11 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   const buMacin = iz.b === null || iz.b === d.baslangic, izleyen = davetVar && buMacin && (iz.davet || iz.b !== null) ? iz.izleyen : null, izSayi = davetVar && (iz.davet || izleyen) && buMacin ? iz.sayi : null, [gelenYazi, setGelenYazi] = useState(gelenYaziOku);
   const buyukSahne = buyukMu(ilkSahne?.tur) || bitti;
   // —— canlı kamera: atan oyuncunun kameralarına göre düzen. Kamera yoksa ekran aynen eskisi gibidir
-  const kSor = useMemo(() => (kameraVar() ? oyuncuSor() : null), []), kam = useKameralar(ortak && om?.durum !== 'birakildi' && !bitti ? kSor : null), duzen = kamDuzen(kam.l, kimdir(d.kazanan ?? d.sira), kam.ayni), kamerali = !!duzen.buyuk && !basAcik && !bitti, [kamAcik, setKamAcik] = useState(false); kamRef.current = kamAcik;
+  const kSor = useMemo(() => (kameraVar() ? oyuncuSor() : null), []), kam = useKameralar(ortak && om?.durum !== 'birakildi' && !bitti ? kSor : null, ben, !izle), duzen = kamDuzen(kam.l, kimdir(d.kazanan ?? d.sira), kam.ayni), kamerali = !!duzen.buyuk && !basAcik && !bitti, [kamAcik, setKamAcik] = useState(false); kamRef.current = kamAcik; sesimRef.current = kam.ses && (kam.ses.cihaz || kam.ses.kapali) ? () => kam.sessiz(!kam.ses!.kapali) : null;
   // "Başlat"tan sonra: takılı kamera kendiliğinden tanıtılır, Autodarts sayfası arka planda açık tutulur, hazırlık satırı ne eksik olduğunu gösterir. Hiçbiri maçı bekletmez
   const macta = !!ortak && !izle && !bitti && om?.durum !== 'birakildi', yerelKam = useYerelKamera(ben, macta), kamKayit = useKamKayit(macta), okuma = oto.current instanceof AutodartsOkuma ? oto.current : null, sayfaYasi = okuma?.sayfaYasi ?? null;
   useEffect(() => { if (!macta || !okuma) return; const f = () => sayfayiAcikTut(d.baslangic, okuma.sayfaYasi); f(); const z = setInterval(f, 1_000); return () => clearInterval(z); }, [macta, okuma, d.baslangic]);
-  const hazirlik: HazirMadde[] = !macta ? [] : [...(ortak!.oto ? [sayfaYasi !== null && sayfaYasi <= OTO.sessiz ? { ad: 'Autodarts', hal: 'tamam' } as const : okuma?.neden === 'eklenti' ? { ad: 'Autodarts', hal: 'yok', not: 'eklentisi bağlı değil' } as const : { ad: 'Autodarts', hal: 'bekliyor' } as const] : []), ...(kSor ? kameraMaddeleri(ben, yerelKam, kamKayit, kam.l.some((x) => x.kim === ben)) : [])];
+  const hazirlik: HazirMadde[] = !macta ? [] : [...(ortak!.oto ? [sayfaYasi !== null && sayfaYasi <= OTO.sessiz ? { ad: 'Autodarts', hal: 'tamam' } as const : okuma?.neden === 'eklenti' ? { ad: 'Autodarts', hal: 'yok', not: 'eklentisi bağlı değil' } as const : { ad: 'Autodarts', hal: 'bekliyor' } as const] : []), ...(kSor ? kameraMaddeleri(ben, yerelKam, kamKayit, kam.l.some((x) => x.kim === ben)) : [])]; if (macta && kSor) hazirlik.splice(hazirlik.findIndex((x) => x.ad === 'Kamera') + 1, 0, sesMaddesi(ben, yerelKam, kamKayit, kam.ses));
   useEffect(() => { if (!S) return; S.uyku = kamerali; return () => { S.uyku = false; }; }, [S, kamerali]);
   const sohbetVar = davetVar && buMacin && !!iz.mesaj && (!!iz.davet || iz.b !== null), sohbet = useSohbet({ b: d.baslangic, ek: sohbetVar ? iz.mesaj : null, kalici: !!ortak && ortak.v >= 4, acik: davetVar && !!ortak, skor: [d.skor[kisiNo('ferhat')], d.skor[kisiNo('volkan')]], simdi: () => ortakRef.current?.simdi() ?? Date.now(), onYeni: () => ses.current?.baloncuk() }), sohbetAcik = sohbetVar || sohbet.l.length > 0;
 
@@ -315,6 +317,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         {!ilkSahne && seriti}
         {ortak && om && !ilkSahne && (!seriti || !!om.bek || !!om.duz) && <OrtakSerit o={ortak} m={om} ben={ben} izle={izle} sira={siradaki} uyari={uyari} />}
       </main>
+      {!bitti && <SesDurumu kam={kam} />}
       {macta && !basAcik && !ilkSahne && <HazirlikSatiri l={hazirlik} />}
       {basAcik && !ilkSahne && !buyukSahne && <MacBasi durum={oyun.durum} baslik={baslik!} bas={bas} legler={legler} ben={ben} hepsi={!izle && hepsiBende} izle={izle} bekleyen={ortak && om && om.kip !== 'tek' && !hepsiBende && !om.gorulme[rakip(ben)] ? rakip(ben) : null} basla={kimdir(d.sira)} onBaslayan={siraOlur ? () => siraVer(digerNo(d.sira)) : undefined} onIs={basYap} onBasla={() => setBasKapali(true)} />}
       {okumaAyagi && <footer className="mc-tuslar is-kapali is-okuma"><p><b>{adOku ? (oto.current?.hal === 'bekliyor' ? 'Autodarts bekleniyor' : 'Skor Autodarts’tan geliyor') : oto.current?.hal === 'seciliyor' ? 'Pencere seçiliyor' : 'Puanlar ekrandan okunuyor'}</b><button type="button" onClick={tuslaGec}>Tuşla gir</button>{oto.current && ayar.kaynak !== 'oto-dene' && !adOku && <button type="button" onClick={() => oto.current?.ayarla()}>Yeniden ayarla</button>}{tahtaVar && !adOku && <button type="button" role="switch" aria-checked={!iz.tahta!.kapali} className={`mc-goster${iz.tahta!.kapali ? '' : iz.tahta!.resim ? ' is-gidiyor' : ' is-acik'}`} onClick={() => iz.tahtaAyar(!iz.tahta!.kapali)}><i />Tahtayı izleyicilere göster</button>}</p></footer>}
@@ -325,6 +328,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
       </footer>}
       <nav className="mc-arac" aria-label="Maç araçları">
         {ayar.kaynak === 'sim' && <span className="mc-hiz">Simülatör{[1, 3, 8].map((h) => <button key={h} type="button" aria-pressed={hiz === h} onClick={() => { hizRef.current = h; setHiz(h); }}>{h}×</button>)}</span>}
+        {!bitti && <SesDugmesi kam={kam} />}
         {izle && <button type="button" onClick={onKatil}>Puan gir</button>}
         {!!baslik && atisYok && basKapali && (() => { const r = rakip(ben), t = !!ortak && !izle && (bas.t ?? []).some((x) => x.k === r && !x.r), o = !!ortak && !izle && !!bas.oy?.[r] && bas.oy[r] !== bas.oy[ben]; return <button type="button" className={t || o ? 'is-teklifli' : ''} onClick={() => setBasKapali(false)}>{t ? `${adinin(r)} düello teklifi` : o ? `${adinin(r)} büyük maç teklifi` : 'Düello'}</button>; })()}
         {elle && !izle && !bitti && !okumaDurdu && (!oto.current || oto.current.hal === 'kapali') && (!om || !okunuyor) && (ortak?.oto ? <button type="button" onClick={() => otoBasla('autodarts')}>Autodarts’tan oku</button> : kopru.yetenek('ekran-oku') && <button type="button" onClick={() => otoBasla('ekran')}>Ekrandan oku</button>)}

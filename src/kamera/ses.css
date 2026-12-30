@@ -1,0 +1,6 @@
+/* Oyuncunun kendi sesi ve seyircinin ses düğmeleri */
+.ses-d { display: inline-flex; align-items: center; gap: .5em; } .ses-d b { font-weight: 700; } .ses-d i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #b4bec5; } .ses-d.is-acik i { background: #e0231a; } .ses-d span { padding-left: .6em; border-left: 1px solid rgba(255, 255, 255, .3); } .mc .mc-arac .ses-d.is-kapali { background: #f0b23a; border-color: #f0b23a; color: #05080c; } .ses-d.is-kapali i { background: #05080c; } .ses-d.is-kapali span { border-left-color: rgba(5, 8, 12, .4); }
+.ses-y { margin: 0; text-align: center; background: #f0b23a; color: #05080c; font: 700 var(--sesboy, 64px)/1 "DIN Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; padding: .2em .5em .1em; } button.ses-y { border: 0; background: #f3f1ea; cursor: pointer; }
+/* kamera yokken şehir görüntüsünün ortasında: skorun ve üst yazıların dışında */
+.mc:not(.is-kamerali) > .ses-y { --sesboy: calc(var(--gok) * .26); position: absolute; z-index: 3; left: 50%; top: calc(var(--gok) * .36); transform: translateX(-50%); white-space: nowrap; border-radius: 10px; }
+.ses-s { flex: none; }

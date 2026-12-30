@@ -30,7 +30,7 @@
 import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, PANEL_DUZENI, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
 import { CERCEVE_CSP as CSP } from './cerceve';
 import { ekranOkunabilir, ekranOkuyucu } from './ekran-oku';
-import { ikinciKamera, kameraSirala } from './kamera-aday';
+import { ikinciKamera, kameraSirala, mikSec } from './kamera-aday';
 
 export type EvAyar = {
   /** Modülün yayın adresi, sonu "/" ile (ör. https://flanfinans.github.io/ortak-gezegen/) */
@@ -329,7 +329,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const kamSil = (k: Kam) => { kamlar = kamlar.filter((x) => x !== k); if (buyuk === k) buyuk = null; k.f.remove(); kamYer(); };
   const kamKur = (kod?: string, oto = false) => {
-    const f = document.createElement('iframe'), k: Kam = { f, gor: false, mac: false, yok: false, oto, d: null }; f.setAttribute('allow', 'camera; screen-wake-lock'); f.title = 'Bu cihazın kamerası'; f.src = `${a.kameraSayfasi}${kod ? `#${kod}${oto ? '.oto' : ''}` : ''}`; kamlar.push(k); if (kod && !oto) buyuk = k; kamYer(); a.kap.appendChild(f); return k;
+    const f = document.createElement('iframe'), k: Kam = { f, gor: false, mac: false, yok: false, oto, d: null }; f.setAttribute('allow', 'camera; microphone; autoplay; screen-wake-lock'); f.title = 'Bu cihazın kamerası'; f.src = `${a.kameraSayfasi}${kod ? `#${kod}${oto ? '.oto' : ''}` : ''}`; kamlar.push(k); if (kod && !oto) buyuk = k; kamYer(); a.kap.appendChild(f); return k;
   };
   /** Tuşla skor girilebilsin diye odak oyuna döner */
   const kamKucult = () => { const k = buyuk; buyuk = null; if (k?.yok) kamSil(k); else kamYer(); cerceve?.focus(); };
@@ -346,8 +346,8 @@ export function ortakGezegenAc(a: EvAyar) {
     if (!a.kameraSayfasi || !kamOtoOlur()) return { gerek: null, engel: null, l: [] }; const l = kamlar.filter((k) => !k.yok && k.d).map((k) => k.d!), n = kamSayisi(), [e1, e2] = kamElle(); let gerek: 'ilk' | 'ikinci' | null = null, engel: 'izin' | 'yok' | 'hata' | null = null;
     if (!kamlar.some((k) => k.oto && !k.d) && !buyuk) {
       if (kamEngel?.n === 'izin' && (await navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => p.state !== 'denied', () => false))) kamEngel = null; if (kamEngel?.n === 'hata' && Date.now() - kamEngel.an > 15_000) kamEngel = null;
-      const v = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((x) => x.kind === 'videoinput'), adli = v.filter((x) => x.label).map((x) => ({ id: x.deviceId, ad: x.label }));
-      if (n === 0 && !e1) { if (kamEngel) engel = kamEngel.n; else if (adli.length ? kameraSirala(adli).length : v.length) gerek = 'ilk'; else engel = 'yok'; }
+      const hep = await navigator.mediaDevices.enumerateDevices().catch(() => []), v = hep.filter((x) => x.kind === 'videoinput'), mik = hep.filter((x) => x.kind === 'audioinput'), adli = v.filter((x) => x.label).map((x) => ({ id: x.deviceId, ad: x.label }));
+      if (n === 0 && !e1) { if (kamEngel) engel = kamEngel.n; else if ((adli.length ? kameraSirala(adli).length : v.length) || (mik.some((x) => x.label) ? mikSec(mik.map((x) => ({ id: x.deviceId, ad: x.label }))) : mik.length)) gerek = 'ilk'; /* kamera yoksa mikrofon tek başına da tanıtılır */ else engel = 'yok'; }
       else if (n === 1 && !e2 && !kamEngel) { let bir: string | null = null; try { bir = localStorage.getItem('kam1-aygit'); if (!adli.some((x) => x.id === bir)) bir = adli.find((x) => kamAdi(x.ad) === localStorage.getItem('kam1-aygit-ad'))?.id ?? null; } catch { /* özel mod */ } if (bir && ikinciKamera(adli, bir)) gerek = 'ikinci'; }
     }
     return { gerek, engel, l };
@@ -429,7 +429,7 @@ export function ortakGezegenAc(a: EvAyar) {
     const { js, css } = kod;
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts'); // allow-same-origin YOK: modül panelin kökenine erişemez
-    f.setAttribute('allow', '');
+    f.setAttribute('allow', 'autoplay *'); // oyuncuların sesi; başka hiçbir izin geçmez
     f.referrerPolicy = 'no-referrer';
     f.title = 'Ortak gezegen';
     f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#03050f';
@@ -524,6 +524,8 @@ export function ortakGezegenAc(a: EvAyar) {
       } catch (err) { cevap(id, false, (err as Error)?.message || 'Dosya alınamadı.'); }
       return;
     }
+    // Oyuncu sesini kapattı: bu bilgisayardaki mikrofon sunucunun cevabını beklemeden susar
+    if (islem === 'kamera') { const v = m.veri as { is?: unknown; v?: unknown; kim?: unknown } | null; if (v?.is === 'sessiz') for (const k of kamlar) k.f.contentWindow?.postMessage({ kanal: KAM_KANAL, tip: 'sessiz', v: v.v, kim: v.kim }, location.origin); }
     try {
       const c = await a.islem(islem, m.veri);
       if (islem === 'izleyici-davet' || (islem === 'plan-basla' && c)) sonDavetYaz((c as { baglanti?: unknown })?.baglanti);

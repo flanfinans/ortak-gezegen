@@ -115,7 +115,7 @@ export type IslemVeri = {
   /** Bu bilgisayarın kameraları ('kamera-oto' yeteneği) */ 'kamera-durum': Record<string, never>;
 };
 /** gerek: takılı ama tanıtılmamış kamera var, 'kam-ekle' kodu isteniyor · engel: izin verilmemiş, takılı değil ya da açılamadı · l: bu bilgisayarda açık kamera sayfalarının hali */
-export type KamYerel = { gerek: 'ilk' | 'ikinci' | null; engel: 'izin' | 'yok' | 'hata' | null; l: { kamera?: 'acik' | 'bekliyor' | 'yok' | 'izin'; yayin?: boolean; rol?: 'tahta' | 'oyuncu' }[] };
+export type KamYerel = { gerek: 'ilk' | 'ikinci' | null; engel: 'izin' | 'yok' | 'hata' | null; l: { kamera?: 'acik' | 'bekliyor' | 'yok' | 'izin'; yayin?: boolean; rol?: 'tahta' | 'oyuncu'; ses?: 'kapali' | 'acik' | 'sessiz' | 'bekliyor' | 'yedek' | 'yok' | 'izin' }[] };
 export type IslemCevap = {
   'yapi-ekle': unknown; 'yapi-sil': unknown; telsiz: unknown; gece: unknown; tazele: unknown;
   'dart-durum': DartDurumDTO | { surum: string; degismedi: true };

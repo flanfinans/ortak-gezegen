@@ -15,6 +15,7 @@ import { KutlamaKatmani, SURE, kademeMi, ozelGosteri, type Gosteri } from '../is
 import { OkTahtasi, okYaz } from '../istanbul/mac/OkTahtasi';
 import { kamDuzen, type KamCevap } from '../ortak/istanbul/kamera';
 import { KameraSahnesi, useKameralar } from '../kamera/Sahne';
+import { DinleDugmesi, SesDurumu } from '../kamera/SesYeri';
 import type { Sor } from '../kamera/istemci';
 import { Tahta } from './Tahta';
 import { useKlavye, useKaydi } from './klavye';
@@ -159,7 +160,7 @@ function Sayfa({ kod }: { kod: string }) {
   if (!v) return <div className="iz-bos"><h1>Canlı maç</h1><p>{kopuk ? 'Bağlantı kurulamadı, yeniden deneniyor.' : 'Skor geliyor.'}</p></div>;
   const kaz = d?.kazanan ? kim(d.kazanan) : null, seciyor = !v.plan && !v.kilit && !v.bitti && (!v.ben || degis);
   const secim = seciyor && <Secim v={v} kod={kod} kimlik={kimlik} onSecti={(t) => { setDegis(false); haber({ iyi: true, m: `${adi(t)} tribünündesin. İlk leg bitene kadar değiştirebilirsin.` }, 6000); hemen.current(); }} onVazgec={v.ben ? () => setDegis(false) : undefined} />;
-  const ust = <p className="iz-sohbet-ust" role="status">{kopuk ? <span className="iz-hata">Bağlantı koptu, deneniyor.</span> : not ? <span className={not.iyi ? '' : 'iz-hata'}>{not.m}</span> : seciyor || v.plan ? <b>Sohbet</b> : v.ben ? <><Isaret kim={v.ben.taraf} /><span><b className={v.ben.taraf}>{v.ben.ad}</b>, {adi(v.ben.taraf)} tribünündesin.</span>{!v.kilit && !v.bitti && <button type="button" onClick={() => setDegis(true)}>Değiştir</button>}</> : <span>İlk leg bitti, taraf seçimi kapandı.</span>}</p>;
+  const ust = <p className="iz-sohbet-ust" role="status">{kopuk ? <span className="iz-hata">Bağlantı koptu, deneniyor.</span> : not ? <span className={not.iyi ? '' : 'iz-hata'}>{not.m}</span> : seciyor || v.plan ? <b>Sohbet</b> : v.ben ? <><Isaret kim={v.ben.taraf} /><span><b className={v.ben.taraf}>{v.ben.ad}</b>, {adi(v.ben.taraf)} tribünündesin.</span>{!v.kilit && !v.bitti && <button type="button" onClick={() => setDegis(true)}>Değiştir</button>}</> : <span>İlk leg bitti, taraf seçimi kapandı.</span>}<DinleDugmesi kam={kam} /></p>;
   const yaz = secim || (mesaj && d && !v.bitti && v.ben ? mesaj.kapali ? <p className="iz-kapali">Mesajlar şu an kapalı.</p> : <MesajKutusu kod={kod} kimlik={kimlik} onNot={(n) => haber(n)} onGitti={() => setDibe((n) => n + 1)} /> : null);
   const sohbeti = <Sohbet l={sohbet} ust={ust} yazar={!!yaz && !mesaj?.kapali} dibe={dibe + (klavye ? 0.5 : 0)} />, skor = (y: MacDurumu) => <div className="iz-skor" aria-label={`Legler ${y.skor[1]}-${y.skor[2]}`}>{taraftar(1)}<strong><span>{y.skor[1]}</span><i>–</i><span>{y.skor[2]}</span></strong>{taraftar(2)}</div>;
   const taraftar = (n: No) => { const t = kim(n), k = v.sayi[t]; return <small className={t} aria-label={`${adi(t)}: ${k} taraftar`}>{v.sayi.ferhat + v.sayi.volkan > 0 && <><Isaret kim={t} />{k}</>}</small>; };
@@ -180,7 +181,7 @@ function Sayfa({ kod }: { kod: string }) {
           <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>
           <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}><p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
           {!kamerali && <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />}
-          <div className="iz-konus">{sohbeti}<div className="iz-yaz">{yaz}</div></div>
+          <div className="iz-konus"><SesDurumu kam={kam} />{sohbeti}<div className="iz-yaz">{yaz}</div></div>
         </main></div>
         {kaydi && !klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit />}
         <NeIcin y={y} leg={d.skor[1] + d.skor[2]} />{alt(y)}{son}{kutlu}

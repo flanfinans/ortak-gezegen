@@ -8,6 +8,10 @@ import { rakip, type Taraf } from './kurallar';
 export type KamRol = 'tahta' | 'oyuncu';
 /** iz: sunucunun bu yayına verdiği anlamsız ad */
 export type KamYayin = { kim: Taraf; rol: KamRol; iz: string };
+/** Bir oyuncunun yayındaki sesi */
+export type SesYayin = { kim: Taraf; iz: string };
+/** Oyuncunun kendi sesi. var: yayında · cihaz: mikrofonu olan bir cihazı açık · kapali: sessize aldı · tamam: hiç ses gitmediği kesin · calar: karşı oyuncuyu kendi mikrofonunun cihazı çalıyor (yankı orada silinir) */
+export type SesBen = { var: boolean; cihaz: boolean; kapali: boolean; tamam: boolean; calar: boolean };
 /** Tanıtılmış cihaz. an: eklendiği, son: en son ses verdiği an (ms) */
 export type KamCihaz = { id: number; kim: Taraf; rol: KamRol; ad: string; an: number; son: number };
 export type KamDurum = { /** iki oyuncu aynı mekânda: tek çift kamera ikisi için de geçerli */ ayni: boolean; l: KamCihaz[]; /** son 31 günde yayın servisinden izleyenlere giden veri (bayt, tahmin) */ kul?: number };
@@ -17,9 +21,9 @@ export type KamIsleri =
   | { t: 'kam-gorev'; id: number; kim: Taraf; rol: KamRol } | { t: 'kam-kaldir'; id: number } | { t: 'kam-yer'; ayni: boolean };
 
 /** İzleyenin sunucuya sorduğu işler; k: davet kodu ve b: izleyici (seyirci) ya da b: bilet (oyuncu) isteğe sonradan eklenir */
-export type KamSoru = { is: 'bak' } | { is: 'baglan'; iz: string } | { is: 'cevap'; o: string; sdp: string } | { is: 'birak'; o: string } | /** görüntü bozuk ya da dondu: kamera kendini onarsın */ { is: 'tazele'; iz: string };
+export type KamSoru = { is: 'bak' } | { is: 'baglan'; iz: string } | { is: 'cevap'; o: string; sdp: string } | { is: 'birak'; o: string } | /** görüntü bozuk ya da dondu: kamera kendini onarsın */ { is: 'tazele'; iz: string } | /** yalnız oyuncu: kendi sesini kapatır ya da açar */ { is: 'sessiz'; v: boolean; kim?: Taraf };
 /** kod: HTTP durumu (200 iyi) */
-export type KamCevap = { kod: number; hata?: string; neden?: string; l?: KamYayin[]; ayni?: boolean; /** kamera sayfasının kökeni */ adres?: string; o?: string; sdp?: string; ice?: { urls: string[]; username?: string; credential?: string }[]; ok?: boolean };
+export type KamCevap = { kod: number; hata?: string; neden?: string; l?: KamYayin[]; ayni?: boolean; /** yayındaki sesler; oyuncuya kendi sesi verilmez */ s?: SesYayin[]; /** yalnız oyuncuya */ ses?: SesBen; /** kamera sayfasının kökeni */ adres?: string; o?: string; sdp?: string; ice?: { urls: string[]; username?: string; credential?: string }[]; ok?: boolean };
 
 export const KAM = {
   /** bir cihaz bu kadar ses vermediyse listede "kapalı" görünür */ sessiz: 45_000,
@@ -43,4 +47,6 @@ export function yayinListesi(v: unknown): KamYayin[] {
   for (const x of v as Partial<KamYayin>[]) if (x && (x.kim === 'ferhat' || x.kim === 'volkan') && (x.rol === 'tahta' || x.rol === 'oyuncu') && typeof x.iz === 'string' && IZ.test(x.iz) && !l.some((y) => y.kim === x.kim && y.rol === x.rol)) l.push({ kim: x.kim, rol: x.rol, iz: x.iz });
   return l;
 }
+/** Yayındaki sesler: oyuncu başına bir */
+export function sesListesi(v: unknown): SesYayin[] { const l: SesYayin[] = []; if (Array.isArray(v)) for (const x of v as Partial<SesYayin>[]) if (x && (x.kim === 'ferhat' || x.kim === 'volkan') && typeof x.iz === 'string' && IZ.test(x.iz) && !l.some((y) => y.kim === x.kim)) l.push({ kim: x.kim, iz: x.iz }); return l; }
 export const ROL_ADI: Record<KamRol, string> = { oyuncu: 'Oyuncu', tahta: 'Tahta' };

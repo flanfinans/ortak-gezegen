@@ -17,10 +17,23 @@ export const kameraSirala = <T extends Aday>(l: readonly T[]): T[] => l.filter((
  */
 export const ikinciKamera = <T extends Aday>(l: readonly T[], birinci: string | null): T | null => kameraSirala(l).find((a) => a.id !== birinci && kameraPuani(a.ad) >= 3) ?? null;
 
-/** 3 Zoom ses kaydedici · 1 sistemin varsayılanı · 0 kendiliğinden seçilmez */
-export const mikPuani = (ad: string): number => (/^\s*(zoom\s+)?h\s?\d(?!\d)/i.test(ad) ? 3 : 0);
-/** Kendiliğinden kullanılacak mikrofon: Zoom takılıysa o, yoksa null (sistemin varsayılanı) */
-export const mikSec = <T extends Aday>(l: readonly T[]): T | null => l.find((a) => a.id && a.id !== 'default' && a.id !== 'communications' && mikPuani(a.ad) > 0) ?? null;
+const ZOOM = /^\s*(zoom\s+)?h\s?\d(?!\d)/i, SANAL_SES = /zoomaudio|zoom audio device|blackhole|loopback|soundflower|virtual|sanal|\bobs\b|\bndi\b|aggregate|multi-output|teams audio|background music|eqmac|vb-?audio|stereo mix/i;
+/** "Varsayılan - H8": tarayıcı sistemin seçtiği mikrofonu ayrıca böyle de listeler */
+const VARSAYILAN = /^(varsay[ıi]lan|default)\s*-\s*/i;
+/** 3 Zoom ses kaydedici · 2 kabloyla takılan başka mikrofon · 1 bilgisayarın kendi mikrofonu · 0 kendiliğinden açılmaz (sanal aygıt, yakındaki iPhone) */
+export const mikPuani = (ad: string): 0 | 1 | 2 | 3 => (!ad ? 0 : ZOOM.test(ad) ? 3 : SANAL_SES.test(ad) || TELEFON.test(ad) ? 0 : YERLESIK.test(ad) ? 1 : 2);
+/** Kendiliğinden kullanılacak mikrofon: Zoom takılıysa o; değilse uygun olanlardan sistemin varsayılanı. null: uygun mikrofon yok */
+export const mikSec = <T extends Aday>(l: readonly T[]): T | null => {
+  const v = l.find((a) => a.id === 'default')?.ad.replace(VARSAYILAN, ''), g = l.filter((a) => a.id && a.id !== 'default' && a.id !== 'communications' && mikPuani(a.ad) > 0);
+  return g.map((a, i) => ({ a, i, p: mikPuani(a.ad) === 3 ? 9 : a.ad === v ? 5 : mikPuani(a.ad) })).sort((x, y) => y.p - x.p || x.i - y.i)[0]?.a ?? null;
+};
+/**
+ * Çok kanallı ses kaydedicide mikrofonun takılı olduğu kanal: ortalaması en yüksek olan. Kanal değiştirmek duyulur, bu yüzden ancak öbürü belirgin biçimde
+ * (yaklaşık 6 dB) güçlüyse geçilir. e: kanalların son saniyelerdeki ortalama gücü
+ */
+export function kanalSec(e: readonly number[], simdiki: number): number {
+  let en = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[en]) en = i; if (simdiki < 0 || simdiki >= e.length) return en; return e[en] > 1e-7 && e[en] > e[simdiki] * 4 ? en : simdiki;
+}
 
 // ---------------------------------------------------------------- tahta mı görünüyor
 const DILIM = 20;
