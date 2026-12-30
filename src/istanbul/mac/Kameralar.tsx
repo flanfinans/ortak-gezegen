@@ -23,10 +23,18 @@ type Hal = { d: KamDurum; /** sunucu saati eksi bu cihazınki */ kay: number };
 
 export function Kameralar({ ben }: { ben: Taraf }) {
   const [h, setH] = useState<Hal | null>(null), [mesgul, setMesgul] = useState(false), [hata, setHata] = useState(''), [sil, setSil] = useState(0), [ekle, setEkle] = useState<{ kim: Taraf; rol: KamRol } | null>(null), [kod, setKod] = useState<{ kod: string; adres: string; n: number } | null>(null), [not, setNot] = useState(''), sag = useRef(true);
+  /** kendi telefonlarımdan ön ve arka kamerası olanlar · çevrilmesini beklediğim */
+  const [ciftler, setCiftler] = useState<{ id: number; yon: 'on' | 'arka' }[]>([]), [donen, setDonen] = useState(0), kamSor = useRef<Sor | null>(null), kamera: Sor = (v) => (kamSor.current ??= oyuncuSor())(v);
   const al = useCallback((c: EkCevap) => { if (sag.current && c.kam) setH({ d: c.kam, kay: c.simdi - Date.now() }); return c; }, []), sor = useCallback(() => void ekIste({ t: 'kam-bak' }).then(al).catch(() => null), [al]);
   useEffect(() => { sag.current = true; sor(); const z = setInterval(() => { if (!document.hidden) sor(); }, 4000); return () => { sag.current = false; clearInterval(z); }; }, [sor]);
   const yap = async (i: KamIsleri) => { setMesgul(true); setHata(''); try { al(await ekIste(i)); sor(); } catch (e) { setHata((e as Error).message || 'Olmadı, tekrar dene.'); } finally { setMesgul(false); } };
   const kul = h?.d.kul ?? 0, l = h?.d.l ?? [], simdi = Date.now() + (h?.kay ?? 0), acik = (k: KamCihaz) => simdi - k.son < KAM.sessiz;
+  const cihazVar = l.length > 0; useEffect(() => { if (!cihazVar) return; const bak = () => void kamera({ is: 'bak' }).then((c) => { if (sag.current) setCiftler(c.c ?? []); }).catch(() => null); bak(); const z = setInterval(() => { if (!document.hidden) bak(); }, 4000); return () => clearInterval(z); }, [cihazVar]);
+  const cevir = async (id: number, yon: 'on' | 'arka') => {
+    setDonen(id); setHata('');
+    try { const c = await kamera({ is: 'cevir', id, yon }); if (c.kod !== 200) throw new Error(c.hata || 'Olmadı, tekrar dene.'); for (let i = 0; ; i++) { await new Promise((r) => setTimeout(r, 600)); if (!sag.current) return; const y = (await kamera({ is: 'bak' }).catch(() => null))?.c; if (y) setCiftler(y); if (y?.some((x) => x.id === id && x.yon === yon)) return; if (i > 14) throw new Error('Kamera çevrilemedi. Cihazda kamera sayfası açık mı?'); } }
+    catch (e) { if (sag.current) setHata((e as Error).message); } finally { if (sag.current) setDonen(0); }
+  };
   // karekodu okutan cihaz listeye düşünce kod kapanır
   useEffect(() => { if (kod && l.length > kod.n) { setKod(null); setEkle(null); setNot('Kamera eklendi.'); } }, [l.length, kod]);
   const kodAl = async (ac: boolean) => {
@@ -40,9 +48,10 @@ export function Kameralar({ ben }: { ben: Taraf }) {
       <h3>Kameralar</h3>
       {hata && <p className="ist-hata" role="alert">{hata}</p>}
       {!l.length ? <p className="ist-aciklama">{h ? 'Kamera yok. Eklersen maç başlayınca görüntü kendiliğinden gelir; eklemezsen maç bugünkü gibi oynanır.' : 'Bakılıyor'}</p>
-        : <ul className="ist-liste">{l.map((k) => <li key={k.id} className="km-cihaz"><span className="ist-satir-ad"><b>{k.ad || 'Kamera'}</b><small className={acik(k) ? 'is-acik' : ''}>{acik(k) ? 'Açık, hazır' : k.son ? once(simdi - k.son) : 'Daha açılmadı'}</small></span>
+        : <ul className="ist-liste">{l.map((k) => { const c = acik(k) ? ciftler.find((x) => x.id === k.id) : undefined; return <li key={k.id} className="km-cihaz"><span className="ist-satir-ad"><b>{k.ad || 'Kamera'}</b><small className={acik(k) ? 'is-acik' : ''}>{acik(k) ? `Açık, hazır${c ? c.yon === 'on' ? ', ön kamera' : ', arka kamera' : ''}` : k.son ? once(simdi - k.son) : 'Daha açılmadı'}</small></span>
           <select aria-label={`${k.ad}: görevi`} value={`${k.kim}.${k.rol}`} disabled={mesgul} onChange={(e) => { const [kim, rol] = e.target.value.split('.') as [Taraf, KamRol]; void yap({ t: 'kam-gorev', id: k.id, kim, rol }); }}>{(['ferhat', 'volkan'] as Taraf[]).flatMap((t) => (['oyuncu', 'tahta'] as KamRol[]).map((r) => <option key={`${t}.${r}`} value={`${t}.${r}`}>{adi(t)}, {ROL_ADI[r].toLocaleLowerCase('tr-TR')}</option>))}</select>
-          {sil === k.id ? <button type="button" className="ist-dugme is-ana" disabled={mesgul} onClick={() => { setSil(0); void yap({ t: 'kam-kaldir', id: k.id }); }}>Evet, çıkar</button> : <button type="button" className="ist-dugme" onClick={() => setSil(k.id)}>Çıkar</button>}</li>)}</ul>}
+          {c && <button type="button" className="ist-dugme" disabled={!!donen} title="Ön ve arka kamera arasında geçer" onClick={() => void cevir(k.id, c.yon === 'on' ? 'arka' : 'on')}>{donen === k.id ? 'Çevriliyor' : 'Çevir'}</button>}
+          {sil === k.id ? <button type="button" className="ist-dugme is-ana" disabled={mesgul} onClick={() => { setSil(0); void yap({ t: 'kam-kaldir', id: k.id }); }}>Evet, çıkar</button> : <button type="button" className="ist-dugme" onClick={() => setSil(k.id)}>Çıkar</button>}</li>; })}</ul>}
       {kul >= KAM.uyari ? <p className="ist-hata" role="alert">{kul >= KAM.dur ? `Kameralar durdu: son 31 günde yaklaşık ${gb(kul)} GB görüntü gitti, ücretsiz sınır ${gb(KAM.hak)} GB. Maç kamerasız sürer.` : `Görüntü sınırına yaklaşıldı: son 31 günde yaklaşık ${gb(kul)} GB gitti. ${gb(KAM.dur)} GB olunca kameralar kendiliğinden durur, maç sürer.`}</p>
         : l.length > 0 && <p className="ist-aciklama">Son 31 günde yaklaşık {gb(kul)} GB görüntü gitti. Ücretsiz sınır ayda {gb(KAM.hak)} GB.</p>}
       {not && !ekle && <p className="ist-aciklama" role="status">{not}</p>}

@@ -53,17 +53,17 @@ function SesBolumu({ h }: { h: Hal }) {
 function Isaret({ h }: { h: Hal }) {
   const izin = h.sayfa === 'dokun', d = durumYaz(h), ad = izin ? 'Kamerayı aç' : h.hata ? 'Kamera yok' : h.mac || h.durdurdu ? d.ad : 'Kamera açık';
   return <><button type="button" className={`ka-isaret ${izin ? 'is-izin' : h.hata ? 'is-kopuk' : d.sinif}`} disabled={h.mesgul} aria-label={`${ad}. Kamera ayarını aç`} title={h.ses.hal === 'acik' || h.ses.hal === 'sessiz' ? SES_ADI[h.ses.hal] : undefined} onClick={() => { if (izin) void cihaz.ac().then(() => { if (cihaz.oku().sayfa !== 'hazir') cihaz.soyle({ iste: 'buyuk' }); }); else cihaz.soyle({ iste: 'buyuk' }); }}>{h.yayinda && <i aria-hidden="true" />}{ad}{h.ses.hal === 'acik' && <Seviye n={h.ses.seviye} />}</button>
-    {h.sayfa === 'hazir' && <div className="ka-gizli" aria-hidden="true"><Onizleme h={h} /></div>}</>;
+    {h.sayfa === 'hazir' && <div className="ka-gizli" aria-hidden="true"><Onizleme h={h} gizli /></div>}</>;
 }
 
-function Onizleme({ h }: { h: Hal }) {
+function Onizleme({ h, gizli }: { h: Hal; gizli?: boolean }) {
   const kap = useRef<HTMLDivElement>(null), kutu = useRef<HTMLDivElement>(null), video = cihaz.cekim.video;
   useEffect(() => { const k = kap.current!; k.prepend(video); void video.play().catch(() => null); return () => video.remove(); }, [video]);
   // Yayına giden yer çerçeveyle gösterilir
-  useEffect(() => { let z = 0; const ciz = () => { z = requestAnimationFrame(ciz); const k = cihaz.cekim.kadraj, o = kutu.current, W = video.videoWidth, H = video.videoHeight; if (kap.current && W) kap.current.style.aspectRatio = `${W} / ${H}`; if (!o) return; o.hidden = !k || !W; if (k && W) Object.assign(o.style, { left: `${(k.x / W) * 100}%`, top: `${(k.y / H) * 100}%`, width: `${(k.s / W) * 100}%`, height: `${(k.s / H) * 100}%` }); }; ciz(); return () => cancelAnimationFrame(z); }, [video]);
+  useEffect(() => { let z = 0; const ciz = () => { z = requestAnimationFrame(ciz); const k = cihaz.cekim.kadraj, o = kutu.current, W = video.videoWidth, H = video.videoHeight; if (kap.current && W) { kap.current.style.aspectRatio = `${W} / ${H}`; kap.current.style.setProperty('--o', String(W / H)); } if (!o) return; o.hidden = !k || !W; if (k && W) Object.assign(o.style, { left: `${(k.x / W) * 100}%`, top: `${(k.y / H) * 100}%`, width: `${(k.s / W) * 100}%`, height: `${(k.s / H) * 100}%` }); }; ciz(); return () => cancelAnimationFrame(z); }, [video]);
   const oyuncu = h.rol === 'oyuncu', dokun = (e: PointerEvent<HTMLDivElement>) => { if (!oyuncu) return; const r = kap.current!.getBoundingClientRect(); cihaz.yerKoy([Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]); };
   return <div className={`ka-goruntu ${h.yayinda ? 'is-yayin' : ''}`} ref={kap} onPointerUp={dokun}>
-    <div className="ka-kadraj" ref={kutu} hidden />{oyuncu && <i className="ka-yer" style={{ left: `${h.yer[0] * 100}%`, top: `${h.yer[1] * 100}%` }} aria-hidden="true" />}{h.dinleniyor && <p>Kamera dinleniyor</p>}
+    <div className="ka-kadraj" ref={kutu} hidden />{h.cift && !gizli && <><span className="ka-taraf">{h.secim.yon === 'on' ? 'Ön kamera' : 'Arka kamera'}</span><button type="button" className="ka-cevir" aria-busy={h.ceviriyor} onPointerUp={(e) => e.stopPropagation()} onClick={() => void cihaz.cevir()}>{h.ceviriyor ? 'Çevriliyor' : 'Kamerayı çevir'}</button></>}{oyuncu && <i className="ka-yer" style={{ left: `${h.yer[0] * 100}%`, top: `${h.yer[1] * 100}%` }} aria-hidden="true" />}{h.dinleniyor && !h.ceviriyor && <p>Kamera dinleniyor</p>}
   </div>;
 }
 
@@ -72,13 +72,13 @@ function Hazir({ h }: { h: Hal }) {
   return <main className={`ka-sayfa ${h.kim}`}>
     <header className={`ka-durum ${d.sinif}`} role="status"><b>{h.yayinda && <i aria-hidden="true" />}{d.ad}</b><p>{d.alt}</p>{cihaz.gomulu && <button type="button" className="ka-tamam" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Tamam</button>}</header>
     {h.hata && <p className="ka-hata" role="alert">{h.hata}</p>}
+    {h.not && <p className="ka-not" role="status">{h.not}</p>}
     {!h.yalnizSes && <Onizleme h={h} />}
     <SesBolumu h={h} />
     {h.rol === 'oyuncu' && !h.yalnizSes && <p className="ka-bilgi">{!algiVar() ? 'Kişi algılama bu panelde kurulu değil. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : c.cihazTakibi ? 'Bu cihazın kendi takibi (Center Stage) açık; uygulamanın takibi karışmıyor.' : c.yuk >= 2 ? 'Cihaz zorlandığı için takip durdu, geniş görüntü gidiyor. Rahatlayınca geri açılır.' : !h.takip ? 'Takip kapalı. Oyuncunun atış yaptığı yere dokun, o yerin çevresi yayınlanır.' : 'Oyuncunun atış yaptığı yere dokun. En iyi görüntü için oyuncu ortada dursun.'}</p>}
     <section className="ka-ayar">
       <Secenek<Taraf> ad="Kimin kamerası" deger={h.kim} secenekler={[['ferhat', AD.ferhat], ['volkan', AD.volkan]]} sec={(v) => void cihaz.gorev(v, h.rol)} />
       <Secenek<KamRol> ad="Ne çekiyor" deger={h.rol} secenekler={[['oyuncu', 'Oyuncu'], ['tahta', 'Tahta']]} sec={(v) => void cihaz.gorev(h.kim, v)} />
-      {tel && <Secenek<'on' | 'arka'> ad="Kamera" deger={h.secim.yon} secenekler={[['arka', 'Arka'], ['on', 'Ön']]} sec={(yon) => void cihaz.kameraSec({ yon })} />}
       {!tel && h.aygitlar.length > 1 && <fieldset className="ka-sec is-aygit"><legend>Hangi kamera</legend><div>{h.aygitlar.map((a) => <button key={a.id} type="button" aria-pressed={a.id === h.secim.aygit} disabled={h.mesgul} onClick={() => void cihaz.kameraSec({ aygit: a.id })}>{a.ad}</button>)}</div></fieldset>}
       {tel && h.aygitlar.length > 2 && <label className="ka-liste"><span>Başka mercek</span><select value={h.secim.aygit ?? ''} onChange={(e) => void cihaz.kameraSec({ aygit: e.target.value })}>{!h.aygitlar.some((a) => a.id === h.secim.aygit) && <option value="">Seç</option>}{h.aygitlar.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</select></label>}
       {h.rol === 'oyuncu' && !h.yalnizSes && <label className="ka-tik"><input type="checkbox" checked={h.takip} onChange={(e) => void cihaz.takipKoy(e.target.checked)} /><span>Atan oyuncuyu takip et</span></label>}

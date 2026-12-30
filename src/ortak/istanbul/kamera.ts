@@ -21,9 +21,9 @@ export type KamIsleri =
   | { t: 'kam-gorev'; id: number; kim: Taraf; rol: KamRol } | { t: 'kam-kaldir'; id: number } | { t: 'kam-yer'; ayni: boolean };
 
 /** İzleyenin sunucuya sorduğu işler; k: davet kodu ve b: izleyici (seyirci) ya da b: bilet (oyuncu) isteğe sonradan eklenir */
-export type KamSoru = { is: 'bak' } | { is: 'baglan'; iz: string } | { is: 'cevap'; o: string; sdp: string } | { is: 'birak'; o: string } | /** görüntü bozuk ya da dondu: kamera kendini onarsın */ { is: 'tazele'; iz: string } | /** yalnız oyuncu: kendi sesini kapatır ya da açar */ { is: 'sessiz'; v: boolean; kim?: Taraf };
+export type KamSoru = { is: 'bak' } | { is: 'baglan'; iz: string } | { is: 'cevap'; o: string; sdp: string } | { is: 'birak'; o: string } | /** görüntü bozuk ya da dondu: kamera kendini onarsın */ { is: 'tazele'; iz: string } | /** yalnız oyuncu: kendi sesini kapatır ya da açar */ { is: 'sessiz'; v: boolean; kim?: Taraf } | /** yalnız oyuncu, yalnız kendi cihazı: ön ya da arka kameraya geçer */ { is: 'cevir'; id: number; yon: 'on' | 'arka' };
 /** kod: HTTP durumu (200 iyi) */
-export type KamCevap = { kod: number; hata?: string; neden?: string; l?: KamYayin[]; ayni?: boolean; /** yayındaki sesler; oyuncuya kendi sesi verilmez */ s?: SesYayin[]; /** yalnız oyuncuya */ ses?: SesBen; /** kamera sayfasının kökeni */ adres?: string; o?: string; sdp?: string; ice?: { urls: string[]; username?: string; credential?: string }[]; ok?: boolean };
+export type KamCevap = { kod: number; hata?: string; neden?: string; l?: KamYayin[]; ayni?: boolean; /** yayındaki sesler; oyuncuya kendi sesi verilmez */ s?: SesYayin[]; /** yalnız oyuncuya */ ses?: SesBen; /** yalnız oyuncuya: kendi açık cihazlarından çevrilebilenler ve şu anki tarafları */ c?: { id: number; yon: 'on' | 'arka' }[]; /** kamera sayfasının kökeni */ adres?: string; o?: string; sdp?: string; ice?: { urls: string[]; username?: string; credential?: string }[]; ok?: boolean };
 
 export const KAM = {
   /** bir cihaz bu kadar ses vermediyse listede "kapalı" görünür */ sessiz: 45_000,

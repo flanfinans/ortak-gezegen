@@ -10,13 +10,15 @@ import { algiAraligi, Kademe, type Yuk } from './kademe';
 import { kisiKur, Takipci, type Kadraj } from './takip';
 import { YirtikBakici } from './yirtik';
 
-export type Secim = { /** belirli bir kamera (deviceId); yoksa yön */ aygit: string | null; yon: 'on' | 'arka' };
+/** Telefonun ön ya da arka kamerası */
+export type Yon = 'on' | 'arka';
+export type Secim = { /** belirli bir kamera (deviceId); yoksa yön */ aygit: string | null; yon: Yon };
 export type Aygit = { id: string; ad: string };
 type Yuzlu = MediaTrackSettings & { faceFraming?: boolean };
 /** ms: görüntü bu kadar süre bit bit aynı kalırsa kamera gitmiştir (gerçek kamerada her karede ufak fark olur) · yeni takılan kameranın uyanma payı · tarayıcı kamerayı bu sürede açamazsa vazgeçilir */
-const DONUK = 4_000, UYANMA = 12_000, ACILIS = 25_000, GOZ = { en: 96, boy: 54, ara: 500 };
+const DONUK = 4_000, UYANMA = 12_000, ACILIS = 25_000, /** kamera çevrilirken */ CEVIR = 5_000, GOZ = { en: 96, boy: 54, ara: 500 };
 const kapat = (a: MediaStream | null) => { for (const t of a?.getTracks() ?? []) t.stop(); };
-const sureli = (p: Promise<MediaStream>) => new Promise<MediaStream>((coz, red) => { let gec = false; const z = setTimeout(() => { gec = true; red(new DOMException('kamera cevap vermedi', 'TimeoutError')); }, ACILIS); p.then((a) => { clearTimeout(z); if (gec) kapat(a); else coz(a); }, (e) => { clearTimeout(z); red(e); }); });
+const sureli = (p: Promise<MediaStream>, sure = ACILIS) => new Promise<MediaStream>((coz, red) => { let gec = false; const z = setTimeout(() => { gec = true; red(new DOMException('kamera cevap vermedi', 'TimeoutError')); }, sure); p.then((a) => { clearTimeout(z); if (gec) kapat(a); else coz(a); }, (e) => { clearTimeout(z); red(e); }); });
 export const kameraAdi = (ad: string) => ad.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim();
 
 export class Cekim {
@@ -39,18 +41,35 @@ export class Cekim {
   /** Kişi algılanıyor mu */
   private get algilar() { return this.kesiyor && this.takip && !this.cihazTakibi && this.yuk < 2 && !!this.algi && !this.algi.bitti; }
   get izliyor() { return this.algilar && !!this.takipci?.izliyor; }
+  /** Açık olan ön kamera mı, arka mı; bilinmiyorsa null */
+  get yon(): Yon | null { const y = this.ham?.getSettings().facingMode; return y === 'user' ? 'on' : y === 'environment' ? 'arka' : null; }
+  /** Cihazın hem ön hem arka kamerası var mı */
+  async cift() {
+    const l = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput'), y = l.map((d) => (d as InputDeviceInfo).getCapabilities?.().facingMode?.[0]);
+    return l.length > 1 && (y.some((x) => !x) || new Set(y).size > 1);
+  }
+  /** Kamera çevriliyor: yenisinin ilk karesine kadar izleyenlerde son kare durur; yayın kesilmez, bağlantı yenilenmez */
+  private bekleten = false; private sonBekleten = 0;
+  private beklet() {
+    const v = this.video, c = this.tuval; if (this.bekleten || !this.akiyor || !v.videoWidth) return;
+    if (this.kesiyor) void this.cikis; else { c.width = Math.round(v.videoWidth / this.kucult); c.height = Math.round(v.videoHeight / this.kucult); c.getContext('2d', { alpha: false })!.drawImage(v, 0, 0, c.width, c.height); this.kesik = c.captureStream().getVideoTracks()[0]; }
+    this.bekleten = true;
+  }
+  /** Yeni açılan kameradan ilk kare geldi mi */
+  async geldi(sure: number) { for (const t = performance.now(); performance.now() - t < sure; ) { if (this.acik && this.sonKare >= 0) return true; await new Promise((r) => setTimeout(r, 40)); } return false; }
   /** Yayına verilecek görüntü */
   get cikis(): MediaStreamTrack | null {
+    if (this.bekleten) return this.kesik;
     if (!this.akiyor) return null; if (!this.kesiyor) return this.ham; if (!this.kesik || this.kesik.readyState !== 'live') { this.kesik = this.tuval.captureStream().getVideoTracks()[0]; try { this.kesik.contentHint = 'motion'; } catch { /* eski tarayıcı */ } } return this.kesik;
   }
   /** Kameranın görüntüsü olduğu gibi gidiyorsa kaç kat küçültülecek (kesilen görüntü zaten istenen boyda çizilir) */
   get kucult() { const v = this.video; return this.kesiyor || !v.videoWidth ? 1 : Math.max(1, Math.min(v.videoWidth, v.videoHeight) / this.kenar); }
   /** geri: kopan kamera yeniden açılıyor */
-  /** mik: ilk açılışta mikrofon da istenir (tek izin penceresi). Ses ayrı verilir; mikrofon açılamazsa kamera yine açılır */
-  async ac(s: Secim, geri = false, mik: { istek: MediaTrackConstraints; al: (t: MediaStreamTrack) => void } | null = null) {
+  /** mik: ilk açılışta mikrofon da istenir (tek izin penceresi). Ses ayrı verilir; mikrofon açılamazsa kamera yine açılır · cevir: ön ile arka arasında geçiliyor, tam istenen taraf açılır ya da hiç açılmaz */
+  async ac(s: Secim, geri = false, mik: { istek: MediaTrackConstraints; al: (t: MediaStreamTrack) => void } | null = null, cevir = false) {
     // En çok 720p: 1080p çekmek telefonu ısıtıyor ve akışı bozuyordu
-    const oyuncu = this.rol === 'oyuncu', kip = s.aygit ? { deviceId: { exact: s.aygit } } : { facingMode: { ideal: s.yon === 'on' ? 'user' : 'environment' } };
-    this.birak(); const n = this.nesil, video = { ...kip, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, iste = (audio: false | MediaTrackConstraints) => sureli(navigator.mediaDevices.getUserMedia({ audio, video }));
+    const oyuncu = this.rol === 'oyuncu', yuz = s.yon === 'on' ? 'user' : 'environment', kip = s.aygit ? { deviceId: { exact: s.aygit } } : { facingMode: cevir ? { exact: yuz } : { ideal: yuz } };
+    if (cevir) this.beklet(); this.birak(); /* telefon iki kamerayı birden açamaz: önce eskisi kapanır */ const n = this.nesil, video = { ...kip, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, iste = (audio: false | MediaTrackConstraints) => sureli(navigator.mediaDevices.getUserMedia({ audio, video }), cevir ? CEVIR : ACILIS);
     const akis = await (mik ? iste(mik.istek).catch((e: Error) => { if (e.name === 'TimeoutError') throw e; return iste(false); }) : iste(false)); for (const t of akis.getAudioTracks()) { akis.removeTrack(t); if (mik && n === this.nesil) mik.al(t); else t.stop(); }
     if (n !== this.nesil) { kapat(akis); throw new DOMException('başka kamera istendi', 'AbortError'); }
     this.akis = akis; this.kanitli = !geri; this.oynadi = 0; this.iz = null; this.yirtikci.sifirla(geri); this.yirtik = false; this.sonKare = -1; this.sonGoz = this.sonDegisim = performance.now(); const t = akis.getVideoTracks()[0]; try { t.contentHint = oyuncu ? 'motion' : 'detail'; } catch { /* eski tarayıcı */ }
@@ -61,7 +80,9 @@ export class Cekim {
   private async kendiTakibi(t: MediaStreamTrack) {
     const acikMi = () => (t.getSettings() as Yuzlu).faceFraming === true; if (acikMi()) await t.applyConstraints({ advanced: [{ faceFraming: false } as MediaTrackConstraintSet] }).catch(() => null); this.cihazTakibi = acikMi();
   }
-  birak() { this.nesil++; kapat(this.akis); this.akis = null; this.video.srcObject = null; this.takipci = null; this.kadraj = null; this.kesik?.stop(); this.kesik = null; }
+  birak() { this.nesil++; kapat(this.akis); this.akis = null; this.video.srcObject = null; this.takipci = null; this.kadraj = null; if (!this.bekleten) { this.kesik?.stop(); this.kesik = null; } }
+  /** Çevirme olmadı, eski kamera da açılamadı */
+  vazgec() { this.bekleten = false; this.birak(); }
   yerKoy(yer: [number, number]) { this.yer = yer; this.takipci?.yerKoy(yer); }
   /** Kodlayıcının söylediği: işlemci yetmiyor */
   zorlandi(cpu: boolean) { this.cpu = cpu; }
@@ -101,12 +122,12 @@ export class Cekim {
 
   /** Sayacın her vuruşunda (saniyede 60) ve her yeni karede: yeni kare yoksa iş yapılmaz */
   vur(t: number) {
-    this.calisiyor = true; if (this.acik) this.bak(t); if (!this.acik || this.video.readyState < 2) return; const v = this.video, W = v.videoWidth, H = v.videoHeight; if (!W || !H) return; this.kareSor();
+    this.calisiyor = true; if (this.bekleten && t - this.sonBekleten > 150) { this.sonBekleten = t; this.tuval.getContext('2d', { alpha: false })!.drawImage(this.tuval, 0, 0); } if (this.acik) this.bak(t); if (!this.acik || this.video.readyState < 2) return; const v = this.video, W = v.videoWidth, H = v.videoHeight; if (!W || !H) return; this.kareSor();
     // Telefon uyanırken ya da sekme geri gelirken video durmuş olabilir
     if (v.paused) void v.play().catch(() => null);
     if (!this.sonOlcum) { this.sonOlcum = t; this.kareler = 0; }
     if (t - this.sonOlcum >= 2_000) { this.fps = (this.kareler * 1000) / (t - this.sonOlcum); this.kareler = 0; this.sonOlcum = t; this.taban = Math.max(this.taban, this.fps); /* loş yerde kamera kendiliğinden yavaş çeker: bu zorlanma sayılmaz */ const once = this.yuk; if (this.rol === 'oyuncu') this.yuk = this.kademe.olc({ t, fps: this.fps, istenen: Math.min(this.taban, 30), algi: this.algilar && this.sirada ? this.algiSure : 0, cpu: this.cpu }); if (once !== this.yuk) { if (this.yuk >= 2) this.takipci?.birak(); if (this.yuk === 3) this.takipci = null; this.degisti(); } }
-    if (v.currentTime === this.sonKare) return; this.sonKare = v.currentTime; this.kareler++; if (!this.kesiyor) { this.kadraj = null; return; } if (!this.sirada && ++this.atla % 2) return;   // sırası değil: yarı hız
+    if (v.currentTime === this.sonKare) return; this.sonKare = v.currentTime; this.kareler++; if (this.bekleten) { this.bekleten = false; if (!this.kesiyor) { this.kesik?.stop(); this.kesik = null; } this.degisti(); } if (!this.kesiyor) { this.kadraj = null; return; } if (!this.sirada && ++this.atla % 2) return;   // sırası değil: yarı hız
     if (this.takip && !this.cihazTakibi && this.sirada) this.algiAc();
     if (!this.takipci || this.takipci.W !== W || this.takipci.H !== H) this.takipci = new Takipci(W, H, this.yer);
     if (!this.algilar || !this.sirada) { if (this.takipci.izliyor) this.takipci.birak(); }
@@ -114,7 +135,7 @@ export class Cekim {
       this.sonAlgi = t; const o = 640 / Math.max(W, H), k = this.kucuk, en = Math.round(W * o), boy = Math.round(H * o); if (k.width !== en || k.height !== boy) { k.width = en; k.height = boy; }
       k.getContext('2d')!.drawImage(v, 0, 0, en, boy); this.algi!.bul(k, t);
     }
-    const c = this.tuval; if (c.width !== this.kenar) c.width = c.height = this.kenar;
+    const c = this.tuval; if (c.width !== this.kenar || c.height !== this.kenar) c.width = c.height = this.kenar;
     const q = (this.kadraj = this.takipci.kare(t)); c.getContext('2d', { alpha: false })!.drawImage(v, q.x, q.y, q.s, q.s, 0, 0, c.width, c.height);
   }
 }

@@ -5,6 +5,6 @@
 .ks-v.is-gizli { opacity: 0; pointer-events: none; }
 /* "Canlı · 12 izliyor": görüntünün köşesinde; kamera yokken kendi satırında (izle.css) */
 .canli { display: flex; align-items: center; gap: .55em; margin: 0; font: 600 13px/1.2 "Avenir Next", system-ui, sans-serif; color: #f3f1ea; white-space: nowrap; font-variant-numeric: tabular-nums; } .canli b { display: flex; align-items: center; gap: .4em; font-weight: 700; } .canli b::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: #e5483d; }
-.ks > .canli { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 5px 9px !important; border-radius: 8px; background: rgb(8 13 18 / .78); }
+.ks > .canli { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 5px 9px !important; border-radius: 8px; background: rgb(8 13 18 / .78); } @media (max-aspect-ratio: 1/1) { .ks > .canli { left: auto; right: 10px; } /* dik telefonda solda bu cihazın "yayında" işareti durur */ }
 .ks .ks-oynat { position: absolute; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); min-height: 46px; padding: 0 20px; border: 0; border-radius: 10px; background: #f3f1ea; color: #0b1117; font: 700 16px/1 "Avenir Next", system-ui, sans-serif; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ks-v { transition: none; } }
