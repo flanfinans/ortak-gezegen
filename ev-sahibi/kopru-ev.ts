@@ -30,6 +30,7 @@
 import { ISLEMLER, KOPRU_KANAL, KOPRU_PROTOKOL, PANEL_DUZENI, type DurumDTO, type EvBilgi, type Islem } from './kopruTipleri';
 import { CERCEVE_CSP as CSP } from './cerceve';
 import { ekranOkunabilir, ekranOkuyucu } from './ekran-oku';
+import { ikinciKamera, kameraSirala } from './kamera-aday';
 
 export type EvAyar = {
   /** Modülün yayın adresi, sonu "/" ile (ör. https://flanfinans.github.io/ortak-gezegen/) */
@@ -53,7 +54,7 @@ export type EvAyar = {
   yerelOku(): Record<string, string>;
   yerelYaz(anahtar: string, deger: string | null): void;
   /** İzinli bir işlemi ev sahibinin sunucusuna iletir; hata metniyle reddeder */
-  islem(islem: 'tahta-yaz' | Exclude<Islem, 'surum-bak' | 'surum-gec' | 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak' | 'kamera-ac'>, veri: Record<string, unknown>): Promise<unknown>;
+  islem(islem: 'tahta-yaz' | Exclude<Islem, 'surum-bak' | 'surum-gec' | 'yerel-yaz' | 'varlik' | 'ekran' | 'ekran-oku' | 'izleyici-paylas' | 'plan-paylas' | 'davetiye-indir' | 'sokak' | 'kamera-ac' | 'kamera-durum'>, veri: Record<string, unknown>): Promise<unknown>;
   /** Modül "Dünyaya dön" dedi */
   kapat(): void;
   /** Yükleme durumu (ekranda gösterilir): 'yukleniyor' | 'hazir' | 'hata' */
@@ -84,11 +85,11 @@ export const ISTANBUL = { enlemAz: 40.75, enlemCok: 41.65, boylamAz: 27.9, boyla
 const AUTODARTS_ADRESI = 'https://play.autodarts.com/';
 /** "İstanbul Dart Skoru" eklentisi (eklenti/kimlik.json). Panelin adresi eklentide yazılıysa cevap verir, değilse sessiz kalır */
 const EKLENTI_KIMLIGI = 'dacpaolninmbmkdoafleinlnolkibolo', EKLENTI_SURESI = 2500;
-type EklentiYolu = { sendMessage?: (kimlik: string, m: unknown, f: (v?: { acildi?: unknown }) => void) => void; lastError?: unknown };
-/** Bu bilgisayardaki eklentiden açık Autodarts sekmesini öne getirmesini, yoksa açmasını ister. Eklenti yoksa false */
-const eklentidenIste = (): Promise<boolean> => new Promise((r) => {
-  const c = (window as unknown as { chrome?: { runtime?: EklentiYolu } }).chrome?.runtime; if (typeof c?.sendMessage !== 'function') { r(false); return; } const z = setTimeout(() => r(false), EKLENTI_SURESI);
-  try { c.sendMessage(EKLENTI_KIMLIGI, { t: 'autodarts' }, (v) => { void c.lastError; clearTimeout(z); r(v?.acildi === true); }); } catch { clearTimeout(z); r(false); }
+type EklentiYolu = { sendMessage?: (kimlik: string, m: unknown, f: (v?: { acildi?: unknown; arkada?: unknown }) => void) => void; lastError?: unknown };
+/** Bu bilgisayardaki eklentiden açık Autodarts sekmesini öne getirmesini, yoksa açmasını ister. Eklenti yoksa null */
+const eklentidenIste = (arkada = false): Promise<{ arkada: boolean } | null> => new Promise((r) => {
+  const c = (window as unknown as { chrome?: { runtime?: EklentiYolu } }).chrome?.runtime; if (typeof c?.sendMessage !== 'function') { r(null); return; } const z = setTimeout(() => r(null), EKLENTI_SURESI);
+  try { c.sendMessage(EKLENTI_KIMLIGI, { t: 'autodarts', ...(arkada ? { arkada: true } : {}) }, (v) => { void c.lastError; clearTimeout(z); r(v?.acildi === true ? { arkada: v.arkada === true } : null); }); } catch { clearTimeout(z); r(null); }
 });
 /** Google Sokak Görünümü'nün anahtarsız resmî bağlantısı; sayılar geçersizse null */
 export function sokakAdresi(enlem: unknown, boylam: unknown): string | null {
@@ -296,9 +297,9 @@ export function ortakGezegenAc(a: EvAyar) {
     k.style.cssText = 'position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:flex;gap:8px;padding:10px;border-radius:14px;background:#15242f;font:600 16px system-ui,sans-serif'; b.textContent = yazi; b.style.cssText = 'padding:12px 16px;border-radius:9px;background:#e0a11b;color:#15242f;text-decoration:none'; x.type = 'button'; x.textContent = 'Vazgeç'; x.style.cssText = 'padding:12px;border:0;background:none;color:#fff;font:inherit';
     const kapa = () => { k.remove(); if (sokakKarti === k) sokakKarti = null; }; b.addEventListener('click', () => setTimeout(kapa, 0)); x.addEventListener('click', kapa); k.append(b, x); a.kap.appendChild(k); sokakKarti = k; return { acildi: false };
   };
-  /** Autodarts: önce eklenti (açık sekmeyi öne getirir), yoksa yeni sekme. Tarayıcı sekmeyi engellerse bunu söyler */
+  /** Autodarts: önce eklenti (açık sekmeyi öne getirir; arkada istenirse hiçbir şeyi öne getirmeden açar), yoksa yeni sekme. Tarayıcı sekmeyi engellerse bunu söyler */
   const autodartsAc = async (v: Record<string, unknown>) => {
-    if (await eklentidenIste()) { sokakKarti?.remove(); sokakKarti = null; return { acildi: true, eklenti: true }; } if (v.yalniz === 'eklenti') return { acildi: false };
+    const e = await eklentidenIste(v.arkada === true); if (e) { sokakKarti?.remove(); sokakKarti = null; return { acildi: true, eklenti: true, ...(e.arkada ? { arkada: true } : {}) }; } if (v.yalniz === 'eklenti') return { acildi: false };
     if (navigator.userActivation?.isActive !== false) { const w = window.open(AUTODARTS_ADRESI, '_blank'); if (w) { try { w.opener = null; } catch { /* sayfa açıldı, gerisi önemli değil */ } sokakKarti?.remove(); sokakKarti = null; return { acildi: true }; } }
     return v.kart === false ? { acildi: false } : disariAc(AUTODARTS_ADRESI, 'Autodarts’ı aç', true);
   };
@@ -306,14 +307,14 @@ export function ortakGezegenAc(a: EvAyar) {
   /** Kamera sayfası: adresini modül veremez, panelin sunucusunun son cevabından bilinir */
   let kameraAdresi = '';
   const kameraAc = (v: Record<string, unknown>) => {
-    if (v.kod !== undefined && !/^[0-9a-f]{32}$/.test(String(v.kod))) throw new Error('Kod geçersiz.'); if (a.kameraSayfasi && (!kameraAdresi || kameraAdresi === location.origin)) return kamGoster(v.kod as string | undefined);
+    if (v.kod !== undefined && !/^[0-9a-f]{32}$/.test(String(v.kod))) throw new Error('Kod geçersiz.'); if (a.kameraSayfasi && (!kameraAdresi || kameraAdresi === location.origin)) return v.oto === true && v.kod ? kamOto(v.kod as string) : kamGoster(v.kod as string | undefined);
     if (!kameraAdresi) throw new Error('Kamera sunucusuna ulaşılamadı.');
     return disariAc(`${kameraAdresi}/izle/kamera${v.kod ? `#${v.kod}` : ''}`, 'Kamera sayfasını aç');
   };
 
   // --- bu cihazın kamerası oyunun içinde. Kamerayı açan, yayını yapan ve "YAYINDA" işaretini çizen, panelin kendi kamera sayfasıdır; burada yalnız
   // yeri ve boyu verilir. Modülün çerçevesi yalıtılmıştır: bu çerçeveye ulaşamaz, kamera izni ona geçmez. Oyundan çıkınca kamera da kapanır.
-  type Kam = { f: HTMLIFrameElement; /** gösterilecek bir şey var: kamera açık, yayında ya da izin bekliyor */ gor: boolean; mac: boolean; /** tanıtılmamış: küçülünce kaldırılır */ yok: boolean };
+  type Kam = { f: HTMLIFrameElement; /** gösterilecek bir şey var: kamera açık, yayında ya da izin bekliyor */ gor: boolean; mac: boolean; /** tanıtılmamış: küçülünce kaldırılır */ yok: boolean; /** kendiliğinden tanıtılıyor */ oto: boolean; /** sayfanın bildirdiği hal */ d: Record<string, unknown> | null };
   let kamlar: Kam[] = [], buyuk: Kam | null = null; const perde = document.createElement('div'); perde.style.cssText = 'position:absolute;inset:0;z-index:6;background:rgba(5,8,12,.72)'; perde.addEventListener('click', () => kamKucult());
   /** Bu tarayıcıda tanıtılmış kamera sayısı (kamera sayfası kendi yuvalarını böyle işaretler; en çok iki) */
   const kamSayisi = () => { try { return ['kam1', 'kam2'].filter((k) => localStorage.getItem(k) === '1').length; } catch { return 0; } };
@@ -327,8 +328,8 @@ export function ortakGezegenAc(a: EvAyar) {
     if (buyuk) { if (!perde.isConnected) a.kap.appendChild(perde); buyuk.f.tabIndex = 0; buyuk.f.setAttribute('aria-hidden', 'false'); } else perde.remove();
   };
   const kamSil = (k: Kam) => { kamlar = kamlar.filter((x) => x !== k); if (buyuk === k) buyuk = null; k.f.remove(); kamYer(); };
-  const kamKur = (kod?: string) => {
-    const f = document.createElement('iframe'), k: Kam = { f, gor: false, mac: false, yok: false }; f.setAttribute('allow', 'camera; screen-wake-lock'); f.title = 'Bu cihazın kamerası'; f.src = `${a.kameraSayfasi}${kod ? `#${kod}` : ''}`; kamlar.push(k); if (kod) buyuk = k; kamYer(); a.kap.appendChild(f); return k;
+  const kamKur = (kod?: string, oto = false) => {
+    const f = document.createElement('iframe'), k: Kam = { f, gor: false, mac: false, yok: false, oto, d: null }; f.setAttribute('allow', 'camera; screen-wake-lock'); f.title = 'Bu cihazın kamerası'; f.src = `${a.kameraSayfasi}${kod ? `#${kod}${oto ? '.oto' : ''}` : ''}`; kamlar.push(k); if (kod && !oto) buyuk = k; kamYer(); a.kap.appendChild(f); return k;
   };
   /** Tuşla skor girilebilsin diye odak oyuna döner */
   const kamKucult = () => { const k = buyuk; buyuk = null; if (k?.yok) kamSil(k); else kamYer(); cerceve?.focus(); };
@@ -336,13 +337,30 @@ export function ortakGezegenAc(a: EvAyar) {
     for (const k of kamlar.filter((x) => x.yok)) kamSil(k); if (!kod && !kamlar.length) { if (!kamSayisi()) throw new Error('Bu cihaz kamera değil. Önce “Kamera ekle”ye bas.'); kamKur(); }
     if (kod) kamKur(kod); else { buyuk = kamlar[0]; kamYer(); } buyuk?.f.focus(); return { acildi: true };
   };
+  // Takılı kameranın kendiliğinden tanıtılması. Kamerayı seçen ve açan, panelin kamera sayfasıdır; burada yalnız gerekip gerekmediğine bakılır.
+  // Oyuna yalnız "tanıtma kodu gerek", "izin yok", "takılı değil" ve açık olanların hali gider; aygıtların adı gitmez.
+  let kamEngel: { n: 'izin' | 'yok' | 'hata'; an: number } | null = null; const kamElle = () => { try { return ['kam-oto1', 'kam-oto2'].map((k) => localStorage.getItem(k) === '0'); } catch { return [true, true]; } }, kamTakildi = () => { if (kamEngel?.n !== 'izin') kamEngel = null; };
+  if (a.kameraSayfasi) navigator.mediaDevices?.addEventListener?.('devicechange', kamTakildi);
+  const kamOto = (kod: string) => { if (kamlar.some((k) => k.oto && !k.d)) return { acildi: false }; kamKur(kod, true); return { acildi: true }; };
+  const kamDurum = async () => {
+    if (!a.kameraSayfasi || !kamOtoOlur()) return { gerek: null, engel: null, l: [] }; const l = kamlar.filter((k) => !k.yok && k.d).map((k) => k.d!), n = kamSayisi(), [e1, e2] = kamElle(); let gerek: 'ilk' | 'ikinci' | null = null, engel: 'izin' | 'yok' | 'hata' | null = null;
+    if (!kamlar.some((k) => k.oto && !k.d) && !buyuk) {
+      if (kamEngel?.n === 'izin' && (await navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => p.state !== 'denied', () => false))) kamEngel = null; if (kamEngel?.n === 'hata' && Date.now() - kamEngel.an > 15_000) kamEngel = null;
+      const v = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((x) => x.kind === 'videoinput'), adli = v.filter((x) => x.label).map((x) => ({ id: x.deviceId, ad: x.label }));
+      if (n === 0 && !e1) { if (kamEngel) engel = kamEngel.n; else if (adli.length ? kameraSirala(adli).length : v.length) gerek = 'ilk'; else engel = 'yok'; }
+      else if (n === 1 && !e2 && !kamEngel) { let bir: string | null = null; try { bir = localStorage.getItem('kam1-aygit'); if (!adli.some((x) => x.id === bir)) bir = adli.find((x) => kamAdi(x.ad) === localStorage.getItem('kam1-aygit-ad'))?.id ?? null; } catch { /* özel mod */ } if (bir && ikinciKamera(adli, bir)) gerek = 'ikinci'; }
+    }
+    return { gerek, engel, l };
+  };
   /** Oyun açılınca tanıtılmış kameralar sessizce hazır bekler; kamera ancak maç başlayınca açılır */
+  const kamOtoOlur = () => matchMedia('(pointer: fine)').matches && !!navigator.mediaDevices?.enumerateDevices, kamAdi = (ad: string) => ad.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim();
   const kamHazirla = () => { if (a.kameraSayfasi) for (let n = kamlar.length; n < kamSayisi(); n++) kamKur(); };
   /** Maç başladı: kamera sayfası sıradaki yoklamayı beklemesin */
   const kamHaber = () => { for (const k of kamlar) k.f.contentWindow?.postMessage({ kanal: KAM_KANAL, tip: 'bak' }, location.origin); };
   const kamDinle = (e: MessageEvent) => {
-    const k = kamlar.find((x) => x.f.contentWindow === e.source), m = e.data as { kanal?: unknown; hal?: { gor?: unknown; mac?: unknown; yok?: unknown }; iste?: unknown }; if (!k || e.origin !== location.origin || m?.kanal !== KAM_KANAL) return;
-    if (m.hal) { k.gor = m.hal.gor === true; k.mac = m.hal.mac === true; k.yok = m.hal.yok === true; if (k.yok && buyuk !== k) kamSil(k); else kamYer(); }
+    const k = kamlar.find((x) => x.f.contentWindow === e.source), m = e.data as { kanal?: unknown; hal?: { gor?: unknown; mac?: unknown; yok?: unknown; d?: unknown }; oto?: unknown; iste?: unknown }; if (!k || e.origin !== location.origin || m?.kanal !== KAM_KANAL) return;
+    if (m.oto === 'izin' || m.oto === 'yok' || m.oto === 'hata') { if (k.oto) { kamEngel = { n: m.oto, an: Date.now() }; kamSil(k); } return; }
+    if (m.hal) { k.d = m.hal.d && typeof m.hal.d === 'object' ? (m.hal.d as Record<string, unknown>) : null; k.gor = m.hal.gor === true; k.mac = m.hal.mac === true; k.yok = m.hal.yok === true; if (k.yok && buyuk !== k) kamSil(k); else kamYer(); }
     if (m.iste === 'buyuk') { buyuk = k; kamYer(); } else if (m.iste === 'kucuk' && buyuk === k) kamKucult();
   };
   addEventListener('message', kamDinle); addEventListener('resize', kamYer);
@@ -434,7 +452,7 @@ export function ortakGezegenAc(a: EvAyar) {
   };
   const basla = () => {
     // 'varlik' yeteneğini köprü kendisi bildirir (SHA-256 için güvenli bağlam gerekir); diğerleri panelden gelir
-    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', 'autodarts-ac', 'autodarts-getir', ...(okuyucu ? ['ekran-oku'] : []), ...(a.kameraSayfasi ? ['kamera-ic'] : []), ...(a.ev.yetenekler ?? [])])];
+    const yetenekler = [...new Set([...(globalThis.crypto?.subtle ? ['varlik'] : []), 'ekran', 'sokak', 'autodarts-ac', 'autodarts-getir', ...(okuyucu ? ['ekran-oku'] : []), ...(a.kameraSayfasi ? ['kamera-ic', ...(kamOtoOlur() ? ['kamera-oto'] : [])] : []), ...(a.ev.yetenekler ?? [])])];
     gonder({ tip: 'baslat', ev: { ...a.ev, yetenekler, yerel } });
     if (sonDurum) gonder({ tip: 'durum', veri: sonDurum });
   };
@@ -493,6 +511,7 @@ export function ortakGezegenAc(a: EvAyar) {
     if (islem === 'plan-paylas') { const p = planlar.get((m.veri as { id?: unknown }).id as number); cevap(id, true, p ? paylas(p.baglanti, planBaslik(p.saat)) : { yol: 'olmadi' }); return; }
     if (islem === 'davetiye-indir') { try { cevap(id, true, indir(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'sokak') { try { cevap(id, true, sokakAc(m.veri)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
+    if (islem === 'kamera-durum') { kamDurum().then((c) => cevap(id, true, c), () => cevap(id, true, { gerek: null, engel: 'hata', l: [] })); return; }
     if (islem === 'kamera-ac') { try { cevap(id, true, kameraAc((m.veri ?? {}) as Record<string, unknown>)); } catch (err) { cevap(id, false, (err as Error).message); } return; }
     if (islem === 'autodarts-ac') { cevap(id, true, await autodartsAc((m.veri ?? {}) as Record<string, unknown>)); return; }
     if (islem === 'varlik') {
@@ -526,7 +545,7 @@ export function ortakGezegenAc(a: EvAyar) {
     surum: () => (hazir ? surum : ''),
     /** Yeniden dene (hata ekranından) */
     yeniden,
-    birak() { bitti = true; removeEventListener('message', dinle); removeEventListener('message', kamDinle); removeEventListener('resize', kamYer); for (const k of [...kamlar]) kamSil(k); document.removeEventListener('visibilitychange', gorunum); sokakKarti?.remove(); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
+    birak() { bitti = true; removeEventListener('message', dinle); removeEventListener('message', kamDinle); navigator.mediaDevices?.removeEventListener?.('devicechange', kamTakildi); removeEventListener('resize', kamYer); for (const k of [...kamlar]) kamSil(k); document.removeEventListener('visibilitychange', gorunum); sokakKarti?.remove(); void uyanikTut(); if (tamMi()) void document.exitFullscreen?.().catch(() => null); kaldir(); },
   };
 }
 export type OrtakGezegenEv = ReturnType<typeof ortakGezegenAc>;

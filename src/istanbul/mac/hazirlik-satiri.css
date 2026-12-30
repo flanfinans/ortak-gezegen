@@ -1,0 +1,7 @@
+/* "Başlat"tan sonraki kısa satır: Autodarts, kamera, ses, yayın. Skoru ve oyuncuyu kapatmaz, dokunulmaz */
+.hs { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - var(--gok, 40cqh) + 10px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; box-sizing: border-box; width: max-content; max-width: calc(100cqw - 24px); margin: 0; padding: 9px 16px; list-style: none; border-radius: 10px; background: #101a22; color: #f3f1ea; font: 500 15px/1.35 "Avenir Next", system-ui, sans-serif; pointer-events: none; }
+.hs li { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .hs b { font-weight: 700; } .hs span { color: #b4bec5; }
+.hs i { flex: none; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 2px solid #b4bec5; } .hs .is-tamam i { border-color: #58c27d; background: #58c27d; } .hs .is-yok i { border-color: #f0463c; } .hs .is-yok span { color: #ffc9c2; } .hs .is-bekliyor i { animation: hs-yan 1.2s infinite; } @keyframes hs-yan { 50% { opacity: .25; } }
+.mc.is-kamerali > .hs { grid-column: 1; grid-row: 1 / 4; position: relative; left: auto; bottom: auto; transform: none; place-self: end center; max-width: calc(100% - 24px); margin-bottom: 14px; }
+@media (max-aspect-ratio: 1 / 1) { .hs { gap: 3px 12px; padding: 7px 12px; font-size: 13px; } .mc.is-kamerali > .hs { grid-row: 1; margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .hs i { animation: none !important; } }

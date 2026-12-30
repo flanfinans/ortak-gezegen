@@ -4,6 +4,7 @@
  * daha da zorlanırsa kameranın kendi görüntüsü. Yayın kesilmez. Kare yalnız kamera yeni kare verince çizilir: hiçbiri iki kez gitmez.
  */
 import type { KamRol } from '../ortak/istanbul/kamera';
+import { tahtaPuani } from '../../ev-sahibi/kamera-aday';
 import { algilayiciAc, algiVar, type Algilayici } from './algilayici';
 import { algiAraligi, Kademe, type Yuk } from './kademe';
 import { kisiKur, Takipci, type Kadraj } from './takip';
@@ -80,6 +81,8 @@ export class Cekim {
     this.sonDegisim = t; if (!this.kanitli && ++this.oynadi >= 2) { this.kanitli = true; this.degisti(); }
     const p = new Uint8Array(y.buffer), v2 = new Uint8Array(y.length); for (let i = 0, j = 0; i < v2.length; i++, j += 4) v2[i] = (p[j] * 77 + p[j + 1] * 150 + p[j + 2] * 29) >> 8; if (this.yirtikci.bak({ en: GOZ.en, boy: GOZ.boy, v: v2 })) this.yirtik = true;
   }
+  /** Karede dart tahtası görünüyor mu (0–1); ilk tanıtmada iki kameranın görevini ayırmak için */
+  tahtaPuani() { const v = this.video; if (!this.akiyor || !v.videoWidth) return 0; const c = document.createElement('canvas'); c.width = 240; c.height = Math.round((240 * v.videoHeight) / v.videoWidth); const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(v, 0, 0, c.width, c.height); return tahtaPuani({ en: c.width, boy: c.height, v: g.getImageData(0, 0, c.width, c.height).data }); }
   /** Telefonda sayfa arkadayken kamerayı işletim sistemi durdurur; kopma sayılmaz */
   gozdenKacti(t: number) { this.sonGoz = this.sonDegisim = t; }
 

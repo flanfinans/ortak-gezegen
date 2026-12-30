@@ -9,18 +9,25 @@ import { ekIste } from './ekIste';
 /** Panel sayfayı açabiliyor ve burası bilgisayar (telefonda açılan sayfadan skor alınmaz) */
 export const autodartsAcilir = () => kopru.yetenek('autodarts-ac') && matchMedia('(pointer: fine)').matches;
 /** Son açma denemesi: tarayıcı engellediyse maç ekranında büyük düğme durur, açıldıysa sayfanın ses vermesi biraz beklenir */
+/** Eklenti arka planda açabiliyor mu; eski sürümü sayfayı öne getirir, maç ortasında ona bir daha sorulmaz */ let arkadaOlur: boolean | null = null;
 const PAY = { /** yeni açılan sayfanın ilk sesi */ ilk: 20_000, /** daha önce ses vermiş sayfa */ sonra: 6_000 }; let acma: { oldu: boolean; an: number; goruldu?: boolean } | null = null; const dinleyen = new Set<() => void>(), haber = () => { for (const f of dinleyen) f(); };
-const koy = (oldu: boolean) => { acma = { oldu, an: Date.now() }; haber(); if (oldu) for (const ms of [PAY.sonra, PAY.ilk]) setTimeout(haber, ms + 200); }, iste = (v: { yalniz?: 'eklenti'; kart?: boolean }) => kopru.istek('autodarts-ac', v).then((c) => !!c.acildi, () => false);
+const koy = (oldu: boolean) => { acma = { oldu, an: Date.now() }; haber(); if (oldu) for (const ms of [PAY.sonra, PAY.ilk]) setTimeout(haber, ms + 200); }, iste = (v: { yalniz?: 'eklenti'; kart?: boolean; arkada?: boolean }) => kopru.istek('autodarts-ac', v).then((c) => { if (v.arkada) arkadaOlur = c.acildi && !!c.arkada; return !!c.acildi; }, () => false);
 export const acmaDinle = (f: () => void) => { dinleyen.add(f); return () => { dinleyen.delete(f); }; };
 /** Büyük düğme: dokunuşun içinde çağrılır */
 export const autodartsAc = () => { if (autodartsAcilir()) void iste({}).then(koy); };
 /**
- * "Başlat" ve "Süren maç": Autodarts bu bilgisayarda açıksa öne gelir, kapalıysa açılır. Önce bu bilgisayardaki eklentiye sorulur.
- * Eklenti cevap vermezse ortak alana bakılır: sayfa başka bir yerde açıksa ikincisi açılmaz.
+ * "Başlat" ve "Süren maç": Autodarts bu bilgisayarda kapalıysa eklenti onu arka planda açar; oyun önde kalır, açık sayfa öne getirilmez.
+ * Eklenti yoksa sayfa açılmaz (açılsa da skor gelmez, üstelik oyunun önüne geçer): maç ekranında "Autodarts'ı aç" düğmesi durur.
  */
 export async function autodartsSayfasi(): Promise<void> {
-  if (!autodartsAcilir()) return; if (kopru.yetenek('autodarts-getir') && (await iste({ yalniz: 'eklenti' }))) { koy(true); return; }
-  const c = await ekIste({ t: 'oto-bak' }).catch(() => null); if (c?.oto && c.simdi - c.oto.sayfa <= OTO.sessiz) { koy(true); return; } koy(await iste({ kart: false }));
+  if (!autodartsAcilir()) return; if (kopru.yetenek('autodarts-getir') && (await iste({ yalniz: 'eklenti', arkada: true }))) { koy(true); return; }
+  const c = await ekIste({ t: 'oto-bak' }).catch(() => null); koy(!!c?.oto && c.simdi - c.oto.sayfa <= OTO.sessiz);
+}
+/** Maç sürerken sayfa kapandı: arka planda yeniden açılır. Üst üste açılmasın diye aralıklı; maç başına en çok sekiz kez */
+const YENIDEN = { ara: 20_000, enCok: 8 }; let yeniden = { n: 0, son: 0, b: 0 };
+export function sayfayiAcikTut(mac: number, yas: number | null): void {
+  if (yeniden.b !== mac) yeniden = { n: 0, son: 0, b: mac }; if (yas === null || yas <= OTO.sessiz || !autodartsAcilir() || !kopru.yetenek('autodarts-getir') || arkadaOlur === false || yeniden.n >= YENIDEN.enCok || Date.now() - yeniden.son < YENIDEN.ara) return;
+  yeniden.son = Date.now(); yeniden.n++; void iste({ yalniz: 'eklenti', arkada: true }).then((oldu) => { if (oldu) koy(true); });
 }
 /** Bu bilgisayarda sayfa görünmüyor: 'ac' büyük düğme, 'aciliyor' az önce açıldı, null gerek yok */
 export function acmaHali(yas: number | null): 'ac' | 'aciliyor' | null {

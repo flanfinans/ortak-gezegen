@@ -6,5 +6,5 @@ declare const chrome: {
   storage: { local: ChromeAlan; session: ChromeAlan };
   alarms: { get(ad: string): Promise<unknown>; create(ad: string, v: { periodInMinutes: number }): Promise<void>; clear(ad: string): Promise<boolean>; onAlarm: { addListener(f: (a: { name: string }) => void): void } };
   tabs: { sendMessage(tab: number, m: unknown): Promise<unknown>; update(tab: number, v: { autoDiscardable?: boolean; active?: boolean }): Promise<ChromeSekme | undefined>; create(v: { url: string; active: boolean }): Promise<ChromeSekme>; onRemoved: { addListener(f: (tab: number) => void): void } };
-  windows: { update(id: number, v: { focused: boolean }): Promise<unknown>; create(v: { url: string; focused: boolean }): Promise<unknown> };
+  windows: { update(id: number, v: { focused: boolean }): Promise<unknown>; create(v: { url: string; focused: boolean; state?: 'minimized' }): Promise<unknown> };
 };

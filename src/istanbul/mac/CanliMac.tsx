@@ -40,6 +40,12 @@ import { DuzeltKarti, OrtakSerit, SiraKarti } from './OrtakSerit';
 import { kamDuzen } from '../../ortak/istanbul/kamera';
 import { KameraSahnesi, useKameralar } from '../../kamera/Sahne';
 import { Kameralar, kameraVar, oyuncuSor } from './Kameralar';
+import { OTO } from '../../ortak/istanbul/oto';
+import { sayfayiAcikTut } from './AdSerit';
+import { AutodartsOkuma } from './autodarts';
+import { HazirlikSatiri } from './HazirlikSatiri';
+import { kameraMaddeleri, type HazirMadde } from './hazirOlus';
+import { useKamKayit, useYerelKamera } from './yerelKamera';
 import './mac.css';
 import './kamerali.css';
 
@@ -263,6 +269,10 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   const buyukSahne = buyukMu(ilkSahne?.tur) || bitti;
   // —— canlı kamera: atan oyuncunun kameralarına göre düzen. Kamera yoksa ekran aynen eskisi gibidir
   const kSor = useMemo(() => (kameraVar() ? oyuncuSor() : null), []), kam = useKameralar(ortak && om?.durum !== 'birakildi' && !bitti ? kSor : null), duzen = kamDuzen(kam.l, kimdir(d.kazanan ?? d.sira), kam.ayni), kamerali = !!duzen.buyuk && !basAcik && !bitti, [kamAcik, setKamAcik] = useState(false); kamRef.current = kamAcik;
+  // "Başlat"tan sonra: takılı kamera kendiliğinden tanıtılır, Autodarts sayfası arka planda açık tutulur, hazırlık satırı ne eksik olduğunu gösterir. Hiçbiri maçı bekletmez
+  const macta = !!ortak && !izle && !bitti && om?.durum !== 'birakildi', yerelKam = useYerelKamera(ben, macta), kamKayit = useKamKayit(macta), okuma = oto.current instanceof AutodartsOkuma ? oto.current : null, sayfaYasi = okuma?.sayfaYasi ?? null;
+  useEffect(() => { if (!macta || !okuma) return; const f = () => sayfayiAcikTut(d.baslangic, okuma.sayfaYasi); f(); const z = setInterval(f, 1_000); return () => clearInterval(z); }, [macta, okuma, d.baslangic]);
+  const hazirlik: HazirMadde[] = !macta ? [] : [...(ortak!.oto ? [sayfaYasi !== null && sayfaYasi <= OTO.sessiz ? { ad: 'Autodarts', hal: 'tamam' } as const : okuma?.neden === 'eklenti' ? { ad: 'Autodarts', hal: 'yok', not: 'eklentisi bağlı değil' } as const : { ad: 'Autodarts', hal: 'bekliyor' } as const] : []), ...(kSor ? kameraMaddeleri(ben, yerelKam, kamKayit, kam.l.some((x) => x.kim === ben)) : [])];
   useEffect(() => { if (!S) return; S.uyku = kamerali; return () => { S.uyku = false; }; }, [S, kamerali]);
   const sohbetVar = davetVar && buMacin && !!iz.mesaj && (!!iz.davet || iz.b !== null), sohbet = useSohbet({ b: d.baslangic, ek: sohbetVar ? iz.mesaj : null, kalici: !!ortak && ortak.v >= 4, acik: davetVar && !!ortak, skor: [d.skor[kisiNo('ferhat')], d.skor[kisiNo('volkan')]], simdi: () => ortakRef.current?.simdi() ?? Date.now(), onYeni: () => ses.current?.baloncuk() }), sohbetAcik = sohbetVar || sohbet.l.length > 0;
 
@@ -305,6 +315,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         {!ilkSahne && seriti}
         {ortak && om && !ilkSahne && (!seriti || !!om.bek || !!om.duz) && <OrtakSerit o={ortak} m={om} ben={ben} izle={izle} sira={siradaki} uyari={uyari} />}
       </main>
+      {macta && !basAcik && !ilkSahne && <HazirlikSatiri l={hazirlik} />}
       {basAcik && !ilkSahne && !buyukSahne && <MacBasi durum={oyun.durum} baslik={baslik!} bas={bas} legler={legler} ben={ben} hepsi={!izle && hepsiBende} izle={izle} bekleyen={ortak && om && om.kip !== 'tek' && !hepsiBende && !om.gorulme[rakip(ben)] ? rakip(ben) : null} basla={kimdir(d.sira)} onBaslayan={siraOlur ? () => siraVer(digerNo(d.sira)) : undefined} onIs={basYap} onBasla={() => setBasKapali(true)} />}
       {okumaAyagi && <footer className="mc-tuslar is-kapali is-okuma"><p><b>{adOku ? (oto.current?.hal === 'bekliyor' ? 'Autodarts bekleniyor' : 'Skor Autodarts’tan geliyor') : oto.current?.hal === 'seciliyor' ? 'Pencere seçiliyor' : 'Puanlar ekrandan okunuyor'}</b><button type="button" onClick={tuslaGec}>Tuşla gir</button>{oto.current && ayar.kaynak !== 'oto-dene' && !adOku && <button type="button" onClick={() => oto.current?.ayarla()}>Yeniden ayarla</button>}{tahtaVar && !adOku && <button type="button" role="switch" aria-checked={!iz.tahta!.kapali} className={`mc-goster${iz.tahta!.kapali ? '' : iz.tahta!.resim ? ' is-gidiyor' : ' is-acik'}`} onClick={() => iz.tahtaAyar(!iz.tahta!.kapali)}><i />Tahtayı izleyicilere göster</button>}</p></footer>}
       {tuslu && kapali && <footer className="mc-tuslar is-kapali"><p className={kimdir(siradaki)}><Isaret kim={kimdir(siradaki)} buyuk /><b>{om?.kip === 'tek' ? `Puanları ${adi(om.yazan ?? 'ferhat')} giriyor` : `Sıra ${adida(kimdir(siradaki))}`}</b>{geriOlur && !om?.bek && <button type="button" onClick={geri}>{siraSonda ? 'Geri al' : 'Son turumu geri al'}</button>}{siraOlur && <button type="button" onClick={() => setSiraSor(true)}>Sıra yanlış mı?</button>}</p></footer>}

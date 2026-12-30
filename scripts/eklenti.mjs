@@ -37,7 +37,7 @@ export async function eklentiDerle({ cikis, zipYolu, sunucu = SUNUCU, sayfalar =
   const p = paneller ?? (await panelOku());
   const koken = new URL(sunucu).origin, { anahtar } = JSON.parse(await readFile('eklenti/kimlik.json', 'utf8')), surum = /EKLENTI_SURUMU = (\d+)/.exec(await readFile('src/ortak/istanbul/autodarts.ts', 'utf8'))[1];
   const manifest = {
-    manifest_version: 3, name: 'İstanbul Dart Skoru', version: `1.${surum}.0`, description: 'Autodarts sayfasına gelen skoru yalnız okur, İstanbul oyununa yazar.', key: anahtar, minimum_chrome_version: '111',
+    manifest_version: 3, name: 'İstanbul Dart Skoru', version: `1.${surum}.1`, description: 'Autodarts sayfasına gelen skoru yalnız okur, İstanbul oyununa yazar.', key: anahtar, minimum_chrome_version: '111',
     icons: { 16: 'simge-16.png', 48: 'simge-48.png', 128: 'simge-128.png' }, action: { default_popup: 'pencere.html', default_title: 'İstanbul Dart Skoru' },
     permissions: ['storage', 'alarms'], host_permissions: [`${koken}/*`], background: { service_worker: 'arka.js' }, ...(p.length ? { externally_connectable: { matches: p.map((x) => `${x}/*`) } } : {}),
     content_scripts: [{ matches: sayfalar, js: ['sayfa.js'], run_at: 'document_start', world: 'MAIN' }, { matches: sayfalar, js: ['kopru.js'], run_at: 'document_start' }],

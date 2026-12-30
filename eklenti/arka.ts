@@ -3,7 +3,7 @@
  *  - Aynı anda tek istek yoldadır; o sürerken gelenlerin yalnız en yenisi gider. Kare bütün maçı taşıdığı için arada kaybolan önemli değildir.
  *  - Ulaşmazsa kendiliğinden yeniden dener. Yarım dakikada bir "buradayım" der; Autodarts sekmesi kapanınca bunu hemen söyler.
  *  - Skoru alınmayan maçın yalnız nedeni gider (bota karşı, tek kişilik…). Botlu maçın skoru, ancak oyunda "Deneme maçı" açıksa gider.
- *  - Oyunun paneli "Autodarts'ı aç" derse açık sekmeyi öne getirir, yoksa açar. Autodarts'a başka hiçbir şey yapmaz.
+ *  - Oyunun paneli "Autodarts'ı aç" derse açık sekmeyi öne getirir, yoksa açar. "Başlat"ta ise hiçbir şeyi öne getirmez: kapalıysa arka planda açar. Autodarts'a başka hiçbir şey yapmaz.
  *  - Bağlantı kodu yalnız bu tarayıcıda durur ve yalnız maç skoru yazabilir.
  */
 import { EKLENTI_SURUMU, type OtoKare, type OtoNeden, type OtoSoz } from '../src/ortak/istanbul/autodarts';
@@ -55,9 +55,10 @@ async function kapandi() {
 async function sekmeGitti(tab: number) { const o = await oku(); if (!o.sekmeler?.includes(tab)) return; const l = o.sekmeler.filter((x) => x !== tab); await yaz({ sekmeler: l, ...(o.sahip?.tab === tab ? { sahip: null } : {}) }); if (l.length) { await nabiz(); return; } await chrome.alarms.clear(NABIZ); await kapandi(); }
 /** Açık Autodarts sekmesini öne getirir; yoksa açar. Aynı anda iki istek iki sekme açmaz */
 let getiriliyor: Promise<DisCevap> | null = null;
-async function getir(): Promise<DisCevap> {
+async function getir(arkada: boolean): Promise<DisCevap> {
   const o = await oku(), l = [...(o.sekmeler ?? [])].reverse(), s = o.sahip?.tab; if (s !== undefined && l.includes(s)) l.unshift(...l.splice(l.indexOf(s), 1)); const one = async (w: number | undefined) => { if (w !== undefined) await chrome.windows.update(w, { focused: true }).catch(() => null); };
-  for (const t of l) { if (!(await sekmeyeSor(t))) continue; try { await one((await chrome.tabs.update(t, { active: true }))?.windowId); void nabiz(); return { acildi: true }; } catch { /* o arada kapanmış */ } }
+  for (const t of l) { if (!(await sekmeyeSor(t))) continue; if (arkada) { void nabiz(); return { acildi: true, arkada: true }; } try { await one((await chrome.tabs.update(t, { active: true }))?.windowId); void nabiz(); return { acildi: true }; } catch { /* o arada kapanmış */ } }
+  if (arkada) { try { const y = await chrome.tabs.create({ url: __AUTODARTS__, active: false }); return { acildi: y.id !== undefined, yeni: true, arkada: true }; } catch { /* sekme açacak pencere yok (yalnız yüklü uygulama açık): küçültülmüş pencerede açılır */ } try { await chrome.windows.create({ url: __AUTODARTS__, focused: false, state: 'minimized' }); return { acildi: true, yeni: true, arkada: true }; } catch { return { acildi: false }; } }
   try { await one((await chrome.tabs.create({ url: __AUTODARTS__, active: true })).windowId); } catch { try { await chrome.windows.create({ url: __AUTODARTS__, focused: true }); } catch { return { acildi: false }; } } /* yalnız yüklü uygulama penceresi açıksa sekme açacak pencere olmayabilir */
   return { acildi: true, yeni: true };
 }
@@ -87,4 +88,4 @@ chrome.runtime.onMessage.addListener((m: Istek, kim, cevap) => { if (kim.id !== 
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === NABIZ) void nabiz(); });
 chrome.tabs.onRemoved.addListener((t) => void sekmeGitti(t));
 // yalnız manifest'te yazan panel adresi buraya ulaşabilir; tek istek vardır ve cevabı yalnız "açıldı"dır
-chrome.runtime.onMessageExternal.addListener((m, _kim, cevap) => { if ((m as DisIstek | null)?.t !== 'autodarts') return false; getiriliyor ??= getir().finally(() => { getiriliyor = null; }); void getiriliyor.then(cevap, () => cevap({ acildi: false } satisfies DisCevap)); return true; });
+chrome.runtime.onMessageExternal.addListener((m, _kim, cevap) => { if ((m as DisIstek | null)?.t !== 'autodarts') return false; getiriliyor ??= getir((m as DisIstek).arkada === true).finally(() => { getiriliyor = null; }); void getiriliyor.then(cevap, () => cevap({ acildi: false } satisfies DisCevap)); return true; });

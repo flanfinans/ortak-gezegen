@@ -57,7 +57,8 @@ function Hazir({ h }: { h: Hal }) {
       <Secenek<Taraf> ad="Kimin kamerası" deger={h.kim} secenekler={[['ferhat', AD.ferhat], ['volkan', AD.volkan]]} sec={(v) => void cihaz.gorev(v, h.rol)} />
       <Secenek<KamRol> ad="Ne çekiyor" deger={h.rol} secenekler={[['oyuncu', 'Oyuncu'], ['tahta', 'Tahta']]} sec={(v) => void cihaz.gorev(h.kim, v)} />
       {tel && <Secenek<'on' | 'arka'> ad="Kamera" deger={h.secim.yon} secenekler={[['arka', 'Arka'], ['on', 'Ön']]} sec={(yon) => void cihaz.kameraSec({ yon })} />}
-      {h.aygitlar.length > (tel ? 2 : 1) && <label className="ka-liste"><span>{tel ? 'Başka mercek' : 'Kamera'}</span><select value={h.secim.aygit ?? ''} onChange={(e) => void cihaz.kameraSec({ aygit: e.target.value })}>{!h.aygitlar.some((a) => a.id === h.secim.aygit) && <option value="">Seç</option>}{h.aygitlar.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</select></label>}
+      {!tel && h.aygitlar.length > 1 && <fieldset className="ka-sec is-aygit"><legend>Hangi kamera</legend><div>{h.aygitlar.map((a) => <button key={a.id} type="button" aria-pressed={a.id === h.secim.aygit} disabled={h.mesgul} onClick={() => void cihaz.kameraSec({ aygit: a.id })}>{a.ad}</button>)}</div></fieldset>}
+      {tel && h.aygitlar.length > 2 && <label className="ka-liste"><span>Başka mercek</span><select value={h.secim.aygit ?? ''} onChange={(e) => void cihaz.kameraSec({ aygit: e.target.value })}>{!h.aygitlar.some((a) => a.id === h.secim.aygit) && <option value="">Seç</option>}{h.aygitlar.map((a) => <option key={a.id} value={a.id}>{a.ad}</option>)}</select></label>}
       {h.rol === 'oyuncu' && <label className="ka-tik"><input type="checkbox" checked={h.takip} onChange={(e) => void cihaz.takipKoy(e.target.checked)} /><span>Atan oyuncuyu takip et</span></label>}
     </section>
     <footer><button type="button" className={h.durdurdu ? 'is-ana' : ''} onClick={() => void cihaz.durdur(!h.durdurdu)}>{h.durdurdu ? 'Yayına devam et' : 'Yayını durdur'}</button><button type="button" onClick={() => { if (confirm('Bu cihaz kamera listesinden çıkarılsın mı?')) void cihaz.unut(); }}>Bu cihazı çıkar</button></footer>
@@ -68,9 +69,10 @@ function Hazir({ h }: { h: Hal }) {
 const Bos = ({ baslik, children }: { baslik: string; children: ReactNode }) => <main className="ka-bos"><h1>{baslik}</h1>{children}{cihaz.gomulu && <button type="button" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Kapat</button>}</main>;
 function Sayfa() {
   const h = useHal(), kucuk = useKucuk(); useEffect(() => { void cihaz.basla(); }, []);
-  const mac = h.sayfa === 'hazir' && h.mac, yok = h.sayfa === 'yok' || h.sayfa === 'kod' || h.sayfa === 'baska-sekme', gor = h.sayfa === 'dokun' || (h.sayfa === 'hazir' && (!h.dinleniyor || (h.mac && !h.baska) || !!h.hata));
-  useEffect(() => { if (h.sayfa !== 'acilis') cihaz.soyle({ hal: { gor, mac, yok } }); }, [h.sayfa === 'acilis', gor, mac, yok]); useEffect(() => { if (h.sayfa === 'hazir') cihaz.pencereKoy(!kucuk); }, [h.sayfa, kucuk]);
-  if (kucuk) return h.sayfa === 'acilis' || yok ? null : <Isaret h={h} />;
+  const mac = h.sayfa === 'hazir' && h.mac, yok = h.sayfa === 'yok' || (h.sayfa === 'kod' && !cihaz.oto) || h.sayfa === 'baska-sekme', gor = h.sayfa === 'dokun' || (h.sayfa === 'hazir' && (!h.dinleniyor || (h.mac && !h.baska) || !!h.hata));
+  const kamera = h.sayfa === 'dokun' ? 'izin' : cihaz.cekim.akiyor ? 'acik' : h.hata ? 'yok' : 'bekliyor';
+  useEffect(() => { if (h.sayfa !== 'acilis') cihaz.soyle({ hal: { gor, mac, yok, d: { kamera, yayin: h.yayinda, rol: h.rol } } }); }, [h.sayfa === 'acilis', gor, mac, yok, kamera, h.yayinda, h.rol]); useEffect(() => { if (h.sayfa === 'hazir') cihaz.pencereKoy(!kucuk); }, [h.sayfa, kucuk]);
+  if (kucuk) return h.sayfa === 'acilis' || h.sayfa === 'kod' || yok ? null : <Isaret h={h} />;
   const ac = <><button type="button" className="is-ana" disabled={h.mesgul} onClick={() => void cihaz.ac()}>{h.mesgul ? 'Açılıyor' : 'Kamerayı aç'}</button>{h.hata && <p className="ka-hata" role="alert">{h.hata}{cihaz.ayriSayfa && <> <a href={cihaz.ayriSayfa} target="_blank" rel="noopener" onClick={() => cihaz.soyle({ iste: 'kucuk' })}>Ayrı sayfada aç</a></>}</p>}</>;
   if (h.sayfa === 'acilis') return null; if (h.sayfa === 'hazir') return <Hazir h={h} />;
   if (h.sayfa === 'baska-sekme') return <Bos baslik="Kamera zaten açık"><p>Bu bilgisayarın iki kamerası da başka sekmelerde açık. Onlardan birini kullan.</p></Bos>;
