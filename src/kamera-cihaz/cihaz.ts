@@ -8,6 +8,7 @@ import { goproMu, ikinciKamera, kameraPuani, kameraSirala, tahtaHangisi } from '
 import { Cekim, type Aygit, type Secim, type Yon } from './cekim';
 import { Kalite } from './kalite';
 import { OyuncuSesi, type SesCevap, type SesHali } from './ses';
+import { Tutanak } from './tutanak';
 import { Yayin, type HatDurum, type Ice } from './yayin';
 
 type Cevap = { kam?: { kim: Taraf; rol: KamRol; ad: string; ayar: Ayar }; ayni?: boolean; mac?: boolean; yayin?: boolean; baska?: boolean; sinir?: boolean; taniyor?: boolean; sira?: boolean; /** sıra birazdan bu oyuncuya geçecek */ yakin?: boolean; /** izleyenlerin "görüntü bozuk" deme sayısı */ tazele?: number; /** oyundan kaç kez "çevir" dendi, hangi tarafa */ cevir?: [number, Yon | null]; ses?: SesCevap; sz?: string; izleyen?: number; ice?: Ice; sdp?: string; iz?: string; hata?: string; neden?: string };
@@ -210,13 +211,14 @@ export class Cihaz {
     const t = performance.now(), s = this.hal, canli = s.mac && !s.durdurdu; if (s.sayfa !== 'hazir') return; if (!s.yalnizSes) this.gozle(t); this.ses.hazirBekle = telefonMu() && this.cekim.acik; this.ses.vur(t, !s.durdurdu);
     if (canli || !document.hidden) this.cekim.vur(t); else this.cekim.dur();
     const ara = canli ? ARA.canli : t - this.bosta > UZUN ? ARA.uzun : ARA.bos; if (!this.soruyor && t - this.sonSoru >= ara) void this.yokla(t);
+    this.tutanak.vur(t, this.yayin ? this.yayin.bagli : null, this.cekim.akiyor, s.ceviriyor || s.durdurdu || s.yalnizSes || !this.istenen);
     if (this.yayin) { this.koy({ yayinda: this.yayin.bagli && (this.cekim.akiyor || s.ceviriyor), baglaniyor: !this.yayin.bagli }); if (t - this.sonStat > 1_000 && !this.olcuyor) { this.sonStat = t; void this.olc(this.yayin); } }
     if (s.hata === KOPUK && s.dinleniyor && !canli && !this.pencere) this.koy({ hata: null });   // maç bitti: takılı olmayan kamera artık beklenmiyor
     if (canli || this.pencere) this.bosta = t; else if (!s.dinleniyor && this.cekim.acik && t - this.bosta > (this.gomulu ? DINLEN_IC : DINLEN)) { this.koy({ dinleniyor: true }); this.cekim.birak(); if (this.gomulu) void this.kilit?.release().catch(() => null); }   // uzun beklemede kamera kapanır, telefon ısınmaz; maç başlayınca açılır
   }
   /** Saniyede bir: hat ve kodlayıcı rahat mı, kare gidiyor mu. Kalite buna göre iner çıkar; paket kaybolduysa tam kare istenir */
   private async olc(y: Yayin) {
-    this.olcuyor = true; const d = await y.olc().finally(() => { this.olcuyor = false; }); if (!d || y !== this.yayin) return; this.hat = d; const t = performance.now(); this.cekim.zorlandi(d.cpu);
+    this.olcuyor = true; const d = await y.olc().finally(() => { this.olcuyor = false; }); if (!d || y !== this.yayin) return; this.hat = d; const t = performance.now(); this.tutanak.olc(d, t); this.cekim.zorlandi(d.cpu);
     if (d.durgun && this.cekim.akiyor) { this.yayinKapat(); void this.yayinTazele(); return; }   // kamera oynuyor ama hiç kare gitmiyor: kodlayıcı takıldı
     if (d.kayip > 0.02) this.kayipli = t; else if (this.kayipli && t - this.kayipli > 900 && t - this.sonAnahtar > 4_000) { this.kayipli = 0; void this.anahtar(); }
     // İşlemci yetmiyorsa önce takip hafifler (kademe.ts); kalite ancak o da yetmezse iner
@@ -234,7 +236,7 @@ export class Cihaz {
   private async yokla(t: number) {
     this.soruyor = true; this.sonSoru = t;
     try {
-      const y = this.yayin, g = y ? await y.giden() : null, sg = await this.ses.giden(), an = performance.now(), c = await this.sor('bak', { iz: y?.iz ?? null, g, sg });
+      const y = this.yayin, g = y ? await y.giden() : null, sg = await this.ses.giden(), an = performance.now(), kay = this.tutanak.gonder(an), c = await this.sor('bak', { iz: y?.iz ?? null, g, sg, ...(kay ? { t: kay } : {}) });
       if (c.kod === 401) { this.yayinKapat(); this.cekim.birak(); this.unutuldu(); this.koy({ sayfa: 'yok', hata: 'Bu cihaz listeden çıkarıldı.' }); return; }
       if (c.kod === 200) { this.sonIyi = performance.now(); this.isle(c); this.ses.isle(c.ses, an); await this.rolUygula(); } if (this.sonIyi && performance.now() - this.sonIyi > 10_000) this.koy({ baglantiYok: true });
     } catch { if (performance.now() - this.sonIyi > 10_000) this.koy({ baglantiYok: true }); } finally { this.soruyor = false; }
@@ -245,14 +247,14 @@ export class Cihaz {
     this.koy({ kim: k.kim, rol: k.rol, ad: k.ad, ayni: c.ayni === true, mac: c.mac === true, baska: c.baska === true, sinir: c.sinir === true, sira: c.sira === true, izleyen: c.izleyen ?? 0, baglantiYok: false, ...(ilk ? { takip: a.takip !== false, ...(a.yer ? { yer: a.yer } : {}), secim: { ...this.hal.secim, ...(a.yon && !this.yonKayit ? { yon: a.yon } : {}) } } : {}) });
     if (ilk && a.yer) this.cekim.yer = a.yer; if (ilk) this.ciftBildirildi = a.cift === true;
     /* oyundaki Kameralar bölümünden "çevir" dendi */ if (Array.isArray(c.cevir)) { const [n, y] = c.cevir; if (this.cevirNo !== null && n > this.cevirNo && (y === 'on' || y === 'arka')) void this.cevir(y); this.cevirNo = n; }
-    this.istenen = c.yayin === true;
+    this.istenen = c.yayin === true; this.tutanak.macKoy(c.mac === true && typeof c.ses?.b === 'number' ? c.ses.b : null, performance.now());
     const once = this.hedefte, sira = this.sonSira; this.sonSira = c.sira === true; this.hedefte = c.sira === true || c.yakin === true; this.cekim.sirada = this.hedefte || !c.mac;
     if (once !== this.hedefte) void this.hizUygula(); if (this.sonSira && !sira) void this.anahtar();   // sırası geldi: izleyenler hemen net görsün
     if (typeof c.tazele === 'number') { if (this.tazele !== null && c.tazele > this.tazele) void this.onar(); this.tazele = c.tazele; }
     // Sunucu yayınımızı bilmiyor (yeniden başladı ya da maç değişti): baştan kurulur
     if (this.yayin?.iz && c.taniyor === false && performance.now() - this.yayin.kuruldu > 3_000) this.yayinKapat();
   }
-  private istenen = false; private bosluk = 0; private sonSira = false;
+  private istenen = false; private tutanak = new Tutanak(); private bosluk = 0; private sonSira = false;
   private yayinKapat() { this.yayin?.kapat(); this.yayin = null; this.koy({ yayinda: false, baglaniyor: false }); }
   /** Olması gereken ile olanı eşitler: yayın gerekiyorsa kurar, gerekmiyorsa kapatır, koptuysa yeniler */
   private async yayinTazele() {
@@ -265,7 +267,7 @@ export class Cihaz {
     this.kuruluyor = true; this.koy({ baglaniyor: true });
     try {
       const i = await this.sor('ice', { iz: null }); if (i.kod !== 200 || !i.ice) throw new Error('ice');
-      const y = new Yayin(cikis, this.hal.rol, i.ice, this.kalite.istenen(this.hedefte, performance.now())); try { const c = await this.sor('yayin', await y.teklif()); if (c.kod !== 200 || !c.sdp || !c.iz) throw new Error('yayin'); await y.kur(c.sdp, c.iz); } catch (e) { y.kapat(); throw e; }
+      const y = new Yayin(cikis, this.hal.rol, i.ice, this.kalite.istenen(this.hedefte, performance.now())); try { const c = await this.sor('yayin', await y.teklif()); if (c.kod !== 200 || !c.sdp || !c.iz) throw new Error('yayin'); await y.kur(c.sdp, c.iz); this.tutanak.kuruldu(performance.now()); } catch (e) { y.kapat(); throw e; }
       if (this.hal.durdurdu) { y.kapat(); return; } this.yayin = y; this.tazele = null; await this.hizUygula(); this.geri = 1_000; if (this.hal.hata) this.koy({ hata: null });
     } catch { this.sonraki = performance.now() + this.geri; this.geri = Math.min(this.geri * 2, 10_000); this.koy({ baglaniyor: false }); } finally { this.kuruluyor = false; }
   }

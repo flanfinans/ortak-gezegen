@@ -7,6 +7,7 @@ import type { Taraf } from '../../ortak/istanbul/kurallar';
 import type { Sor } from '../../kamera/istemci';
 import { adi } from '../arayuz/mantik';
 import { ekIste } from './ekIste';
+import { KameraOzeti } from './KameraOzeti';
 import { Qr } from './Izleyici';
 import './autodarts.css';
 import './kameralar.css';
@@ -54,6 +55,7 @@ export function Kameralar({ ben }: { ben: Taraf }) {
           {sil === k.id ? <button type="button" className="ist-dugme is-ana" disabled={mesgul} onClick={() => { setSil(0); void yap({ t: 'kam-kaldir', id: k.id }); }}>Evet, çıkar</button> : <button type="button" className="ist-dugme" onClick={() => setSil(k.id)}>Çıkar</button>}</li>; })}</ul>}
       {kul >= KAM.uyari ? <p className="ist-hata" role="alert">{kul >= KAM.dur ? `Kameralar durdu: son 31 günde yaklaşık ${gb(kul)} GB görüntü gitti, ücretsiz sınır ${gb(KAM.hak)} GB. Maç kamerasız sürer.` : `Görüntü sınırına yaklaşıldı: son 31 günde yaklaşık ${gb(kul)} GB gitti. ${gb(KAM.dur)} GB olunca kameralar kendiliğinden durur, maç sürer.`}</p>
         : l.length > 0 && <p className="ist-aciklama">Son 31 günde yaklaşık {gb(kul)} GB görüntü gitti. Ücretsiz sınır ayda {gb(KAM.hak)} GB.</p>}
+      {cihazVar && <KameraOzeti sor={kamera} />}
       {not && !ekle && <p className="ist-aciklama" role="status">{not}</p>}
       {kod ? <div className="km-kod"><Qr metin={`${kod.adres}/izle/kamera#${kod.kod}`} ad="Kamera ekleme kodu" /><div><p>Kamera olacak telefonun kamerasıyla okut, sonra “Kamerayı aç”a dokun.</p><p className="ist-aciklama">15 dakika geçerli, tek cihaz içindir.</p><button type="button" className="ist-dugme" onClick={() => { setKod(null); setEkle(null); }}>Vazgeç</button></div></div>
         : ekle ? <div className="km-ekle">

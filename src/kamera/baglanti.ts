@@ -4,6 +4,7 @@ import type { Sor } from './istemci';
 
 export class Baglanti<Y extends { iz: string }> {
   akis: MediaStream | null = null; canli = false; /** listeden çıktığı an */ cikti = 0; bitti = false; private pc: RTCPeerConnection | null = null; private o: string | null = null; private kare = 0; private sonKare = 0; private basladi = performance.now(); private cozulen = 0; private sonCozulen = 0; private tazelendi = -Infinity;
+  /** görüntü takıldı ve yeniden aktı: ne kadar durduğu (ms) */ donduHaber: ((ms: number) => void) | null = null; private gizliydi = false;
   constructor(public yayin: Y, private sor: Sor, private tur: 'video' | 'audio' = 'video') {}
   async kur() {
     const c = await this.sor({ is: 'baglan', iz: this.yayin.iz }); if (c.kod !== 200 || !c.sdp || !c.o) throw new Error(c.hata ?? 'baglan'); this.o = c.o; if (this.bitti) { this.birak(); return; }
@@ -16,7 +17,7 @@ export class Baglanti<Y extends { iz: string }> {
   /** Veri geliyor mu: görüntüde yeni kare, seste yeni paket sayılır */
   async olc() {
     const t = performance.now(); let n = 0, c = 0; (await this.pc?.getStats().catch(() => null))?.forEach((r: { type: string; kind?: string; framesReceived?: number; framesDecoded?: number; packetsReceived?: number; audioLevel?: number }) => { if (r.type !== 'inbound-rtp' || r.kind !== this.tur) return; if (this.tur === 'audio') { n = r.packetsReceived ?? 0; this.seviye = r.audioLevel ?? 0; } else { n = r.framesReceived ?? 0; c = r.framesDecoded ?? n; } });
-    if (n !== this.kare) { this.kare = n; this.sonKare = t; } if (c !== this.cozulen) { this.cozulen = c; this.sonCozulen = t; } this.canli = !this.bitti && n > 0 && t - this.sonKare < KAM.donuk;
+    if (n !== this.kare) { this.kare = n; this.sonKare = t; } const gizli = document.visibilityState !== 'visible'; if (gizli) this.gizliydi = true; if (c !== this.cozulen) { if (this.sonCozulen && t - this.sonCozulen > 1_200 && !this.gizliydi) this.donduHaber?.(t - this.sonCozulen); this.gizliydi = gizli; this.cozulen = c; this.sonCozulen = t; } this.canli = !this.bitti && n > 0 && t - this.sonKare < KAM.donuk;
     // Görüntü takıldı (kare gelmiyor ya da gelen çözülmüyor): önce kameradan tam kare istenir; sürerse bağlantı yenilenir (kopuk)
     if (this.sonCozulen && t - this.sonCozulen > KAM.takildi && document.visibilityState === 'visible') this.tazele();
   }

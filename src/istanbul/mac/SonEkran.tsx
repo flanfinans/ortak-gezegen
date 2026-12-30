@@ -13,7 +13,7 @@ import { ondalik, type SonHesap } from './CanliMac';
 const SATIR: [string, (i: Istatistik) => string][] = [
   ['Üç ok ortalaması', (i) => `${yakIsareti(i)}${ondalik(ortalama(i))}`], ['180', (i) => String(i.yuzSeksen)], ['140 ve üstü', (i) => String(i.yuzKirk)], ['100 ve üstü', (i) => String(i.yuz)], ['En yüksek bitiriş', (i) => (i.bitisler.length ? String(Math.max(...i.bitisler)) : '–')],
 ];
-export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, deneme, izleyen, kayda, onKaydet, onDokumsuz, onGeri, onCik, onAna }: { d: MacDurumu; kisi: [Taraf, Taraf]; canli: SonHesap | null; kayit: { d: string; m?: string }; yazilir: boolean; /** yalnız izleyen ekran */ izle: boolean; /** son tur buradan geri alınabilir */ geriOlur: boolean; deneme: boolean; izleyen?: ReactNode; /** kendiliğinden kayda kalan saniye */ kayda: number | null; onKaydet: () => void; onDokumsuz: () => void; onGeri: () => void; onCik: () => void; /** set açık kalır, ana ekrana döner */ onAna: () => void }) {
+export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, deneme, izleyen, kamera, kayda, onKaydet, onDokumsuz, onGeri, onCik, onAna }: { d: MacDurumu; kisi: [Taraf, Taraf]; canli: SonHesap | null; kayit: { d: string; m?: string }; yazilir: boolean; /** yalnız izleyen ekran */ izle: boolean; /** son tur buradan geri alınabilir */ geriOlur: boolean; deneme: boolean; izleyen?: ReactNode; /** kameraların maç kaydı */ kamera?: ReactNode; /** kendiliğinden kayda kalan saniye */ kayda: number | null; onKaydet: () => void; onDokumsuz: () => void; onGeri: () => void; onCik: () => void; /** set açık kalır, ana ekrana döner */ onAna: () => void }) {
   const k = d.kazanan as No, kt = kisi[k - 1], mac = canli?.olaylar.find((o) => o.tur === 'mac'), ol = canli?.olaylar ?? [], fish = canli?.durum.haklar.filter((h) => h.tur === 'big-fish' && h.macId === 'canli') ?? [];
   return (
     <div className={`mc-son ${kt}`} role="dialog" aria-label="Maç sonucu">
@@ -30,6 +30,7 @@ export function SonEkran({ d, kisi, canli, kayit, yazilir, izle, geriOlur, denem
       </ul>
       {!!canli?.yeniRozet.length && <ul className="mc-yenirozet">{canli.yeniRozet.map((r) => <li key={r.kim + r.id}><RozetCizim id={r.id} /><span><b>{rozetTanim(r.id).ad}</b><small>{adi(r.kim)}’a yeni rozet</small></span></li>)}</ul>}
       {izleyen}
+      {kamera}
       <footer>
         {kayit.d === 'oldu' ? <p className="is-tamam" role="status">Kaydedildi</p> : izle ? <p>Sonucu oyuncular kendi panelinden kaydeder.</p> : !yazilir ? <><p>Simülatör maçı kayda yazılmaz.</p><button type="button" className="is-ana" onClick={onCik}>Haritaya dön</button></>
           : <><button type="button" className="is-ana" disabled={kayit.d === 'suruyor'} onClick={onKaydet}>{kayit.d === 'suruyor' ? 'Kaydediliyor' : deneme ? 'Şimdi kaydet (örnek veri)' : 'Şimdi kaydet'}<kbd>Enter</kbd></button>{kayit.d === 'hata' && <button type="button" onClick={onDokumsuz}>Kartlar olmadan kaydet</button>}{geriOlur && <button type="button" onClick={onGeri}>Son turu geri al</button>}<button type="button" onClick={onAna}>Ana ekran</button><button type="button" className="is-sade" onClick={onCik}>Kaydetmeden bitir</button></>}
