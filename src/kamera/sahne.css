@@ -1,8 +1,8 @@
 /* Canlı görüntü alanı (maç ekranı ve seyirci sayfası). Yalnız kamera varken sayfaya girer; üstünde pencere durmaz */
 .ks { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #0b1319; container-type: size; }
-.ks-v { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #0b1319; object-fit: cover; transition: opacity .18s linear; }
-.ks-v.is-buyuk { z-index: 1; } /* takip eden kamera kare yollar, kişi karenin ortasındadır; alan dar ya da genişse baş kesilmez */ .ks-v.is-buyuk.is-kare { object-position: 50% 12%; }
-.ks-v.is-gizli { opacity: 0; pointer-events: none; }
+.ks-v { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #0b1319; object-fit: cover; }
+/* gelen görüntü açılırken giden altında tam durur: geçişte ekran kararmaz */ .ks-v.is-buyuk { z-index: 1; opacity: 1; transition: opacity .24s ease-out; } /* takip eden kamera kare yollar, kişi karenin ortasındadır; alan dar ya da genişse baş kesilmez */ .ks-v.is-buyuk.is-kare { object-position: 50% 12%; }
+.ks-v.is-gizli { opacity: 0; transition: opacity 0s .26s; pointer-events: none; }
 /* "Canlı · 12 izliyor": görüntünün köşesinde; kamera yokken kendi satırında (izle.css) */
 .canli { display: flex; align-items: center; gap: .55em; margin: 0; font: 600 13px/1.2 "Avenir Next", system-ui, sans-serif; color: #f3f1ea; white-space: nowrap; font-variant-numeric: tabular-nums; } .canli b { display: flex; align-items: center; gap: .4em; font-weight: 700; } .canli b::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: #e5483d; }
 .ks > .canli { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 5px 9px !important; border-radius: 8px; background: rgb(8 13 18 / .78); } @media (max-aspect-ratio: 1/1) { .ks > .canli { left: auto; right: 10px; } /* dik telefonda solda bu cihazın "yayında" işareti durur */ }

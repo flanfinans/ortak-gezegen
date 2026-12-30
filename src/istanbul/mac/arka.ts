@@ -35,5 +35,5 @@ export function useArkaYayin(ortak: OrtakIstemci | null, oyun: Oyun, iz: Izleyic
   const m = acik && iz.var && ortak?.acik() ? ortak.mac : null, var_ = !!m, { dinle, yay } = iz, durum = oyun.durum;
   useEffect(() => { if (!var_) return; dinle(true); return () => dinle(false); }, [var_, dinle]);
   const imza = m ? `${m.id}|${m.surum}` : '', yayin = useMemo(() => { const l = m && ortakOlaylar(m, m.e, ADLAR); if (!m || !l) return null; const d = macHesapla(l), yeni = ortak!.s >= 2 && !!m.m, b = yeni ? macBasligi(durum, new Date(d.baslangic).toISOString()) : null, y = b?.buyuk && d.bas.y === b.buyuk ? b.buyuk : null; return yayinYap(l, durum, { v: m.surum, tur: m.ok && m.ok.n === m.e.length && m.ok.kim === d.sira && !d.kazanan && !d.bekleyen ? { oyuncu: m.ok.kim, tur: m.ok.p, oklar: m.ok.l, yerler: m.ok.y } : null, yeni, ...(y ? { y } : {}), l: yayinLegleri(legIsleri(durum, b, d.bas)) }); }, [imza, durum]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (yayin && m) yay(yayin, burada(m, rakip(oyun.ben), ortak!.simdi())); }, [yayin, yay]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (yayin && m) yay(yayin, !ortak!.okuyan && burada(m, rakip(oyun.ben), ortak!.simdi())); }, [yayin, yay]); // eslint-disable-line react-hooks/exhaustive-deps
 }
