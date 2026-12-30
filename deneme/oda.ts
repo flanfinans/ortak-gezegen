@@ -4,7 +4,7 @@
  * Yalnız bu bilgisayardan ve sayfaya verilen anahtarla çalışır.
  */
 import { CanliOda, canliHesap, type CanliOlay, type SiradakiPlan } from '../src/ortak/istanbul/canli';
-import type { EkCevap, EkIs } from '../src/ortak/istanbul/ek';
+import type { EkCevap, EkIs, YarimIs } from '../src/ortak/istanbul/ek';
 import type { Taraf } from '../src/ortak/istanbul/kurallar';
 import { OtoOda, type OtoIsleri, type OtoYazCevap } from '../src/ortak/istanbul/oto';
 import { randomBytes } from 'node:crypto';
@@ -39,7 +39,7 @@ export function odalarKur(a: { plan?: () => SiradakiPlan | null; /** maça bağl
       case 'okuyan': return o.canli.okuyan();
       case 'canli-ac': return o.canli.ac(ben, v);
       case 'canli-bak': return o.canli.bak(ben, v as { surum?: number; gor?: boolean });
-      case 'canli-yaz': { const x = v.o as { t?: string; e?: CanliOlay[] } | null, y = x ? a.ek?.(ben, x as EkIs) : null; if (y) return y; if (x?.t?.startsWith('oto-')) return otoIs(o, ben, v.k, x as OtoIsleri); if (x?.t === 'koy') { o.canli.koy(x.e ?? []); return o.canli.bak(ben); } return o.canli.yaz(ben, v); }
+      case 'canli-yaz': { const x = v.o as { t?: string; e?: CanliOlay[] } | null, y = x ? a.ek?.(ben, x as EkIs) : null; if (y) return y; if (x?.t === 'yarim' || x?.t === 'yarim-kaydet') return o.canli.yarimIs(ben, x as YarimIs); if (x?.t?.startsWith('oto-')) return otoIs(o, ben, v.k, x as OtoIsleri); if (x?.t === 'koy') { o.canli.koy(x.e ?? []); return o.canli.bak(ben); } return o.canli.yaz(ben, v); }
       /** dart kaydına yazılan maçın başlangıcı */
       case 'kayit': o.kayitlar.add(Number(v.b)); return {};
       case 'alan-oku': return v.no === o.no ? { no: o.no } : { no: o.no, alan: o.alan };

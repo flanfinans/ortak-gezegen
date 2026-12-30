@@ -5,6 +5,7 @@ import { burada, CANLI, kisiNo, okuyor, type CanliMacDTO } from '../../ortak/ist
 import { rakip, type Taraf } from '../../ortak/istanbul/kurallar';
 import { adi, adida, adina, adinin } from '../arayuz/mantik';
 import { karsiDurumu } from './davet';
+import { ekIste } from './ekIste';
 import type { OrtakIstemci } from './ortak';
 
 const KISI2: [Taraf, Taraf] = ['ferhat', 'volkan'];
@@ -29,12 +30,22 @@ export function OrtakSerit({ o, m, ben, izle, sira, uyari }: { o: OrtakIstemci; 
   return ic ? <div className={`mc-serit ${sinif}`} role="status">{ic}</div> : null;
 }
 
-/** "Maçı bitir"e basıldı: basan 10 saniye içinde geri alır, karşı taraf yalnız haberi görür. Süreyi sunucu tutar; ekran kapansa da maç o anda kapanır */
+/** Set tamamlanmadan "Maçı bitir"e basıldı: leg skoru saklansın mı. Seçince maç biter, karşı tarafa sorulmaz */
+export function SkorSorusu({ skor, onSec, onVazgec }: { skor: [number, number]; onSec: (kayit: boolean) => void; onVazgec: () => void }) {
+  return (
+    <div className="mc-sor" role="alertdialog" aria-label="Skor kaydedilsin mi?" onClick={(e) => { if (e.target === e.currentTarget) onVazgec(); }}><div>
+      <h3>Skor kaydedilsin mi?</h3><p>Ferhat {skor[0]}–{skor[1]} Volkan. Set tamamlanmadı: “yarıda bitti” diye yazılır, galibi ve ödülü olmaz.</p>
+      <button type="button" className="is-ana" autoFocus onClick={() => onSec(true)}>Kaydet</button><button type="button" onClick={() => onSec(false)}>Kaydetme</button><button type="button" onClick={onVazgec}>Vazgeç</button>
+    </div></div>);
+}
+/** Maç bitiyor: basan 10 saniye içinde geri alır; karşı taraf haberi görür, skor kaydedilmeyecekse yine de kaydettirir. Süreyi sunucu tutar; ekran kapansa da maç o anda kapanır */
 export function BitisSeridi({ o, m, ben, izle }: { o: OrtakIstemci; m: CanliMacDTO; ben: Taraf; izle: boolean }) {
   const b = m.bek!, benim = b.tur === 'birak' && b.kim === ben && !izle, [, ciz] = useState(0), [geri, setGeri] = useState(false), kalan = Math.max(0, b.son - o.simdi()); useEffect(() => { const z = setInterval(() => ciz((n) => n + 1), 200); return () => clearInterval(z); }, []);
   const al = async () => { setGeri(true); const c = await o.yaz({ t: 'oy', kabul: false }); if (!c?.ok) setGeri(false); }, kim = 'kim' in b ? b.kim : ben;
+  const kayit = b.tur === 'birak' ? b.kayit : undefined, [is, setIs] = useState<'' | 'gidiyor' | 'oldu' | 'hata'>(''), yine = () => { setIs('gidiyor'); ekIste({ t: 'yarim-kaydet', id: m.id }).then(() => setIs('oldu'), () => setIs('hata')); }, yazilir = !!kayit || is === 'oldu', soz = kayit === undefined ? '' : yazilir ? 'Skor kaydedilecek. ' : 'Skor kaydedilmeyecek. ';
   return (
-    <div className={`mc-serit is-bitis ${kim}`} role="alert"><span>{benim ? <><b>Maçı bitirdin</b><small>{geri ? 'Geri alınıyor.' : kalan > 0 ? `${Math.ceil(kalan / 1000)} saniye içinde geri alabilirsin.` : 'Maç kapanıyor.'}</small></> : <><b>{adi(kim)} maçı bitirdi</b><small>{kalan > 0 ? 'Birazdan kapanacak.' : 'Maç kapanıyor.'}</small></>}</span>
+    <div className={`mc-serit is-bitis ${kim}`} role="alert"><span>{benim ? <><b>Maçı bitirdin</b><small>{geri ? 'Geri alınıyor.' : kalan > 0 ? `${soz}${Math.ceil(kalan / 1000)} saniye içinde geri alabilirsin.` : 'Maç kapanıyor.'}</small></> : <><b>{adi(kim)} maçı {kayit === null && !yazilir ? 'kaydetmeden ' : ''}bitirdi</b><small>{is === 'hata' ? 'Olmadı, bir daha dene.' : kalan > 0 ? `${yazilir ? soz : ''}Birazdan kapanacak.` : 'Maç kapanıyor.'}</small></>}</span>
+      {!benim && !izle && kayit === null && !yazilir && <button type="button" className="is-ana" disabled={is === 'gidiyor'} onClick={yine}>Yine de kaydet</button>}
       {benim && kalan > 0 && <button type="button" className="is-ana" disabled={geri} onClick={() => void al()}>Geri al</button>}<i aria-hidden="true" style={{ transform: `scaleX(${Math.min(1, kalan / CANLI.geriAl)})` }} /></div>);
 }
 

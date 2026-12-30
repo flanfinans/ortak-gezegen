@@ -33,10 +33,10 @@ import { SonEkran } from './SonEkran';
 import type { Ses } from './ses';
 import { GelenGidenYazisi, IzleyenListesi, IzleyenOzeti, IzleyenSatiri, gelenYaziOku, gelenYaziSec, izleyenSayisi } from './Izleyenler';
 import { IzleyiciDavet, TaraftarAdlari, yayinYap, type Izleyiciler } from './Izleyici';
-import { BOS_BAS, basAnlasma, basIsle, burada, canliHesap, kisiNo, okuyor, sonDiger, yazabilir, type BasIs, type CanliBas, type CanliOlay } from '../../ortak/istanbul/canli';
+import { BOS_BAS, basAnlasma, basIsle, burada, canliHesap, kisiNo, okuyor, oynandi, sonDiger, yazabilir, type BasIs, type CanliBas, type CanliOlay } from '../../ortak/istanbul/canli';
 import { ortakOlaylar, type OrtakIstemci } from './ortak';
 import { kapanisHaberi } from './davet';
-import { DuzeltKarti, BitisSeridi, OrtakSerit, SiraKarti } from './OrtakSerit';
+import { DuzeltKarti, BitisSeridi, OrtakSerit, SiraKarti, SkorSorusu } from './OrtakSerit';
 import { useGecis } from '../../kamera/useGecis';
 import { gecisAni } from '../../ortak/istanbul/gecis';
 import { KameraSahnesi, useKameralar } from '../../kamera/Sahne';
@@ -238,22 +238,23 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
   }, [ortak, om?.durum, !om]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!ortak) return; ortak.ekranda = true; ortak.gor = !izle; ortak.uyandir(); return () => { ortak.ekranda = false; ortak.gor = false; }; }, [ortak, izle]);
   useEffect(() => { if (!ortak || (!uyari && !ortak.uyari)) return; const z = setTimeout(() => { setUyari(''); ortak.uyariSil(); }, 4200); return () => clearTimeout(z); }, [ortak, uyari, ortak?.uyari]);
-  const cik = (birak: boolean) => { if (ortak) { if (birak && !izle && om && om.durum !== 'birakildi') void ortak.yaz({ t: 'birak' }); else onCik(false); return; } if (birak) { yerelBellek.yaz(MAC_YEREL, null); if (d.skor[1] + d.skor[2] > 0 && kopru.yetenek('istanbul')) void kopru.istek('istanbul-hamle', { tur: 'mac-birakildi', baslangic: iso(d.baslangic) }).catch(() => null); } onCik(birak); };
+  const cik = (birak: boolean, kayit?: boolean) => { if (ortak) { if (birak && !izle && om && om.durum !== 'birakildi') void ortak.yaz({ t: 'birak', ...(kayit === undefined ? {} : { kayit }) }); else onCik(false); return; } if (birak) { yerelBellek.yaz(MAC_YEREL, null); if (d.skor[1] + d.skor[2] > 0 && kopru.yetenek('istanbul')) void kopru.istek('istanbul-hamle', { tur: 'mac-birakildi', baslangic: iso(d.baslangic) }).catch(() => null); } onCik(birak); };
 
-  /** "Maçı bitir": ortak maçta sormadan biter, basan 10 saniye içinde geri alır (istanbul-9.sql). Atış yokken ve tek cihazlı maçta önce sorulur */
-  const tekTus = !!ortak && ortak.v >= 9 && oe.length > 0 && om?.durum === 'suruyor', bitiyor = om?.bek?.tur === 'birak' && !!om.bek.kesin && om.durum === 'suruyor';
-  const bitirRef = useRef(false); bitirRef.current = bitirSor;
+  /** "Maçı bitir" (istanbul-9.sql): leg ya da ok oynandıysa skor kaydedilsin mi diye sorulur, seçince biter, basan 10 saniye içinde geri alır; oynanmadıysa hemen biter. Tek cihazlı maçta ve eski ortak alanda önceki soru kalır */
+  const tekTus = !!ortak && ortak.v >= 9 && om?.durum === 'suruyor', bitiyor = om?.bek?.tur === 'birak' && !!om.bek.kesin && om.durum === 'suruyor';
+  const [skorSor, setSkorSor] = useState(false), skorSorusu = skorSor && tekTus && !bitiyor && !bitti && !izle; useEffect(() => { if (skorSor && !skorSorusu) setSkorSor(false); }, [skorSor, skorSorusu]); // set bu arada tamamlandıysa ya da karşı taraf bitirdiyse soru kalkar
+  const bitirRef = useRef(false); bitirRef.current = bitirSor || skorSorusu; const skorRef = useRef(false); skorRef.current = skorSorusu;
   /** M: oyuncunun kendi mikrofonu (null: mikrofonu yok) */ const sesimRef = useRef<(() => void) | null>(null);
   const davetRef = useRef(false), kamRef = useRef(false), cikRef = useRef<() => void>(() => {}); davetRef.current = davetAcik; cikRef.current = () => cik(false);
   // —— klavye
   const yazilir = ayar.kaynak !== 'sim' || deneme, kayda = useOtoKayit(bitti && yazilir && !izle && !bitirSor && (!ortak || om?.durum === 'bitti' || om?.durum === 'kaydediliyor'), kayit.d, oncelikli(ortak ?? null, ben), () => void kaydet());
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable) return; const t = e.key.toLocaleLowerCase('tr-TR'); let is = true;
+      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement)?.tagName) || (e.target as HTMLElement)?.isContentEditable) return; if (skorRef.current && e.key !== 'Escape') return; const t = e.key.toLocaleLowerCase('tr-TR'); let is = true;
       if (/^\d$/.test(e.key)) { if (elle && !okunuyorRef.current) rakamBas(e.key); } else if (e.key === 'Enter') { if ((e.target as HTMLElement)?.tagName === 'BUTTON' && basRef.current) return; if (sahneRef.current.length) gec(); else if (girisRef.current) gir(Number(girisRef.current)); else if (dRef.current.kazanan) { if (!e.repeat) void kaydet(); } else if (basRef.current) setBasKapali(true); else is = false; }
       else if (e.key === 'Backspace') { if ((elle && !okunuyorRef.current) || dRef.current.kazanan) sil(); } else if (t === 'z') { if (!okunuyorRef.current) geri(); } else if (e.key === ' ') { if (sahneRef.current.length) gec(); else if (basRef.current) setBasKapali(true); else { setKartlar((k) => k.slice(1)); setSonuclar((q) => q.slice(1)); } }
       else if (t === 'b' && elle && !okunuyorRef.current) { const m = dRef.current; if (enAzOk(m.kalan[m.sira])) gir(m.kalan[m.sira]); } else if (t === 't') tvSec(!tvRef.current); else if (t === 'm' && sesimRef.current) { if (!e.repeat) sesimRef.current(); } else if (t === 's') sesSec(); else if (t === 'd' && siraOlurRef.current && !basRef.current) setSiraSor((v) => !v);
-      else if (e.key === 'Escape') { if (sahneRef.current.length) gec(); else if (girisRef.current) girisYaz(''); else if (bitirRef.current) setBitirSor(false); else if (davetRef.current) setDavetAcik(false); else if (kamRef.current) setKamAcik(false); else if (tvRef.current) tvSec(false); else cikRef.current(); } else is = false;
+      else if (e.key === 'Escape') { if (sahneRef.current.length) gec(); else if (girisRef.current) girisYaz(''); else if (bitirRef.current) { setBitirSor(false); setSkorSor(false); } else if (davetRef.current) setDavetAcik(false); else if (kamRef.current) setKamAcik(false); else if (tvRef.current) tvSec(false); else cikRef.current(); } else is = false;
       if (is) { e.preventDefault(); e.stopPropagation(); }
     };
     addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true);
@@ -353,7 +354,7 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
         {kSor && ortak && !izle && !bitti && <button type="button" aria-pressed={kamAcik} onClick={() => setKamAcik((v) => !v)}>Kameralar</button>}
         <button type="button" aria-pressed={sesAcik} onClick={sesSec} title="S">{sesAcik ? 'Ses açık' : 'Ses kapalı'}</button>
         <button type="button" aria-pressed={tv} onClick={() => tvSec(!tv)} title="T">{tv ? 'Televizyondan çık' : 'Televizyon'}</button>
-        {!izle && !bitti && !bitiyor && <button type="button" onClick={() => (tekTus ? cik(true) : setBitirSor(true))}>Maçı bitir</button>}
+        {!izle && !bitti && !bitiyor && om?.durum !== 'bitti' && om?.durum !== 'kaydediliyor' && <button type="button" onClick={() => (!tekTus ? setBitirSor(true) : oe.length > 0 || oynandi(om!) ? setSkorSor(true) : cik(true))}>Maçı bitir</button>}
         <button type="button" className="is-ana" onClick={() => cik(false)} title="Esc: maç açık kalır">Ana ekran</button>
       </nav>
       {kartSu && !bitti && <div className="mc-kart-yeri" key={kartSu.no}><KartYuzu kart={kartBul(kartSu.kart)} kim={kartSu.kim} /></div>}
@@ -365,7 +366,8 @@ export function CanliMac({ oyun, S, ilk, ayar, az, telefon, deneme, komut, rozet
       {kamAcik && !bitti && <div className="mc-sor" role="dialog" aria-label="Kameralar" onClick={(e) => { if (e.target === e.currentTarget) setKamAcik(false); }}><div className="is-kameralar"><Kameralar ben={ben} onYenile={kam.l.length ? kam.yenile : undefined} /><button type="button" onClick={() => setKamAcik(false)}>Maça dön</button></div></div>}
       {siraSor && siraOlur && !bitti && (() => { const y = devirBak(); return <SiraKarti sira={d.sira} son={y} onSira={() => siraVer(digerNo(d.sira))} onSon={sonDevret} onKapat={() => setSiraSor(false)} />; })()}
       {duzelt && ortak && !bitti && <DuzeltKarti eski={duzelt.eski} kime={geriOlur ? null : rakip(ben)} eskiAlan={eskiAlan} onKapat={() => setDuzelt(null)} onGonder={(p) => { setDuzelt(null); void ortak.yaz({ t: 'duzelt', i: duzelt.i, p, ...(ortak.v >= 4 ? { ok: 0 as const } : {}) }); }} />}
-      {ortak && (om?.durum === 'birakildi' || (!om && ortak.hazir && kayit.d !== 'oldu')) && <div className="mc-sor" role="status"><div><h3>{om?.kapanis ? (om.kapanis.kim === ben && om.kapanis.ne === 'birakildi' ? 'Maçı bitirdin' : kapanisHaberi(om.kapanis)) : 'Maç bitirildi'}</h3><p>{oe.length ? 'Sonuç kaydedilmedi.' : 'Davetler listesinde bir gün görünür.'}</p></div></div>}
+      {ortak && (om?.durum === 'birakildi' || (!om && ortak.hazir && kayit.d !== 'oldu')) && <div className="mc-sor" role="status"><div><h3>{om?.kapanis ? (om.kapanis.kim === ben && om.kapanis.ne === 'birakildi' ? 'Maçı bitirdin' : kapanisHaberi(om.kapanis)) : 'Maç bitirildi'}</h3><p>{om?.kapanis?.kayit ? `Skor kaydedildi: Ferhat ${d.skor[1]}–${d.skor[2]} Volkan, yarıda bitti.` : oe.length ? 'Skor kaydedilmedi.' : 'Davetler listesinde bir gün görünür.'}</p></div></div>}
+      {skorSorusu && <SkorSorusu skor={[d.skor[1], d.skor[2]]} onSec={(v) => { setSkorSor(false); cik(true, v); }} onVazgec={() => setSkorSor(false)} />}
       {bitirSor && !izle && <div className="mc-sor" role="alertdialog" aria-label="Maçı bitir"><div><h3>{ortak && !oe.length ? (om?.acan === ben ? 'Maç başlamadan kapansın mı?' : 'Davet geri çevrilsin mi?') : 'Maç kaydedilmeden bitsin mi?'}</h3><p>{!ortak ? 'Skor silinir, geri alınamaz.' : !oe.length ? `${adi(rakip(ben))} bunu görür.` : om && burada(om, rakip(ben), ortak.simdi()) && om.kip !== 'tek' ? `${adi(rakip(ben))} onaylayınca kapanır, skor silinir.` : 'Skor silinir, geri alınamaz. Ara verecekseniz “Ana ekran”a dön; maç açık kalır.'}</p><button type="button" className="is-ana" autoFocus onClick={() => setBitirSor(false)}>Maça devam et</button><button type="button" className="is-tehlike" onClick={() => { setBitirSor(false); cik(true); }}>{ortak && !oe.length ? 'Evet, kapat' : 'Evet, kaydetmeden bitir'}</button></div></div>}
     </div>
     {sohbetAcik && !basAcik && <SohbetAlani h={sohbet} izleyen={izleyen} sayi={izSayi} kapali={!!iz.mesaj?.kapali} sesAcik={sesAcik} onSes={sesSec} onListe={izleyen && !tv ? () => setDavetAcik(true) : undefined} />}

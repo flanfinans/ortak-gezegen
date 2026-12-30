@@ -9,11 +9,13 @@
  *  - Her yazmanın anahtarı (k) vardır: cevap yolda kaybolup aynı istek yeniden gelirse ikinci kez yazılmaz.
  *  - Kayıt izni tek cihaza verilir; maç dart kaydında görünürse maç "kaydedildi" olur.
  *  - Atışı olan maç kendiliğinden kapanmaz: ya biter ya da "Maçı bitir" ile kapanır (istanbul-4.sql).
+ *  - Yarıda bitirilen maçın leg skoru istenirse saklanır; basan istemediyse karşı taraf 24 saat içinde yine de kaydeder (istanbul-9.sql).
  *  - Leg'i bitiren okun kaçıncı olduğu bilinmiyorsa sorulmaz: üçüncü ok sayılır, leg "yaklaşık" diye işaretlenir (yak).
  */
 import { ORANLAR, SEMTLER, type Taraf } from './kurallar';
 import { TUR_PUANLARI, enAzOk, type MacBasi, type Teklif } from './dokum';
 import { yerListesi, type Yer } from './nokta';
+import type { EkCevap, EkNeden, YarimIs, YarimMac } from './ek';
 import { BASLANGIC_PUANI, MAC_HEDEF, digerNo, ozelOlur, turSonucu, type No, type SiraOlayi } from './mac';
 
 export type CanliKip = 'telefon' | 'tek' | 'ekran';
@@ -25,7 +27,7 @@ export const basAnlasma = (b: CanliBas | null | undefined): MacBasi => ({ ...(b?
 export type Bekleyen =
   /** eski sürümün soruları; artık açılmaz, açık kalmışsa ilk işte kapanır */ | { tur: 'firsat'; son: number } | { tur: 'duzelt'; kim: Taraf; i: number; eski: number; yeni: number; son: number }
   /** "Maçı bitir". kesin: basan (kim) son anına kadar geri alabilir, sonra maç kapanır; karşı tarafın onayı gerekmez. kesin yoksa bitmiş ama kaydedilmemiş maç: karşı taraf onaylar */
-  | { tur: 'birak'; kim: Taraf; son: number; kesin?: true };
+  | { tur: 'birak'; kim: Taraf; son: number; kesin?: true; /** skoru kaydettiren; null: kaydedilmeyecek */ kayit?: Taraf | null };
 /** Rakip sonradan attığı halde düzeltilen tur: öbür ekrana bildirilir, tek dokunuşla geri alınır. once: düzeltmeden önceki sıra, n: düzeltmeden sonraki uzunluk */
 export type Duzeltme = { kim: Taraf; i: number; eski: number; yeni: number; once: CanliOlay[]; n: number; /** önceki yaklaşık leg'ler (varsa) */ yak?: number[]; /** sira: sıra elle verildi (yeni: kimde) · son: son puan öbür oyuncuya geçti (yeni: artık kimin) */ ne?: 'sira' | 'son'; /** maça başlayan değiştiyse eskisi */ ba?: No };
 /** Süren turda şu ana kadar atılan oklar: puan daha yazılmadı, yalnız gösterilir. n: yazıldığı andaki olay sayısı · p: okların toplamı · bilinmeyen ok null */
@@ -40,7 +42,7 @@ export type CanliMacDTO = {
   /** süren turun okları ve bitiren oku kesin bilinmeyen leg'ler (0'dan); istanbul-4.sql yoksa gelmez */ ok?: CanliOklar | null; yak?: number[];
 };
 /** iptal: çağıran vazgeçti (atış yok) · olmaz: çağrılan "şimdi olmaz" dedi · birakildi: süren maç bırakıldı · bayat: 6 saat hareket yok · kaydedildi */
-export type Kapanis = { ne: 'iptal' | 'olmaz' | 'birakildi' | 'bayat' | 'kaydedildi'; kim: Taraf | null; an: number };
+export type Kapanis = { ne: 'iptal' | 'olmaz' | 'birakildi' | 'bayat' | 'kaydedildi'; kim: Taraf | null; an: number; /** yarıda bitirildi. skoru kaydettiren; null: kaydedilmedi */ kayit?: Taraf | null };
 /** Son bir günde kapanan davet (Davetler listesinde soluk görünür) */
 export type KapananDavet = { id: number; b: number; acan: Taraf; skor: [number, number]; kapanis: Kapanis };
 export type CanliIs =
@@ -49,18 +51,20 @@ export type CanliIs =
   | { t: 'oy'; kabul: boolean } | /** sıra bu oyuncuda olsun */ { t: 'sira'; kim: No } | /** son puan öbür oyuncunundu */ { t: 'son-diger' }
   /** maç başı, ilk atışa kadar. kim: yalnız iki tarafı da yazan ekranda, kimin adına */
   | { t: 'bas-oy'; y: string | 0; kim?: Taraf } | { t: 'teklif'; o: number; a: string; b: string | null; kim?: Taraf } | { t: 'teklif-sil'; i: number; kim?: Taraf } | /** i: teklifin sırası, -1 sınır düellosu · r: 0 vazgeç, 1 itiraz, 2 reddetme kartı */ { t: 'itiraz'; i: number; r: 0 | 1 | 2; kim?: Taraf } | /** öbür tarafın düzeltmesini geri alır (duz.n ile aynı sıra) */ { t: 'duzelt-geri'; ok?: 0 }
-  | { t: 'kip'; kip: CanliKip } | { t: 'okuma'; acik: boolean } | { t: 'birak' } | /** çağrılan daveti geri çevirir (atış yokken) */ { t: 'olmaz' } | /** davet bu ekranda göründü */ { t: 'gordu' } | { t: 'kaydet' } | { t: 'kayit-olmadi' } | { t: 'kaydedildi' };
-export type CanliNeden = 'mac-yok' | 'geride' | 'sira-degil' | 'puan' | 'ok' | 'yetki' | 'beklemede' | 'rakip-burada' | 'bitmedi' | 'kapali' | 'gecersiz';
+  | { t: 'kip'; kip: CanliKip } | { t: 'okuma'; acik: boolean } | { t: 'birak'; /** yarıda biten maçın skoru saklansın mı; verilmezse saklanmaz */ kayit?: boolean } | /** çağrılan daveti geri çevirir (atış yokken) */ { t: 'olmaz' } | /** davet bu ekranda göründü */ { t: 'gordu' } | { t: 'kaydet' } | { t: 'kayit-olmadi' } | { t: 'kaydedildi' };
+export type CanliNeden = 'mac-yok' | 'geride' | 'sira-degil' | 'puan' | 'ok' | 'yetki' | 'beklemede' | 'rakip-burada' | 'bitmedi' | 'kapali' | 'tamamlandi' | 'gecersiz';
 export const CANLI_METNI: Record<CanliNeden, string> = {
   'mac-yok': 'Bu maç kapanmış.', geride: 'Bu arada skor değişti, bir daha bak.', 'sira-degil': 'Sıra sende değil.', puan: 'Üç okla bu puan atılamaz.', ok: 'Bu kadar okla bitmez.', yetki: 'Yalnız kendi turunu değiştirebilirsin.',
-  beklemede: 'Önce açık soruya cevap verin.', 'rakip-burada': 'Rakibin paneli açık; herkes kendi puanını girer.', bitmedi: 'Maç daha bitmedi.', kapali: 'Maç kapandı, değiştirilemez.', gecersiz: 'İstek geçersiz.',
+  beklemede: 'Önce açık soruya cevap verin.', 'rakip-burada': 'Rakibin paneli açık; herkes kendi puanını girer.', bitmedi: 'Maç daha bitmedi.', kapali: 'Maç kapandı, değiştirilemez.', tamamlandi: 'Set bu arada tamamlandı.', gecersiz: 'İstek geçersiz.',
 };
 export type CanliCevap = { simdi: number; mac: CanliMacDTO | null; /** yalnız görülme değişti */ degismedi?: true; gorulme?: Record<Taraf, number>; ok?: boolean; neden?: CanliNeden; /** kaydetme izni bu cihazda */ izin?: boolean; /** açık maç vardı, ona katılındı */ vardi?: boolean;
-  /** ortak alanın sürümü; istanbul-2.sql çalışmadıysa yok. HEP 2 KALIR: panellerin sunucusu tam 2 arar */ s?: number; /** yeni özelliklerin sürümü: 4 = istanbul-4.sql çalışmış, 5 = istanbul-5.sql (Autodarts bağlantısı), 6 = istanbul-6.sql (deneme maçı, skoru alınmayan maçın nedeni), 7 = istanbul-7.sql (okların yeri, seyirciye tek tek oklar), 8 = istanbul-8.sql (canlı kamera), 9 = istanbul-9.sql ("Maçı bitir" tek kişiyle) */ v?: number; /** Autodarts bağlantısı açık (tek ayar) */ oto?: boolean; /** günü gelen ilk ileri tarihli maç */ plan?: SiradakiPlan | null; ben?: Taraf; kapanan?: KapananDavet[]; /** panellerin bu özelliği en son sorduğu an (0: hiç) */ panel?: Record<Taraf, number> };
+  /** ortak alanın sürümü; istanbul-2.sql çalışmadıysa yok. HEP 2 KALIR: panellerin sunucusu tam 2 arar */ s?: number; /** yeni özelliklerin sürümü: 4 = istanbul-4.sql çalışmış, 5 = istanbul-5.sql (Autodarts bağlantısı), 6 = istanbul-6.sql (deneme maçı, skoru alınmayan maçın nedeni), 7 = istanbul-7.sql (okların yeri, seyirciye tek tek oklar), 8 = istanbul-8.sql (canlı kamera), 9 = istanbul-9.sql ("Maçı bitir" tek kişiyle, yarıda biten maçın skoru) */ v?: number; /** Autodarts bağlantısı açık (tek ayar) */ oto?: boolean; /** günü gelen ilk ileri tarihli maç */ plan?: SiradakiPlan | null; ben?: Taraf; kapanan?: KapananDavet[]; /** karşı tarafın kaydetmeden bitirdiği maçlar: 24 saat "yine de kaydet" denebilir */ kaydetmeden?: KapananDavet[]; /** panellerin bu özelliği en son sorduğu an (0: hiç) */ panel?: Record<Taraf, number> };
 
 export type SiradakiPlan = { id: number; saat: number; final: boolean };
 export const CANLI = { /** rakip bu kadar süre görülmezse tek ekrana geçilebilir */ yok: 30_000, okuyucu: 10_000, izin: 45_000, soru: 90_000, /** "Maçı bitir"i geri alma süresi */ geriAl: 10_000, bayat: 6 * 3_600_000, anilir: 120_000, /** kapanan davet listede bu kadar durur */ gun: 86_400_000, kapananAzami: 5, /** panel görülmesi en sık bu arayla yazılır */ panel: 60_000, olayAzami: 900, anahtar: 16, /** görülme anı en sık bu arayla yazılır */ gorulme: 2_000 };
 export const KISI: [Taraf, Taraf] = ['ferhat', 'volkan'];
+/** Leg ya da ok oynandı mı: oynanmadıysa kaydedilecek skor da yoktur */
+export const oynandi = (m: Pick<CanliMacDTO, 'e' | 'ok'>) => m.e.length > 0 || !!m.ok;
 export const kisiNo = (t: Taraf): No => (t === 'ferhat' ? 1 : 2);
 const digerTaraf = (t: Taraf): Taraf => (t === 'ferhat' ? 'volkan' : 'ferhat');
 const tam = (v: unknown, az: number, cok: number): v is number => typeof v === 'number' && Number.isInteger(v) && !Object.is(v, -0) && v >= az && v <= cok;
@@ -130,18 +134,29 @@ export const acikMi = (m: CanliMacDTO) => m.durum === 'suruyor' || m.durum === '
 type Kayit = CanliMacDTO & { /** son yazmaların anahtarları */ k: string[]; /** kayıt izninin sahibi ve anı */ izin: { c: string; an: number } | null; guncel: number };
 export type CanliAyar = { saat: () => number; /** bu başlangıçlı maç dart kaydında var mı */ kayitli: (b: number) => boolean; plan?: () => SiradakiPlan | null; /** Autodarts bağlantısı açık mı; verilmezse istanbul-5.sql çalışmamış gibi */ oto?: () => boolean };
 export class CanliOda {
-  private l: Kayit[] = []; private no = 0; private panel: Record<Taraf, number> = { ferhat: 0, volkan: 0 };
+  private l: Kayit[] = []; private no = 0; private panel: Record<Taraf, number> = { ferhat: 0, volkan: 0 }; private yarim = new Map<number, YarimMac>();
   constructor(private a: CanliAyar) {}
   private disa(m: Kayit): CanliMacDTO { const { k: _k, izin: _i, guncel: _g, ...d } = m; return structuredClone(d); }
   /** Son maç; süresi geçen soru, bayat maç ve dışarıda görülen kayıt burada işlenir */
   private son(): Kayit | null {
     const m = this.l.at(-1), an = this.a.saat(); if (!m) return null;
-    if (m.bek && m.bek.son <= an) { const b = m.bek; if (b.tur === 'birak' && b.kesin && m.durum === 'suruyor') { this.kapat(m, 'birakildi', b.kim, b.son); m.guncel = b.son; } m.bek = null; m.surum++; }
+    if (m.bek && m.bek.son <= an) { const b = m.bek; if (b.tur === 'birak' && b.kesin && m.durum === 'suruyor') { this.kapat(m, 'birakildi', b.kim, b.son); m.kapanis!.kayit = b.kayit ?? null; this.yarimYaz(m); m.guncel = b.son; } m.bek = null; m.surum++; }
     if (acikMi(m) && !m.e.length && an - m.guncel > CANLI.bayat) { this.kapat(m, 'bayat', null, m.guncel + CANLI.bayat); m.surum++; }
     if ((m.durum === 'bitti' || m.durum === 'kaydediliyor') && this.a.kayitli(m.b)) { this.kapat(m, 'kaydedildi', null, an); m.guncel = an; m.surum++; }
     return acikMi(m) || an - m.guncel < CANLI.anilir ? m : null;
   }
   private kapat(m: Kayit, ne: Kapanis['ne'], kim: Taraf | null, an: number) { m.durum = ne === 'kaydedildi' ? 'kaydedildi' : 'birakildi'; m.bek = null; m.kapanis = { ne, kim, an }; }
+  /** Kapanan maçın leg skoru; aynı maç ikinci kez yazılmaz, tamamlanmış maç buraya girmez */
+  private yarimYaz(m: Kayit) { const k = m.kapanis!, h = canliHesap(m.ba, m.e)!; if (k.kayit && !this.yarim.has(m.b) && !this.a.kayitli(m.b)) this.yarim.set(m.b, { b: m.b, z: k.an, skor: [h.skor[1], h.skor[2]], kim: k.kim!, yazan: k.kayit }); }
+  /** Yarıda biten maçlar: geçmişteki liste ve "yine de kaydet". yayin/istanbul-9.sql → ortak_istanbul_yarim_is ile aynı */
+  yarimIs(ben: Taraf, o: YarimIs): EkCevap {
+    this.son(); const an = this.a.saat(), y: EkCevap = { simdi: an, ek: true, ok: true }, red = (neden: EkNeden): EkCevap => ({ ...y, ok: false, neden });
+    if (o.t === 'yarim') return { ...y, yarim: [...this.yarim.values()].sort((a, b) => b.b - a.b).slice(0, 500).map((x) => structuredClone(x)) };
+    if (!tam(o.id, 0, 999_999_999_999_999)) return red('gecersiz'); const m = this.l.find((x) => x.id === o.id); if (!m) return red('yok');
+    if (m.durum === 'suruyor' && m.bek?.tur === 'birak' && m.bek.kesin) { if (m.bek.kayit) return y; if (m.bek.kim === ben) return red('yetki'); m.bek = { ...m.bek, kayit: ben }; m.surum++; return y; } // 10 saniye dolmadı: kapanınca kaydedilir, geri alınırsa edilmez
+    const k = m.kapanis; if (!k || k.kayit === undefined) return red('yok'); if (k.kayit) return y; if (k.kim === ben) return red('yetki'); if (an - k.an >= CANLI.gun) return red('sure');
+    k.kayit = ben; this.yarimYaz(m); m.surum++; return y;
+  }
   /** Bağlantı ayarı değişti: açık panellere hemen gitsin */
   tazele() { const m = this.son(); if (m) m.surum++; }
   /** Autodarts bağlantısının bildiği maç */
@@ -149,8 +164,8 @@ export class CanliOda {
   protected acikKayit() { const m = this.son(); return m && acikMi(m) ? m : null; }
   private gorundu(ben: Taraf, an: number) { if (an - this.panel[ben] >= CANLI.panel) this.panel[ben] = an; }
   private cevap(ben: Taraf, ek: Partial<CanliCevap> = {}): CanliCevap {
-    const m = this.son(), an = this.a.saat(), kapanan = this.l.filter((x) => x.kapanis && an - x.kapanis.an < CANLI.gun).slice(-CANLI.kapananAzami).reverse().map((x): KapananDavet => ({ id: x.id, b: x.b, acan: x.acan, skor: canliHesap(x.ba, x.e)!.skor.slice(1) as [number, number], kapanis: { ...x.kapanis! } }));
-    return { simdi: an, mac: m ? this.disa(m) : null, s: 2, v: this.a.oto ? 9 : 4, ...(this.a.oto ? { oto: this.a.oto() } : {}), plan: this.a.plan?.() ?? null, ben, kapanan, panel: { ...this.panel }, ...ek };
+    const m = this.son(), an = this.a.saat(), gunluk = this.l.filter((x) => x.kapanis && an - x.kapanis.an < CANLI.gun), dto = (l: Kayit[]) => l.slice(-CANLI.kapananAzami).reverse().map((x): KapananDavet => ({ id: x.id, b: x.b, acan: x.acan, skor: canliHesap(x.ba, x.e)!.skor.slice(1) as [number, number], kapanis: { ...x.kapanis! } }));
+    return { simdi: an, mac: m ? this.disa(m) : null, s: 2, v: this.a.oto ? 9 : 4, ...(this.a.oto ? { oto: this.a.oto(), kaydetmeden: dto(gunluk.filter((x) => x.kapanis!.kayit === null && x.kapanis!.kim !== ben)) } : {}), plan: this.a.plan?.() ?? null, ben, kapanan: dto(gunluk), panel: { ...this.panel }, ...ek };
   }
 
   /** gor: bu cihaz maç ekranında (yalnız izleyen cihaz söylemez) */
@@ -224,7 +239,8 @@ export class CanliOda {
       }
       case 'kip': if (o.kip === 'telefon') { m.kip = 'telefon'; m.yazan = null; m.okuma = false; } else if (o.kip === 'ekran') { m.kip = 'ekran'; m.yazan = ben; m.okuma = true; } else if (o.kip === 'tek') { if (burada(m, rakip, an)) return 'rakip-burada'; m.kip = 'tek'; m.yazan = ben; m.okuma = false; } else return 'gecersiz'; return {};
       case 'okuma': if (m.kip !== 'ekran' || m.yazan !== ben) return 'yetki'; m.okuma = o.acik === true; return {};
-      case 'birak': if (m.durum === 'kaydediliyor') return 'kapali'; if (m.durum === 'suruyor' && m.e.length) { m.bek ??= { tur: 'birak', kim: ben, son: an + CANLI.geriAl, kesin: true }; return {}; } // iki kişi aynı anda basarsa ilki geçerli
+      case 'birak': if (m.durum === 'kaydediliyor') return 'kapali'; if ('kayit' in o && m.durum !== 'suruyor') return 'tamamlandi'; // soru açıkken set tamamlandı: yarıda bitirilemez
+        if (m.durum === 'suruyor' && oynandi(m)) { const b = m.bek?.tur === 'birak' && m.bek.kesin ? m.bek : null; if (!b) m.bek = { tur: 'birak', kim: ben, son: an + CANLI.geriAl, kesin: true, kayit: o.kayit === true ? ben : null }; else if (!b.kayit && o.kayit === true) m.bek = { ...b, kayit: ben }; return {}; } // iki kişi aynı anda basarsa ilki geçerli; biri "kaydet" dediyse kaydedilir
         if (m.kip === 'tek' || !m.e.length || !burada(m, rakip, an)) { this.kapat(m, m.e.length ? 'birakildi' : m.acan === ben ? 'iptal' : 'olmaz', ben, an); return {}; } if (m.bek) return 'beklemede'; m.bek = { tur: 'birak', kim: ben, son: an + CANLI.soru }; return {};
       case 'olmaz': if (m.acan === ben) return 'yetki'; if (m.e.length) return 'geride'; this.kapat(m, 'olmaz', ben, an); return {};
       case 'gordu': if (!m.gordu![ben]) m.gordu = { ...m.gordu!, [ben]: an }; return {};

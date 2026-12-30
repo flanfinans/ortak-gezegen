@@ -1,5 +1,6 @@
 -- istanbul-9.sql'i geri alır: oyun istanbul-8.sql'deki haline döner. HİÇBİR KAYIT SİLİNMEZ; süren maç, seyirci seçimleri ve sohbet kaybolmaz.
 -- Bitmesi beklenen ("Maçı bitir"e basılmış, 10 saniyesi dolmamış) maç sürer. Tek başına yeter.
+-- Yarıda bitmiş maçların kayıtları ortak_istanbul_yarim tablosunda kilitli durur; istanbul-9.sql yeniden çalışınca geçmişte yine görünür.
 begin;
 do $$
 declare d text; f text;

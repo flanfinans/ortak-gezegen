@@ -230,6 +230,9 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 - [ ] Gerçek maçta bakılacak: noktaların yeri. Ölçek ve yön herkese açık gerçek atış kayıtlarıyla doğrulandı, kendi maçımızın konumlu kaydı yok.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.
 
+## Yarıda bitirilen maçın skoru (30.12.2026; dokuzuncu yayının içinde, yayınlanmadı)
+- [x] "Skor kaydedilsin mi?", "Yine de kaydet" (24 saat), Geçmiş'te "yarıda bitti"; ayrı tablo `ortak_istanbul_yarim` (`istanbul-9.sql`). Denemeler: `SENARYO=bitir node inceleme/kamera-cek.mjs` (gerçek panel ve veritabanı kopyası), `dene:sql`, `dene:davet`, `testler/istanbul-canli.test.ts`.
+
 ## Sekizinci yayın (canlı kamera, 29.12.2026; yayınlanmadı)
 - [x] Kamera cihazı (`src/kamera-cihaz/`), izleme (`src/kamera/`), sunucu ve yetki (panelde `kamera.py`), veritabanı (`istanbul-8.sql`), maç ekranı ve seyirci düzeni, "Kameralar" bölümü.
 - [x] Denemeler: `npm run dene:kamera` (sahte kamera ve sahte yayın servisiyle uçtan uca; `SENARYO=duzen|boylar|kutla|saglam|takip|ayni`, `ayni` için `ESKI=<yayındaki sürümün dist klasörü>`), `dene:sql:kamera`, `panel:test:kamera`, `testler/kamera*.test.ts`.

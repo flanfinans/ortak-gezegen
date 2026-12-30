@@ -370,7 +370,9 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 ## Seyirci ve maç sonu
 - Seyirci maç bitene kadar taraf seçer ve yazar. Şehre bonus yalnız 3. leg bitmeden seçenlerden; sonradan taraf değiştiren, geri dönse de bonusunu kaybeder.
 - "12 izliyor": aynı tarayıcı bir kişidir, 25 saniye ses vermeyen düşer, oyuncular sayılmaz, ad gösterilmez.
-- "Maçı bitir"e tek kişi basar, 10 saniye geri alabilir. Yarıda biten maçın skoru, bugüne kadar olduğu gibi, **kaydedilmez**; yalnız maç kapanır.
+- "Maçı bitir"e tek kişi basar; leg ya da ok oynandıysa "Skor kaydedilsin mi?" sorulur (Kaydet, Kaydetme, Vazgeç), 10 saniye geri alabilir. Karşı tarafa onay sorulmaz (Ferhat, 30.12.2026).
+- Kaydedilen yarım maç `ortak_dart_maclar`'a değil **ayrı bir tabloya** (`ortak_istanbul_yarim`) yazılır: yalnız leg skoru, "yarıda bitti" etiketi. Galip, ödül, akçe, bonus, seri ve para hesapları bu tabloyu hiç okumaz.
+- "Kaydetme" denirse karşı taraf 24 saat içinde "Yine de kaydet" diyebilir; bitiren kendisi diyemez. İkisi aynı anda basarsa biri "Kaydet" dediyse kaydedilir. Süre sunucuda dolar, bağlantının kopması sonucu değiştirmez.
 
 ## İki kamera
 - Ok algılanınca tahta 1 saniye; üçüncü, leg ve maç bitiren okta 2,5 saniye. Kutlama ve sesi tahta gösterimi bitince başlar. Toplama, düzeltme ve geri alma geçiş yapmaz; tuşla girilen maçta geçiş yoktur.

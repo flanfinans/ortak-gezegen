@@ -17,10 +17,14 @@ export type EkIs =
   | { t: 'sohbet'; b: number; son?: number } | { t: 'sohbet-sil'; no: number } | /** hangi maçta kaç mesaj var */ { t: 'sohbet-maclar' }
   /** bitmiş maçta o. leg'i (0'dan) bitiren ok */
   | { t: 'ok-duzelt'; b: number; o: number; ok: 1 | 2 | 3 } | { t: 'degisiklikler' }
+  /** yarıda biten, skoru saklanan maçlar · karşı tarafın kaydetmeden bitirdiği maçı yine de kaydet (istanbul-9.sql) */ | YarimIs
   /** Autodarts bağlantısı (istanbul-5.sql) */ | OtoIsleri | /** canlı kamera (istanbul-8.sql) */ KamIsleri;
-export type EkNeden = 'gecersiz' | 'yok' | 'ok' | 'ozel' | 'dolu';
-export const EK_METNI: Record<EkNeden, string> = { gecersiz: 'İstek geçersiz.', yok: 'Kayıt bulunamadı.', ok: 'Bu puan o kadar az okla bitmez.', ozel: 'Bu turda üç ok da atıldı; değiştirilemez.', dolu: 'Kamera listesi dolu. Kullanmadığın bir cihazı çıkar.' };
-export type EkCevap = { simdi: number; ek: true; ok: boolean; neden?: EkNeden; /** sohbet: yeni mesajlar, sonra silinenlerin sırası */ l?: SohbetMesaji[]; sil?: number[]; maclar?: { b: number; n: number }[]; degisiklikler?: Degisiklik[]; oto?: OtoDurum; deneme?: OtoDeneme; kam?: KamDurum; /** yeni bağlantının anahtarı: yalnız bir kez, kurana gösterilir */ kod?: string };
+/** Set tamamlanmadan bitirilen, skoru saklanan maç. Galibi yoktur; para, akçe, ödül ve seri bunu görmez. b, z: başlangıç ve bitiş (ms) · skor: [Ferhat, Volkan] leg · kim: maçı bitiren · yazan: skoru kaydettiren */
+export type YarimMac = { b: number; z: number; skor: [number, number]; kim: Taraf; yazan: Taraf };
+export type YarimIs = { t: 'yarim' } | { t: 'yarim-kaydet'; /** canlı maçın sırası */ id: number };
+export type EkNeden = 'gecersiz' | 'yok' | 'ok' | 'ozel' | 'dolu' | 'yetki' | 'sure';
+export const EK_METNI: Record<EkNeden, string> = { gecersiz: 'İstek geçersiz.', yok: 'Kayıt bulunamadı.', ok: 'Bu puan o kadar az okla bitmez.', ozel: 'Bu turda üç ok da atıldı; değiştirilemez.', dolu: 'Kamera listesi dolu. Kullanmadığın bir cihazı çıkar.', yetki: 'Bunu yalnız karşı taraf yapabilir.', sure: '24 saat geçti, artık kaydedilemez.' };
+export type EkCevap = { simdi: number; ek: true; ok: boolean; neden?: EkNeden; /** sohbet: yeni mesajlar, sonra silinenlerin sırası */ l?: SohbetMesaji[]; sil?: number[]; maclar?: { b: number; n: number }[]; degisiklikler?: Degisiklik[]; yarim?: YarimMac[]; oto?: OtoDurum; deneme?: OtoDeneme; kam?: KamDurum; /** yeni bağlantının anahtarı: yalnız bir kez, kurana gösterilir */ kod?: string };
 export const EK = { /** bir cevapta en çok */ mesaj: 400, silinen: 100, degisiklik: 60, maclar: 500 };
 export const EK_TURLERI: EkIs['t'][] = ['sohbet', 'sohbet-sil', 'sohbet-maclar', 'ok-duzelt', 'degisiklikler'];
 /** Eldeki mesajlara yenileri ekler, silinenleri çıkarır */

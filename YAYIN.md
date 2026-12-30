@@ -9,7 +9,9 @@
 Önce veritabanı, sonra panel ve modül. Eski eklentiyle skor sürer; yalnız Autodarts sayfası arka planda değil önde açılır.
 `istanbul.sql` … `-8.sql` bir daha çalıştırılırsa ardından `istanbul-9.sql` de çalıştırılır.
 
-**Geri dönüş (hiçbir kayıt silinmez), bu sırayla:** modül: GitHub'daki `Geri al` işi (1.0.24). Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-9-geri-al.sql`. Eklenti: `Autodarts Eklentisi/arsiv/` içindeki son kopya. Yalnız kamera sorun çıkarırsa en hızlısı Render'da `KAMERA_UYGULAMA` değerini boşaltmaktır: oyun kamerasız sürer.
+Yarıda bitirilen maç (30.12.2026): `istanbul-9.sql` ayrıca `ortak_istanbul_yarim` tablosunu ve "Kaydet / Kaydetme / Yine de kaydet" kurallarını kurar. Ayrı bir dosya ya da ek adım yoktur.
+
+**Geri dönüş (hiçbir kayıt silinmez; kaydedilmiş yarım maçlar kilitli tabloda durur, 9 yeniden kurulunca görünür), bu sırayla:** modül: GitHub'daki `Geri al` işi (1.0.24). Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-9-geri-al.sql`. Eklenti: `Autodarts Eklentisi/arsiv/` içindeki son kopya. Yalnız kamera sorun çıkarırsa en hızlısı Render'da `KAMERA_UYGULAMA` değerini boşaltmaktır: oyun kamerasız sürer.
 
 ---
 # Sekizinci yayın: canlı kamera (YAPILDI, 29.12.2026 22:21, 1.0.24)

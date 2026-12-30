@@ -180,6 +180,8 @@ Bağlantı `https://<panel>/izle#<22 harflik kod>` biçimindedir; kod sunucuda y
 davet düğmesi hiç görünmez.
 
 Dokuzuncu yayından beri (`istanbul-9.sql`): `/izle/bak` isteği `o: 1` taşıyabilir (soran, oyuncunun kendi cihazıdır; izleyen sayılmaz), cevapta `izliyor` (o an izleyen kişi) vardır.
+
+Yarıda biten maç (`istanbul-9.sql`, cevapta `v: 9`): `canli-yaz` ile giden `birak` işi `kayit: true | false` taşır (skor saklansın mı); set bu arada tamamlandıysa `tamamlandi` döner. Cevapta `kaydetmeden` vardır: karşı tarafın kaydetmeden bitirdiği maçlar, 24 saat. Yeni işler (`mac: 1, n: 0`): `{ t: 'yarim' }` kaydedilmiş yarım maçları verir (cevapta `yarim`), `{ t: 'yarim-kaydet', id }` "Yine de kaydet"tir ve yalnız karşı tarafa açıktır. Kayıt, yetki ve süre veritabanındadır; sunucu `o` alanını ve cevabı olduğu gibi aktarır, ek iş yoktur.
 Seyirci maç bitene kadar taraf seçer ve yazar; cevaptaki `bonus`, 3. leg bitmeden seçenlerin sayısıdır ve şehre yalnız onlar etki eder. Skoru, Autodarts'ı okuyan panel beklemeden yayınlar.
 
 Yedinci yayından beri `izleyici-yay` isteğindeki `yayin` iki isteğe bağlı alan daha taşır; panel ikisini de geçirir, bozuksa **yalnız o alanı atar**, yayını reddetmez:

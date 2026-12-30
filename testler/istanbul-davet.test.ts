@@ -45,4 +45,10 @@ test('eski ortak alanda (istanbul-2.sql yok) liste yine açık maçı gösterir,
   const w = dunya(); w.oda.ac('ferhat', DAVET); const eski = new OrtakIstemci({ cihaz: 'eeee', ben: () => 'volkan', saat: () => w.s.t, degisti: () => {}, istek: (async () => { const { s: _s, ben: _b, kapanan: _k, panel: _p, ...c } = w.oda.bak('volkan'), { gordu: _g, kapanis: _n, ...mac } = c.mac!; return { ...c, mac }; }) as unknown as OrtakIstek });
   await eski.adim(); const l = davetSatirlari(eski.mac, eski.kapanan, 'volkan', eski.panel, eski.s >= 2); assert.deepEqual([l.length, l[0].dugme, l[0].vazgec, l[0].karsi], [1, 'Katıl', null, '']);
 });
+test('kaydetmeden bitirilen maç: haber, listede "Yine de kaydet"; kaydedilince ikisi de düşer; kopukken bitirilen maç ilk girişte görünür', async () => {
+  const w = dunya(); (w.oda as unknown as { a: { oto: () => boolean } }).a.oto = () => true; const st = (i: OrtakIstemci) => davetSatirlari(i.mac, i.kapanan, i.ben!, i.panel, true, i.kaydetmeden).map((x) => [x.durum, !!x.kaydet]);
+  await w.f.ac(DAVET); await yaz(w.f, { t: 'atis', p: 60 }); await w.v.adim(); w.f.kop.v = true; await yaz(w.v, { t: 'birak', kayit: false }); w.v.kop.v = true; w.s.t += 5 * 3_600_000; // ikisi de koptu; süre sunucuda doldu
+  const yeni = w.kur('ferhat', 'fyeni'); await yeni.adim(); assert.deepEqual(st(yeni), [['Kapandı: Volkan maçı kaydetmeden bitirdi', true]]); assert.equal(kapanisHaberi(yeni.kaydetmeden[0].kapanis), 'Volkan maçı kaydetmeden bitirdi');
+  const id = yeni.kaydetmeden[0].id; assert.equal(w.oda.yarimIs('ferhat', { t: 'yarim-kaydet', id }).ok, true); yeni.kaydettim(id); assert.deepEqual(st(yeni), [['Yarıda bitti, skor kaydedildi', false]]); w.v.kop.v = false; await w.v.adim(); assert.deepEqual(st(w.v), [['Yarıda bitti, skor kaydedildi', false]]); assert.equal(kapanisHaberi(w.v.kapanan[0].kapanis), 'Volkan maçı bitirdi, skor kaydedildi');
+});
 test('zaman sözü', () => { const t = Date.parse('2026-12-25T10:00:00Z'); assert.deepEqual([neZaman(t - 5000, t), neZaman(t - 12 * 60_000, t), neZaman(t - 3 * 3_600_000, t), neZaman(t - 20 * 3_600_000, t)], ['az önce', '12 dk önce', '10:00', 'dün 17:00']); });

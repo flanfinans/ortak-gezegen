@@ -60,6 +60,6 @@ Autodarts sayfasına zaten gelen skoru ve okların tahtadaki yerini okuyup oyuna
 - **Kamera:** Oyunda Maç ayarı → Kameralar → "Kamera ekle"; çıkan karekodu telefonumla bir kez okuturum, kamera ve mikrofon iznini veririm. Telefon bundan sonra tanınır: maçtan önce aynı sayfayı açar, telefonu dik ya da yatay sabitlerim; maç başlayınca kendisi yayına geçer, bitince kapanır. Ekran kilitlenmesin, telefon şarjda olsun. Kamerayı kendi bilgisayarımdan açarsam ayrı bir sekmede açılır ve o sekme açık kalır.
 - **Ses:** Yayındayken sesim Ferhat'a ve seyircilere gider. Bilgisayarda M tuşu, telefonda mikrofon düğmesi sesimi kapatır ve açar. Her yeni maç sesim açık başlar.
 - **Görüntü takılırsa:** Kameralar → "Görüntüyü yenile". Maç durmaz.
-- **Maçı bitir:** Tek kişinin basması yeter, 10 saniye içinde geri alınabilir. Yarıda bitirilen maçın skoru kaydedilmez.
+- **Maçı bitir:** Tek kişinin basması yeter, 10 saniye içinde geri alınabilir. Set bitmeden basılırsa "Skor kaydedilsin mi?" diye sorar. Kaydedilen maç Geçmiş'te leg skoruyla ve "yarıda bitti" diye görünür; galibi ve ödülü olmaz, para hesabına girmez. Ferhat kaydetmeden bitirirse bende "Yine de kaydet" düğmesi çıkar, 24 saat geçerlidir. Tersi de aynıdır.
 
 Autodarts bağlantısı "Maç ayarı"ndan kapatılır ya da kaldırılır; bunu Ferhat da ben de yapabiliriz. Kapalıyken ya da çalışmazsa skor tuşla girilir. Kamera ve ses hiçbir yerde kaydedilmez.
