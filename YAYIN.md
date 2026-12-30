@@ -1,4 +1,4 @@
-# Dokuzuncu yayın: tek tuş, donma ve kopma onarımları (HAZIR, YAPILMADI; Ferhat "yayınla" diyecek)
+# Dokuzuncu yayın: tek tuş, donma ve kopma onarımları (YAPILDI, 30.12.2026 18:43, 1.0.25)
 
 1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-9.sql`) panoya koyar.
 2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `tamam`. Render'a yeni değer girilmez.

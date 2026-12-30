@@ -1,6 +1,6 @@
 # İstanbul oyunu · ilerleme
 
-> **Gece görevi (30.12.2026):** tek "Başlat", donma ve kopma onarımları, ses ve M tuşu, seyirci, maç bitirme, tahta geçişi, maç kaydı, kamera çevirme. Yayında değil; adımlar `YAYIN.md`, "Dokuzuncu yayın". Kararlar `KARARLAR.md`, "Gece görevi".
+> **Gece görevi (30.12.2026):** tek "Başlat", donma ve kopma onarımları, ses ve M tuşu, seyirci, maç bitirme, tahta geçişi, maç kaydı, kamera çevirme. Yayında (30.12.2026 18:43, 1.0.25); adımlar `YAYIN.md`, "Dokuzuncu yayın". Kararlar `KARARLAR.md`, "Gece görevi".
 > Gerçek cihazda denenmedi: gerçek Cloudflare üzerinden uzun maç, iPhone'un ön/arka kamerası, Zoom, GoPro'da yırtılma, iki ayrı ev. Denemeler sahte kamera ve sahte yayın servisiyle, gerçek WebRTC ile yapıldı (`SENARYO=… node inceleme/kamera-cek.mjs`).
 
 > **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
@@ -230,8 +230,10 @@ Sıra: 7 → 7b → 7c → 7d → 7e → 7f → 7g → 7h → 1 → 6 → 5 → 
 - [ ] Gerçek maçta bakılacak: noktaların yeri. Ölçek ve yön herkese açık gerçek atış kayıtlarıyla doğrulandı, kendi maçımızın konumlu kaydı yok.
 - Denemeler: `npm run dene:basla`, `dene:iki`, `dene:okuma`, `dene:surdur`, `dene:sayfa` ve `package.json`'daki öbürleri.
 
-## Yarıda bitirilen maçın skoru (30.12.2026; dokuzuncu yayının içinde, yayınlanmadı)
+## Yarıda bitirilen maçın skoru (30.12.2026; dokuzuncu yayının içinde)
 - [x] "Skor kaydedilsin mi?", "Yine de kaydet" (24 saat), Geçmiş'te "yarıda bitti"; ayrı tablo `ortak_istanbul_yarim` (`istanbul-9.sql`). Denemeler: `SENARYO=bitir node inceleme/kamera-cek.mjs` (gerçek panel ve veritabanı kopyası), `dene:sql`, `dene:davet`, `testler/istanbul-canli.test.ts`.
+- [x] Yayın (30.12.2026 18:43): `Istanbul-Yayinla-20.command`, modül 1.0.25 (3268e13), panel 9886c4b, `istanbul-9.sql`, eklenti 1.3.1.
+- [ ] Gerçek telefonda, iki ayrı evde ve gerçek Autodarts maçında denenecek.
 
 ## Sekizinci yayın (canlı kamera, 29.12.2026; yayınlanmadı)
 - [x] Kamera cihazı (`src/kamera-cihaz/`), izleme (`src/kamera/`), sunucu ve yetki (panelde `kamera.py`), veritabanı (`istanbul-8.sql`), maç ekranı ve seyirci düzeni, "Kameralar" bölümü.
