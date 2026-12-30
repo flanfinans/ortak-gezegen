@@ -33,7 +33,7 @@ Ferhat'la ortak oynadığımız İstanbul dart oyunu için panelimde bir kereye 
    - `canli-yaz` cevabındaki `kam` ve `kod` alanlarını geçir, kayda yazma.
    - Oyunu açarken `kameraSayfasi` verme: o seçenek yalnız kameraların sunucusu olan panel içindir.
    - İçerik güvenliği kuralım (`Content-Security-Policy`) ya da `Permissions-Policy` için bir şey gevşetme; kamera izni yalnız Ferhat'ın panelindeki kamera sayfasında istenir.
-9. Davetli seyirci sayfası bende de açılıyorsa `ev-sahibi/izleyici-sunucu.ts` dosyasını yenile. Kendi yazdığım sunucuysa: `/izle/bak` isteğindeki `o` alanını tanı (`o: 1` ise soran oyuncunun kendi cihazıdır, izleyen sayma), cevaptaki `izliyor` ve `bonus` alanlarını geçir; "3. leg'den sonra taraf seçilmez, mesaj yazılmaz" diye bir denetimim varsa kaldır, kural artık veritabanında.
+9. Davetli seyirci sayfası bende de açılıyorsa `ev-sahibi/izleyici-sunucu.ts` dosyasını yenile. Kendi yazdığım sunucuysa: `/izle/bak` isteğindeki `o` alanını tanı (`o: 1` ise soran oyuncunun kendi cihazıdır, izleyen sayma), cevaptaki `izliyor` ve `bonus` alanlarını geçir; "ilk leg bitince taraf seçilmez, mesaj yazılmaz" diye bir denetimim varsa kaldır, kural artık veritabanında.
 
 **Bitti sayılması için:** İstanbul'u açınca "Başlat" düğmesi ve menü yazıları görünmeli; "Davetler"de "İleri tarihli maç" bölümü olmalı; "Maç ayarı"nda "Autodarts bağlantısı", "Kameralar" ve "Deneme maçı" bölümleri olmalı; ayarlarda "panelin bir kez güncellenmeli" yazısı çıkmamalı.
 

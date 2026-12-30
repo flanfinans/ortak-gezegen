@@ -3,7 +3,7 @@
 1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-9.sql`) panoya koyar.
 2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Son satır: `tamam`. Render'a yeni değer girilmez.
 3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü.
-4. Uygulama Command Q ile kapatılıp açılır. `chrome://extensions`'da eklentinin yenile düğmesine basılır, açık Autodarts sayfası yenilenir (eklenti 1.3.1).
+4. Panel kapatılıp açılır; maç Chrome'da oynanır (eklenti orada; Safari tabanlı uygulamada "Başlat" Autodarts'ı açamaz, kamera izni yeniden sorulabilir). `chrome://extensions`'da eklentinin yenile düğmesine basılır, açık Autodarts sayfası yenilenir (eklenti 1.3.1).
 5. Oyunun ilk açılışında tarayıcı kamera ve mikrofon izni sorar. Sonra yalnız "Başlat".
 
 Önce veritabanı, sonra panel ve modül. Eski eklentiyle skor sürer; yalnız Autodarts sayfası arka planda değil önde açılır.
