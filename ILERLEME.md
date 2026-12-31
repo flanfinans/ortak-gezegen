@@ -5,7 +5,7 @@
 
 > **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
 
-## Onuncu yayın: Autodarts'ta kim kim (31.12.2026; yayınlanmadı)
+## Onuncu yayın: Autodarts'ta kim kim (yayınlandı: 31.12.2026 11:23, 1.0.26; gerçek maçta denenmedi)
 - Gerçek denemede puanlar öbür kişiye yazıldı, sıra ve adlar görünmedi. Kodda bulunan nedenler: "Deneme maçı" ekranı eşleme yoksa listedeki ilk oyuncuyu ekranı açan kişi sayıyordu (Autodarts listeyi atış sırasına göre dizer); ilk hal görülmüyordu (site onu ayrı istekle alıyor, eklenti yalnız canlı kanalı dinliyordu); soru, ilk oyuncuyu Ferhat diye öneriyordu ve cevap kalıcıydı. O akşam hangisinin yaşandığı kayıtla doğrulanmadı.
 - [x] Eşleme ve sıra (`src/ortak/istanbul/autodarts.ts`, `oto.ts`), "Bu kim?", "Oyuncuları değiştir" (`src/istanbul/mac/Esleme.tsx`), `yayin/istanbul-10.sql`, eklenti 1.4.1.
 - [x] Denemeler: `npm test`, `dene:sql` (TS ile SQL aynı), `dene:autodarts` (sahte site, Autodarts verisinin bilinen biçimi), `panel:api` (gerçek sunucu, iki oturum).

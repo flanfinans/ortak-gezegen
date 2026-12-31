@@ -233,7 +233,9 @@ declare b bigint; hal text := 'kayıtlı set yok, denenmedi';
 begin
   select public.ortak_istanbul_ms(d.baslangic) into b from public.ortak_dart_maclar d where d.silindi is not true and jsonb_typeof(to_jsonb(d)->'oyunlar') = 'array' order by d.baslangic desc limit 1;
   if b is not null then
-    begin perform public.ortak_istanbul_kayit_cevir(b); raise exception using errcode = 'P0010', message = 'geri al';
+    begin   -- dart tablosu yalnız oyuncu oturumuyla değişir, SQL Editor oturumsuzdur: Ferhat'ın oturumuyla denenir, o da geri alınır
+      perform set_config('request.jwt.claim.sub', t.kullanici_id::text, true), set_config('request.jwt.claims', json_build_object('sub', t.kullanici_id, 'role', 'authenticated')::text, true) from public.ortak_taraflar t where lower(t.ad::text) = 'ferhat';
+      perform public.ortak_istanbul_kayit_cevir(b); raise exception using errcode = 'P0010', message = 'geri al';
     exception when sqlstate 'P0010' then hal := 'çalışıyor'; when others then hal := 'kayıtlı sette çalışmıyor: ' || left(sqlerrm, 160); end;
   end if;
   perform set_config('ist.cevir', hal, false);

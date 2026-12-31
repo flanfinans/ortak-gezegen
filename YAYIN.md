@@ -1,5 +1,7 @@
 # Onuncu yayın: Autodarts'taki oyuncu doğru kişiye yazılır (30–31.12.2026, eklenti 1.4.1)
 
+**YAPILDI: 31.12.2026 11:23, sürüm 1.0.26.** Kurulumun sonundaki "Oyuncuları değiştir" satırı "Ortak alana erişim yok" dedi: dart tablosu yalnız oyuncu oturumuyla değişir, SQL Editor oturumsuzdur. İki oyuncunun oturumuyla yeniden denendi, ikisinde de çalıştı; dosya artık oturumla dener. Gerçek Autodarts maçında henüz denenmedi.
+
 1. Süren set yokken `Istanbul-Yayinla-21.command` çalıştırılır. Veritabanı yazısını (`yayin/istanbul-10.sql`) panoya koyar.
 2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. İlk satır `tamam`; altında son iki günün maçları durur (deneme olan varsa oradan görünür). Aynı liste tek başına: `yayin/istanbul-10-bak.sql` (yalnız okur).
 3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü.
