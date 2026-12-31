@@ -9,17 +9,17 @@
 import { okDegeri, type OtoKare, type OtoKisi, type OtoNeden } from '../../ortak/istanbul/autodarts';
 import type { EkCevap } from '../../ortak/istanbul/ek';
 import { MAC_HEDEF, type MacDurumu, type No } from '../../ortak/istanbul/mac';
-import { OTO, type OtoDurum, type OtoIsleri } from '../../ortak/istanbul/oto';
+import { OTO, type OtoDurum, type OtoIsleri, type SoruYeri } from '../../ortak/istanbul/oto';
 import { esle, surenTur, type EsleSonuc, type OtoYer, type SurenTur } from './esle';
 import type { OtoIs } from './otomatik';
 
 /** Autodarts'ta açık olan maçın skoru neden alınmıyor */
-export const SEBEP: Record<OtoNeden, string> = { bot: 'Bu maç bota karşı, skor alınmıyor.', tek: 'Bu maç tek kişilik, skor alınmıyor.', cok: 'Bu maçta ikiden fazla kişi var, skor alınmıyor.', tur: 'Bu oyun X01 değil, skor alınmıyor.', baska: 'Bu maç sizin hesaplarınızla açılmamış, skor alınmıyor.' };
+export const SEBEP: Record<OtoNeden, string> = { bot: 'Bu maç bota karşı, skor alınmıyor.', tek: 'Autodarts’ta tek oyuncu var, puan yazılmıyor.', cok: 'Bu maçta ikiden fazla kişi var, skor alınmıyor.', tur: 'Bu oyun X01 değil, skor alınmıyor.', baska: 'Bu maç sizin hesaplarınızla açılmamış, skor alınmıyor.' };
 /** bekliyor: bağlantı var, Autodarts'ta maç yok · baska: puanı öbür cihaz yazıyor */
 export type AdHal = 'kapali' | 'bekliyor' | 'calisiyor' | 'koptu' | 'baska';
 /** baglanti: ortak alana ulaşılamıyor · sayfa: Autodarts sayfası kapalı · eklenti: hiç bağlı bilgisayar yok · taban: 501 oynanmıyor */
 export type AdNeden = '' | 'baglanti' | 'sayfa' | 'eklenti' | 'taban';
-export type AdSoru = /** bu hesaplar kim */ { t: 'kim'; kisi: [OtoKisi, OtoKisi] } | /** bağlantıdan önce biten leg'ler */ { t: 'once'; n: number } | /** leg'i Autodarts'ta kim almış; seti: set de biter */ { t: 'kazanan' | 'son-leg'; leg: number; kim: No } | { t: 'puan' } | /** kopukken tuşla girilen turlar Autodarts'ta yok */ { t: 'geride'; n: number };
+export type AdSoru = /** bu hesaplar kim; yer: adları aynı, hangisinin sorulduğu ne yaptığından anlatılır */ { t: 'kim'; kisi: [OtoKisi, OtoKisi]; yer?: SoruYeri } | /** bağlantıdan önce biten leg'ler */ { t: 'once'; n: number } | /** leg'i Autodarts'ta kim almış; seti: set de biter */ { t: 'kazanan' | 'son-leg'; leg: number; kim: No } | { t: 'puan' } | /** kopukken tuşla girilen turlar Autodarts'ta yok */ { t: 'geride'; n: number };
 /** Süreler (ms). leg, set: biten leg yazılmadan önce düzeltmeye bırakılan pay */
 export const AD_ARA = { oku: 600, bak: 2500, hata: 1500, kopma: 6000, sira: 200, leg: 1200, set: 3000 };
 /** okuyor: skoru bu cihaz yazıyor · durdu: şimdilik yazamıyor, dönünce sürer · elle: oyuncular tuşla girmek istedi */
@@ -32,6 +32,8 @@ export class AutodartsOkuma {
   constructor(private a: AdBag) {}
   /** Puanları şu an bu cihaz mı yazıyor */
   get yazar() { return this.hal === 'calisiyor' && !this.elle; }
+  /** Sıranın kimde olduğu biliniyor mu. İlk ok atılmadan Autodarts'taki maç daha görülmediyse bilinmez, tahmin edilmez */
+  get siraBelli() { return this.elle || this.hal === 'calisiyor' || this.hal === 'koptu' || this.hal === 'kapali' || (this.hal === 'baska' && !!this.durum?.yer && !!this.durum.bag && !this.kare?.bit); }
   basla() { this.sonCevap = this.a.saat(); this.don0(0); }
   kapat() { this.dur = true; this.a.birak(this.zaman); if (this.hal === 'kapali') return; this.hal = 'kapali'; this.canli = null; this.soru = null; this.a.degisti(); }
   tusla() { if (this.elle) return; this.ara = this.kare?.am ?? this.ara; this.elle = true; this.canli = null; this.soru = null; this.a.yazma('elle'); this.a.degisti(); }
@@ -42,6 +44,8 @@ export class AutodartsOkuma {
   skor() { /* bilerek boş */ }
   // —— sorulara cevap
   async kimler(n: [No, No] | [0, 0]) { const s = this.soru; if (s?.t !== 'kim') return; this.soru = null; this.a.degisti(); await this.a.iste({ t: 'oto-kim', k: [s.kisi[0].k, s.kisi[1].k], n: [n[0], n[1]] }).catch(() => null); this.don0(0); }
+  /** "Bizim maçımız değil" yanlışlıkla seçildiyse: eşleme unutulur, yeniden sorulur */
+  async yeniden() { await this.a.iste({ t: 'oto-kim-sil' }).catch(() => null); this.don0(0); }
   async once(say: boolean) { this.sayma = this.kare?.am ?? ''; this.soru = null; this.a.degisti(); if (say) { await this.a.iste({ t: 'oto-say' }).catch(() => null); this.don0(0); } }
   /** evet: Autodarts'taki doğru, buradaki ona çevrilir · hayır: buradaki kalır */
   cevap(evet: boolean) { const s = this.soru; if (s?.t !== 'kazanan' && s?.t !== 'son-leg' && s?.t !== 'geride') return; if (evet) { if (s.t === 'geride') this.ara = ''; else if (s.t === 'kazanan') this.zorla = s.leg; else this.bitir = true; } else if (s.t === 'kazanan') this.kalsin.add(`${this.kare?.am}|${s.leg}`); else { this.tusla(); return; } this.soru = null; this.a.degisti(); this.don0(0); }
@@ -49,21 +53,21 @@ export class AutodartsOkuma {
   private don0(ms: number) { if (this.dur) return; const n = ++this.tur; this.a.birak(this.zaman); this.zaman = this.a.kur(() => { void this.adim().then((x) => { if (n === this.tur && !this.dur) this.don0(x); }); }, ms); }
   private koy(hal: AdHal, neden: AdNeden = '', soru: AdSoru | null = null) {
     if (this.hal !== hal && !this.elle) { if (this.hal === 'calisiyor') this.ara = this.kare?.am ?? ''; this.hal = hal; if (hal === 'calisiyor') this.a.yazma('okuyor'); else if ((hal === 'koptu' && neden !== 'baglanti') || hal === 'bekliyor') this.a.yazma('durdu'); /* ağ yoksa bir şey yazılmaz: dönünce geç kalmış bir "durdu", yerini alan cihazı susturmasın */ } this.neden = neden; if (hal !== 'calisiyor') this.canli = null; this.soru = soru;
-    const z = JSON.stringify([this.hal, neden, soru, this.canli, this.durum?.sebep, (this.sayfaYasi ?? 0) > OTO.sessiz]); if (z !== this.imza) { this.imza = z; this.a.degisti(); }
+    const z = JSON.stringify([this.hal, neden, soru, this.canli, this.durum?.sebep, this.siraBelli, (this.sayfaYasi ?? 0) > OTO.sessiz]); if (z !== this.imza) { this.imza = z; this.a.degisti(); }
   }
   /** Bir kez bakar; sonraki bakışa kadar beklenecek süreyi döner */
   async adim(): Promise<number> {
     let c: EkCevap; try { c = await this.a.iste({ t: 'oto-bak', no: this.no, al: this.elle ? 0 : this.a.onde() ? 2 : 1 }); } catch { if (!this.dur && !this.elle && this.a.saat() - this.sonCevap > AD_ARA.kopma && this.hal !== 'baska') this.koy('koptu', 'baglanti'); return AD_ARA.hata; }
     const o = c.oto; if (this.dur || !o) return AD_ARA.hata; this.sonCevap = this.a.saat(); if (o.kare) this.kare = o.kare; else if (o.no !== this.no) this.kare = null; this.no = o.no; const { kare: _k, ...d } = o; this.durum = d; this.sayfaYasi = c.simdi - o.sayfa;
     if (!o.acik) { if (!this.elle) this.a.yazma('durdu'); this.kapat(); return AD_ARA.bak; }
-    if (this.elle) return AD_ARA.bak; if (!o.oku) { this.koy('baska'); return AD_ARA.bak; }
+    if (this.elle) return AD_ARA.bak; const kim: AdSoru | null = o.soru ? { t: 'kim', kisi: o.soru, ...(o.soruYer ? { yer: o.soruYer } : {}) } : null; if (!o.oku) { this.koy('baska', '', kim); return AD_ARA.bak; } // soru iki panelde de görünür, hangisi önce cevaplarsa
     if (!o.baglar.length) { this.koy('koptu', 'eklenti'); return AD_ARA.bak; } if (c.simdi - o.sayfa > OTO.sessiz) { this.koy('koptu', 'sayfa'); return AD_ARA.bak; }
-    const k = this.kare; if (o.soru) { this.koy('bekliyor', '', { t: 'kim', kisi: o.soru }); return AD_ARA.oku; } if (!k || !o.yer || !o.bag) { this.koy('bekliyor'); return AD_ARA.oku; } if (k.ta !== 501) { this.koy('koptu', 'taban'); return AD_ARA.bak; }
+    const k = this.kare; if (kim) { this.koy('bekliyor', '', kim); return AD_ARA.oku; } if (!k || !o.yer || !o.bag) { this.koy('bekliyor'); return AD_ARA.oku; } if (k.ta !== 501) { this.koy('koptu', 'taban'); return AD_ARA.bak; }
     return this.isle(k, o.yer, o.bag);
   }
-  private async isle(k: OtoKare, yer: OtoYer, bag: { a: number; b: number; once?: number }): Promise<number> {
+  private async isle(k: OtoKare, yer: OtoYer, bag: { a: number; b: number; once?: number; ba?: No }): Promise<number> {
     const H = k.l.slice(bag.a), son = H.at(-1); if (!son || (k.bit && !this.gerek(k, yer, bag))) { this.koy('bekliyor'); return AD_ARA.oku; }
-    if (!this.a.bos()) return AD_ARA.sira; const d = this.a.oku(), { y, kalan } = this.fark(d, k, yer, bag);
+    if (!this.a.bos()) return AD_ARA.sira; const d = this.a.oku(); if (bag.ba && d.oyunlar[0].baslayan !== bag.ba) return AD_ARA.sira; /* oyuncular değiştirildi ama eşlemenin ve skorun yalnız biri geldi: ikisi buluşmadan yazılmaz */ const { y, kalan } = this.fark(d, k, yer, bag);
     if (y.neden) { const h = y.leg === undefined ? undefined : k.l[bag.a + y.leg - bag.b]; this.koy('calisiyor', '', y.neden === 'puan' || h?.w === undefined ? { t: 'puan' } : { t: y.neden, leg: y.leg!, kim: yer[h.w] }); return AD_ARA.oku; }
     const geri = y.isler.filter((i) => i.t === 'geri').length; if (this.ara === k.am && geri > 1) { this.koy('calisiyor', '', { t: 'geride', n: geri }); return AD_ARA.oku; } this.ara = '';
     this.zorla = undefined; this.bitir = false; const once = bag.once && this.sayma !== k.am ? { t: 'once' as const, n: bag.once } : null;

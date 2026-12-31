@@ -13,6 +13,17 @@
 @media (max-width: 760px) { .mc .mc-serit.is-ad-ac { padding: .8em 1em; } }
 /* yandaki "değiştir" yazısının üstüne binmesin: yer darsa yazı iki satır olur */
 @media (min-aspect-ratio: 1 / 1) { .mc .mc-serit.is-ad-ac { flex-wrap: nowrap; max-width: 55cqw; } .mc .mc-serit .ad-ac { flex: none; } }
+/* "Autodarts: ferhatp = Ferhat, volkan = Volkan" ve "Oyuncuları değiştir" */
+.ad-es { display: flex; flex-wrap: wrap; align-items: center; gap: .35em .9em; font-size: 15px; line-height: 1.3; } .ad-es strong { font: inherit; font-weight: 700; } .ad-es em { flex-basis: 100%; font-style: normal; color: #b3261e; }
+.ad-es button { min-height: 40px; padding: 0 .9em; border: 0; border-radius: 7px; background: var(--kagit2, #2b3843); color: inherit; font: inherit; font-weight: 600; cursor: pointer; } .ad-es button:disabled { opacity: .6; }
+.mc .ad-es { font-size: max(15px, calc(var(--u) * 1.4)); color: var(--yazi); } .mc .ad-es em { color: #ffc9c2; } .mc .ad-es button { background: #2b3843; color: var(--yazi); font-weight: 600; } .mc .ad-es button:hover { background: #384854; }
+.mc .mc-tuslar.is-okuma .ad-es { text-align: left; } .mc .mc-tuslar.is-okuma .ad-es button { flex: none; min-height: 38px; margin: 0; padding: 0 .9em; font-size: max(14px, calc(var(--u) * 1.25)); }
+.mc .mc-sirada.is-yok { color: var(--soluk); }
+.mc-son .ad-es { justify-content: center; margin: 0 auto; }
+@media (min-aspect-ratio: 1 / 1) { .mc:has(.mc-orta .mc-okt) .mc-tuslar.is-okuma .ad-es { max-width: calc(50cqw - var(--kenar) - var(--u) * 10); } }
+@media (max-aspect-ratio: 1 / 1) { .mc .mc-tuslar.is-okuma .ad-es { justify-content: center; text-align: center; flex-basis: 100%; } .mc .mc-tuslar.is-okuma .ad-es button { flex-basis: auto; } }
+/* "Bu kim?": iki ad aynı büyüklükte, hiçbiri öne çıkmaz */
+.mc .mc-serit.is-kim b { font: inherit; font-weight: 800; vertical-align: 0; } .mc .mc-serit.is-kim small { color: #b8c0c6; font-size: .88em; } .mc .mc-serit.is-kim button { min-height: max(44px, calc(var(--u) * 3)); padding: 0 1.4em; background: var(--yazi); color: #0a0e12; font-weight: 700; } .mc .mc-serit.is-kim .is-sade { background: #2b3843; color: var(--yazi); font-weight: 600; padding: 0 1em; }
 /* kaydedilmeyen deneme maçı */
 .dn { position: absolute; inset: 0; z-index: 30; container-type: size; background: #05080c; } .dn .mc { grid-template-rows: auto 1fr; }
 .dn-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: max(12px, env(safe-area-inset-top)) var(--kenar) 12px; } .dn-etiket { padding: .5em 1em; border-radius: 999px; background: #f0b23a; color: #14100a; font-weight: 700; font-size: max(17px, calc(var(--u) * 1.9)); }

@@ -13,7 +13,7 @@ import {
 import { AD, SIMGE_SECIMI, denemeVerisi, hamleEkle, macKur, otoAl, type Alan } from './veri';
 import type { Dokum } from '../src/ortak/istanbul/dokum';
 import { ORNEK_OLAYLAR, ornekHava } from './olaylar';
-import { okDuzelt, type Degisiklik, type EkCevap, type EkIs } from '../src/ortak/istanbul/ek';
+import { dokumCevir, kayitCevir, okDuzelt, type Degisiklik, type EkCevap, type EkIs } from '../src/ortak/istanbul/ek';
 import type { HavaDTO } from '../src/ortak/istanbul/hava';
 
 const sorgu = new URLSearchParams(location.search);
@@ -111,11 +111,17 @@ async function islem(ad: string, v: Record<string, unknown>): Promise<unknown> {
   if (eskiPanel && (ad.startsWith('istanbul-') || ad.startsWith('canli-'))) throw new Error('Bu işleme izin yok.');
   if (kopuk) throw new Error('Bağlantı yok.');
   if (ad === 'canli-yaz') { const o = v.o as EkIs, y = { simdi: saat(), ek: true as const, ok: true }; if (o.t === 'degisiklikler') return { ...y, degisiklikler: [...(alan.degisiklikler ?? [])].reverse() }; if (o.t === 'ok-duzelt') return paylasim ? (islemSirasi = islemSirasi.then(() => paylasarak(ad, v), () => paylasarak(ad, v))) : okDuzeltDeneme(o); if (!denemeAnahtari && (o.t === 'sohbet' || o.t === 'sohbet-maclar')) return { ...y, l: [], sil: [], maclar: [] }; }
+  if (ad === 'canli-yaz' && (v.o as EkIs).t === 'oto-degistir') { // gerçekte veritabanı tek adımda yapar
+    const c = await odaIste<EkCevap>({ ne: ad, ...v, odul: odulKullanildi() }), b = c.cevir; if (b === undefined) return c;
+    const f = () => paylasarak('kayit-cevir', { b }); await (paylasim ? (islemSirasi = islemSirasi.then(f, f)) : islemYap('kayit-cevir', { b })); return c;
+  }
   if (ad.startsWith('canli-')) return odaIste({ ne: ad, ...v });
   if (paylasim && !OKUYAN.has(ad)) return (islemSirasi = islemSirasi.then(() => paylasarak(ad, v), () => paylasarak(ad, v)));
   const c = await islemYap(ad, v); if (ad === 'dart-mac' && denemeAnahtari) await odaIste({ ne: 'kayit', b: Date.parse(String(v.baslangic)) }); return c;
 }
 let islemSirasi: Promise<unknown> = Promise.resolve();
+/** Son setten sonra ödül kullanıldı ya da serisi ödendi: oyuncular artık değiştirilemez */
+const odulKullanildi = () => { const m = alan.maclar.filter((x) => !x.silindi).at(-1), son = m && Date.parse(m.bitis); return !!m && (alan.hamleler.some((h) => !['dokum', 'ilk-oyun', 'mac-birakildi'].includes(h.tur) && Date.parse(h.zaman) > son!) || alan.seriler.some((s) => s.id === m.seriId && s.odendi)); };
 /** Kimin neyi değiştirdiği (gerçekte veritabanı yazar) */
 function kaydaGec(tur: Degisiklik['tur'], b: number | null, eski: Degisiklik['eski'], yeni: Degisiklik['yeni']) { const l = (alan.degisiklikler ??= []); l.push({ id: l.length + 1, an: saat(), kim: BEN, tur, b, eski, yeni }); }
 function okDuzeltDeneme(o: Extract<EkIs, { t: 'ok-duzelt' }>): EkCevap {
@@ -128,6 +134,7 @@ async function paylasarak(ad: string, v: Record<string, unknown>): Promise<unkno
 async function islemYap(ad: string, v: Record<string, unknown>): Promise<unknown> {
   if (ad === 'canli-yaz') return okDuzeltDeneme(v.o as Extract<EkIs, { t: 'ok-duzelt' }>); // ötekiler odaya gider
   switch (ad) {
+    case 'kayit-cevir': alan.maclar = alan.maclar.map((m) => { if (Date.parse(m.baslangic) !== v.b || m.silindi) return m; const y = kayitCevir(m); kaydaGec('mac-skor', v.b as number, { skor1: m.skor1, skor2: m.skor2, oyunlar: m.oyunlar }, { skor1: y.skor1, skor2: y.skor2, oyunlar: y.oyunlar }); return y; }); for (const h of alan.hamleler) if (h.tur === 'dokum' && Date.parse(h.baslangic ?? '') === v.b) h.veri = dokumCevir(h.veri as Dokum); kay++; break;
     case 'yapi-ekle': yapilar = [...yapilar, { id: `y${surum}`, tur: metin(v.tur, 20), renk: metin(v.renk, 7), ad: metin(v.ad, 24), aci: Number(v.aci), uzaklik: Number(v.uzaklik), kim: AD[BEN], benim: true, zaman: simdiIso() } as DurumDTO['yapilar'][number]]; break;
     case 'yapi-sil': yapilar = yapilar.filter((y) => y.id !== v.id); break;
     case 'telsiz': mesajlar = [...mesajlar, { id: `t${surum}`, metin: metin(v.metin, 400), kim: AD[BEN], benim: true, zaman: simdiIso() }]; break;

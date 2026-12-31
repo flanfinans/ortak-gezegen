@@ -1,3 +1,16 @@
+# Onuncu yayın: Autodarts'taki oyuncu doğru kişiye yazılır (30–31.12.2026, eklenti 1.4.1)
+
+1. Süren set yokken `Istanbul-Yayinla-21.command` çalıştırılır. Veritabanı yazısını (`yayin/istanbul-10.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. İlk satır `tamam`; altında son iki günün maçları durur (deneme olan varsa oradan görünür). Aynı liste tek başına: `yayin/istanbul-10-bak.sql` (yalnız okur).
+3. Terminalde "yayınla" yazılır: yedek → sınamalar (sızma denemesi dahil) → panel → modül → eklenti klasörü.
+4. `chrome://extensions`'da eklentinin yenile düğmesine basılır (1.4.1), açık Autodarts sayfası yenilenir.
+
+Panelin sunucusunda yeni iş yoktur. Kurulum eski eşlemeleri bir kez sıfırlar (yedeği `ortak_yedek_10_istanbul_oto`): yanlış cevaplanmış olabilirler.
+Eski eklentiyle skor yine doğru kişiye yazılır; yalnız adlar ve sıra ilk oktan önce görünmeyebilir. `istanbul.sql` … `-9.sql` bir daha çalıştırılırsa ardından `istanbul-10.sql` de çalıştırılır.
+
+**Geri dönüş (hiçbir kayıt silinmez), bu sırayla:** modül: GitHub'daki `Geri al` işi (1.0.25). Veritabanı: `yayin/istanbul-10-geri-al.sql`. Eklenti: `Autodarts Eklentisi/arsiv/` içindeki son kopya (1.3.1).
+
+---
 # Dokuzuncu yayın: tek tuş, donma ve kopma onarımları (YAPILDI, 30.12.2026 18:43, 1.0.25)
 
 1. Süren set yokken `Istanbul-Yayinla-20.command` çift tıklanır. Veritabanı yazısını (`yayin/istanbul-9.sql`) panoya koyar.

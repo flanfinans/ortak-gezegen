@@ -6,7 +6,7 @@
 import type { Taraf } from './kurallar';
 import type { MacDurumu, No } from './mac';
 /** ms: birinci ve ikinci ok · üçüncü ok ve leg'i bitiren ok */
-export const GECIS = { ok: 1_000, son: 2_500, /** leg ya da tur sonu bu kadar içinde gelen okun haberidir, süre baştan başlamaz */ ayniOk: 1_500, /** Autodarts'ı okuyan ekran haberi videodan önce alır: ok görüntüye düşene kadar beklenir */ video: 300 } as const;
+export const GECIS = { ok: 1_000, son: 2_500, /** leg ya da tur sonu bu kadar içinde gelen okun haberidir, süre baştan başlamaz */ ayniOk: 1_500, /** leg'in bittiği haberi seyirciye daha geç ulaşır (düzeltme payı + yayın): bitiren ok zaten gösterildiyse süre baştan başlamaz */ legOku: 2_600, /** Autodarts'ı okuyan ekran haberi videodan önce alır: ok görüntüye düşene kadar beklenir */ video: 300 } as const;
 /** leg: biten leg sayısı · tur: süren legde yazılmış tur sayısı · ok: süren turda atılmış ok (bilinmiyorsa 0) · biten: son legi alan */
 export type GecisAn = { mac: string | number; leg: number; tur: number; sira: Taraf; ok: number; biten: Taraf | null };
 export const gecisAni = (d: MacDurumu, mac: string | number, ok: number, kim: (n: No) => Taraf): GecisAn => {
@@ -28,7 +28,7 @@ export class Gecis {
     if (a.leg < this.leg || (a.leg === this.leg && a.tur < this.tur)) { this.leg = a.leg; this.tur = a.tur; this.enCok = a.ok; return; }   // geri alma, düzeltme
     if (a.leg > this.leg || a.tur > this.tur) {
       const bitti = a.leg - this.leg, bir = bitti ? bitti === 1 && !a.tur : a.tur - this.tur === 1; this.kor = this.enCok ? 0 : this.kor + 1;
-      if (bitti === 1 && a.biten) { if (t - this.son < GECIS.ayniOk && this.kim === a.biten) this.uzat(); else if (a.leg > this.enLeg && this.kor < 3) { this.koy(a.biten, t, GECIS.son); this.son = t; } }
+      if (bitti === 1 && a.biten) { if (t - this.son < GECIS.legOku && this.kim === a.biten) this.uzat(); else if (a.leg > this.enLeg && this.kor < 3) { this.koy(a.biten, t, GECIS.son); this.son = t; } }
       else if (bir && this.enCok && t - this.son < GECIS.ayniOk) this.uzat();   // üçüncü ok hemen toplandı, bu ekran onu ayrıca görmedi
       this.leg = a.leg; this.tur = a.tur; this.enLeg = Math.max(this.enLeg, a.leg); this.enCok = bir ? 0 : a.ok;   // uzun kopmadan dönüldüyse tahtadaki oklar eskidir
     }

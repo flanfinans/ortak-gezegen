@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OtoDurum, OtoIsleri } from '../../ortak/istanbul/oto';
 import { OTO } from '../../ortak/istanbul/oto';
 import type { EkCevap } from '../../ortak/istanbul/ek';
-import { adi, noTaraf } from '../arayuz/mantik';
+import { adi } from '../arayuz/mantik';
 import { autodartsAc, autodartsAcilir } from './AdSerit';
 import { ekIste } from './ekIste';
+import { EslemeSatiri, useEsleme } from './Esleme';
 import { kopyala } from './kopyala';
 import './autodarts.css';
 
@@ -23,7 +24,7 @@ const once = (ms: number) => { const d = Math.floor(ms / 60_000); return d < 2 ?
 export function AutodartsAyar() {
   const { d, sor, canli } = useOtoDurum(4000), [mesgul, setMesgul] = useState(false), [hata, setHata] = useState(''), [kod, setKod] = useState(''), [kopya, setKopya] = useState(false), [sil, setSil] = useState(0), o = d?.o;
   const yap = async (i: OtoIsleri) => { setMesgul(true); setHata(''); try { const c = await ekIste(i); if (c.kod) { setKod(c.kod); setKopya(false); } sor(); } catch (e) { setHata((e as Error).message || 'Olmadı, tekrar dene.'); } finally { setMesgul(false); } };
-  const k = o?.kare?.kisi, y = o?.yer;
+  const es = useEsleme(4000);
   return (
     <section className="ad-ayar is-ust" aria-label="Autodarts bağlantısı">
       <h3>Autodarts bağlantısı</h3>
@@ -32,6 +33,7 @@ export function AutodartsAyar() {
       {!!o?.baglar.length && <ul className="ist-liste">{o.baglar.map((b) => <li key={b.id} className="ad-bag"><span className="ist-satir-ad"><b>{adi(b.kim)} bağladı</b><small>{b.son ? once(Date.now() + d!.kay - b.son) : 'Kod daha kullanılmadı'}</small></span>{sil === b.id ? <button type="button" className="ist-dugme is-ana" disabled={mesgul} onClick={() => { setSil(0); void yap({ t: 'oto-kaldir', id: b.id }); }}>Evet, kaldır</button> : <button type="button" className="ist-dugme" onClick={() => setSil(b.id)}>Kaldır</button>}</li>)}</ul>}
       {kod ? <div className="ad-kod"><p>Bu kodu eklentinin penceresine yapıştır. Bir kez görünür.</p><code>{kod}</code><button type="button" className="ist-dugme is-ana" onClick={() => setKopya(kopyala(kod))}>{kopya ? 'Kopyalandı' : 'Kodu kopyala'}</button></div>
         : <p className="ad-dugmeler"><button type="button" className={`ist-dugme${o?.acik && !o.baglar.length ? ' is-ana' : ''}`} disabled={!o || mesgul} onClick={() => void yap({ t: 'oto-bagla' })}>Bu bilgisayarı bağla</button>{autodartsAcilir() && !canli && <button type="button" className="ist-dugme" onClick={autodartsAc}>Autodarts’ı aç</button>}</p>}
-      {k && y && <p className="ist-aciklama ad-kim">{k[0].ad} {adi(noTaraf(y[0])!)}, {k[1].ad} {adi(noTaraf(y[1])!)}. <button type="button" disabled={mesgul} onClick={() => void yap({ t: 'oto-kim-sil' })}>Yeniden sor</button></p>}
+      {es.kisi && es.yer && <><EslemeSatiri kisi={es.kisi} yer={es.yer} mesgul={es.mesgul} hata={es.hata} onDegistir={es.degistir} /><p className="ist-aciklama is-dar ad-kim">Değiştirince son setin puanları da öbür oyuncuya geçer. <button type="button" disabled={mesgul} onClick={() => void yap({ t: 'oto-kim-sil' })}>Hepsini unut, yeniden sor</button></p></>}
+      {!es.yer && o?.sebep === 'baska' && <p className="ist-aciklama is-dar ad-kim">Autodarts’taki maç “bizim değil” diye işaretli. <button type="button" disabled={mesgul} onClick={() => void yap({ t: 'oto-kim-sil' })}>Yeniden sor</button></p>}
     </section>);
 }

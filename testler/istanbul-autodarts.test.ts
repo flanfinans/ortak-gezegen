@@ -1,9 +1,12 @@
 /** Autodarts verisi: uydurma maçlarla okuyan parça (MacIzleyici) ve bizim maça aktaran parça (esle). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SahteAutodarts, type SahteSecenek } from '../deneme/sahte-autodarts';
-import { MacIzleyici, almaNedeni, macDurumu, okAdi, okDegeri, type OtoKare } from '../src/ortak/istanbul/autodarts';
-import { kareDenetle, sozDenetle } from '../src/ortak/istanbul/oto';
+import { SahteAutodarts, type SahteOyuncu, type SahteSecenek } from '../deneme/sahte-autodarts';
+import { MacIzleyici, adSade, almaNedeni, macCevabi, macDurumu, okAdi, okDegeri, type OtoKare } from '../src/ortak/istanbul/autodarts';
+import { OtoOda, adNo, kareDenetle, sozDenetle } from '../src/ortak/istanbul/oto';
+import { dokumCevir, kayitCevir } from '../src/ortak/istanbul/ek';
+import type { Dokum } from '../src/ortak/istanbul/dokum';
+import { SEBEP } from '../src/istanbul/mac/autodarts';
 import { yerdeki } from '../src/ortak/istanbul/nokta';
 import { DenemeHesabi } from '../src/istanbul/mac/denemeHesap';
 import { esle, surenTur, type OtoYer } from '../src/istanbul/mac/esle';
@@ -149,4 +152,42 @@ test('leg\'i bitiren tur gösterilir, yeni leg başlayınca kalkar; hesaba girme
 test('eski eklentinin karesi (yer yok) ve bozuk yer kabul edilir', () => {
   const m = mac(); m.at('T20'); m.at('20'); const k = JSON.parse(JSON.stringify(new MacIzleyici().al(m.durum()))) as OtoKare; const eski = { ...k, e: 2, c: { p: k.c!.p, o: k.c!.o } }; assert.deepEqual(kareDenetle(eski), eski);
   for (const y of [5, 'x', [[1, 2]], [[1, 2], [1]], [[1, 2], [1.5, 2]], [[1, 2], [9999, 2]], [null, null], [[1, 2], [1, 2], [1, 2]]]) assert.deepEqual(kareDenetle({ ...k, c: { ...k.c, y } })?.c, eski.c, JSON.stringify(y)); assert.deepEqual(kareDenetle({ ...k, f: { p: 7 } })?.f, undefined); assert.deepEqual(kareDenetle({ ...k, c: { ...k.c, gizli: 1 } })?.c, k.c);
+});
+
+// —— kim kim: gerçek verinin biçimi (oyuncu dizisi her leg'de atış sırasında; misafirin hesabı yok, ekleyenin hesabı "hostId"de)
+const kisiler = (a: SahteOyuncu, b: SahteOyuncu, s: SahteSecenek = {}, ilk: 0 | 1 = 0) => new SahteAutodarts(rastgele(5), 'kisi-0001', [a, b], ilk, { yerDegis: 'atis', guc0: true, ...s });
+const kareler = (m: SahteAutodarts) => new MacIzleyici().al(macDurumu(m.metin())!)!;
+test('ad karşılaştırması: büyük küçük harf, Türkçe harf, boşluk ve soyadı fark etmez; ikisi de geçiyorsa bilinmez', () => {
+  assert.deepEqual(['Ferhat Şahıs', 'FERHAT', ' f e r h a t ', 'ferhat_34', 'Férhât', 'VOLKAN', 'Volkan İ.', 'volkan ışık', 'Ali', '', 'ferhat & volkan', '👑'].map(adNo), [1, 1, 1, 1, 1, 2, 2, 2, null, null, null, null]); assert.equal(adSade('İstanbul IĞDIR ışık'), 'istanbuligdirisik');
+});
+test('oyuncular hep ayırt edilir: misafir ekleyenin hesabıyla karışmaz; iki ad aynıysa maçtaki yeriyle bilinir ve sorulur', () => {
+  const k = (a: SahteOyuncu, b: SahteOyuncu) => kareler(kisiler(a, b)).kisi.map((x) => x.k); assert.deepEqual(k(F, { id: 'x', ad: 'Volkan', konuk: 'ev' }), ['u0000000000f1', 'a:volkan']); assert.deepEqual(k({ id: 'x', ad: 'Ferhat', konuk: 'ev' }, { id: 'y', ad: 'VOLKAN', konuk: 'ev' }), ['a:ferhat', 'a:volkan']); assert.deepEqual(k(F, { ...F, ad: 'Volkan' }), ['a:ferhat', 'a:volkan'], 'ikisi aynı hesaptan');
+  const m = kisiler({ id: 'x', ad: 'Misafir', konuk: true }, { id: 'y', ad: 'misafir', konuk: true }), y = kareler(m); assert.ok(y.kisi.every((x) => x.k.startsWith('s:')) && y.kisi[0].k !== y.kisi[1].k); assert.ok(kareDenetle(JSON.parse(JSON.stringify(y)))); assert.ok(!JSON.stringify(macDurumu(m.metin())).includes('gizli'), 'ekleyenin hesabı sayfadan çıkmaz');
+});
+test('sayfa açılınca gelen ilk hal: ok atılmadan adlar ve sıra bilinir; canlı kanaldaki haberle birebir aynıdır', () => {
+  for (const ilk of [0, 1] as const) { const m = kisiler(F, V, {}, ilk), d = macCevabi(JSON.stringify(m.durum())); assert.ok(d); const k = new MacIzleyici().al(d)!; assert.deepEqual(k, kareler(m)); assert.equal(k.kisi[k.c!.p].ad, ilk ? 'volkan' : 'ferhat'); assert.equal(k.l[0].s, k.c!.p); assert.ok(!JSON.stringify(d).includes('gizli') && !JSON.stringify(d).includes('GIZLI')); }
+  for (const x of [null, 5, '', '{"players"', '{"players":[]}', JSON.stringify({ id: 'a', players: [1] }), JSON.stringify([kisiler(F, V).durum()])]) assert.equal(macCevabi(x), null);
+});
+test('leg değişince dizi yeniden sıralanır: ad, kalan ve sıra aynı kişide kalır; sayfa yenilenince de', () => {
+  for (const ilk of [0, 1] as const) { const m = kisiler({ id: 'x', ad: 'Volkan', konuk: 'ev' }, F, {}, ilk); let iz = new MacIzleyici(); for (let i = 0, n = 0; i < 4000 && m.skor[0] + m.skor[1] < 4; i++) { if (m.dolu) m.cek(); else m.at(undefined, 0.9); const k = iz.al(macDurumu(m.metin())!); assert.ok(k); const v = k.kisi.findIndex((x) => x.ad === 'Volkan'); if (!m.dolu && k.c) assert.equal(k.kisi[k.c.p].ad, m.tur.p ? 'ferhat' : 'Volkan'); assert.equal(k.l.at(-1)!.s === v, m.legler.at(-1)!.bas === 0); if (n !== m.legler.length) { n = m.legler.length; iz = new MacIzleyici(JSON.parse(JSON.stringify(iz.sakla()))); } } }
+});
+const oda = () => { const s = { t: 1_800_000_000_000 }, o = new OtoOda({ saat: () => s.t, rastgele: () => `${s.t}`.padStart(32, 'c') }), kod = o.bagla('ferhat'); return { s, o, kod, yaz: (m: SahteAutodarts) => o.yaz(kod, JSON.parse(JSON.stringify(kareler(m)))), bak: () => o.bak('c', {}, null), kim: (m: SahteAutodarts) => { const k = kareler(m).kisi, y = o.bak('c', {}, null).yer; return y && Object.fromEntries(k.map((x, i) => [x.ad, y[i]])); } }; };
+const kisi = (ad: string, no = 0): SahteOyuncu => ({ id: `${no}9999999-aaaa-4bbb-8ccc-00000000000${no}`, ad }), konuk = (ad: string): SahteOyuncu => ({ id: '', ad, konuk: true });
+test('eşleme: önce hesap, yoksa ad; benzer iki ad ve tanınmayan ad sorulur, tahmin edilmez', () => {
+  for (const [a, b, y] of [[kisi('Volkan', 1), konuk('ferhat şahıs'), { Volkan: 2, 'ferhat şahıs': 1 }], [konuk('ferhat'), konuk('ferhat şahıs'), null], [kisi('volkan', 1), kisi('Volkan K', 2), null], [kisi('ferhat', 1), kisi('okcu', 2), null], [kisi('ferhat volkan', 1), kisi('volkan', 2), null]] as [SahteOyuncu, SahteOyuncu, object | null][]) for (const ilk of [0, 1] as const) { const q = oda(), m = kisiler(a, b, {}, ilk), c = q.yaz(m); assert.equal(c.bizim, y ? true : null, `${a.ad}/${b.ad}`); assert.deepEqual(q.kim(m), y); assert.equal(!!q.bak().soru, !y); }
+  // hesabı öğrenilen kişi adını değiştirse de bilinir; aynı ada sahip yeni bir hesap ise sorulur
+  const q = oda(); q.yaz(kisiler(kisi('ferhat', 1), kisi('volkan', 2))); const y = kisiler(kisi('Kartal', 1), kisi('zz', 2)); assert.equal(q.yaz(y).bizim, true); assert.deepEqual(q.kim(y), { Kartal: 1, zz: 2 }); assert.equal(q.yaz(kisiler(kisi('ferhat', 5), kisi('volkan', 2))).bizim, null, 'başka bir "ferhat" hesabı');
+});
+test('aynı adlı iki misafir: ilk leg\'e başlayan sorulur; cevap yalnız o maç içindir', () => {
+  const q = oda(), m = kisiler(konuk('Misafir'), konuk('misafir'), {}, 1); assert.equal(q.yaz(m).bizim, null); const d = q.bak(), k = kareler(m); assert.deepEqual(d.soruYer, { i: k.l[0].s, ne: 'ilk' }); const i = d.soruYer!.i, n = i ? [1, 2] : [2, 1]; assert.ok(q.o.eslestir(d.soru!.map((x) => x.k), n)); assert.equal(q.bak().yer![i], 2, 'ilk başlayan Volkan dendi'); assert.equal(q.bak().soru, null);
+  const m2 = new SahteAutodarts(rastgele(9), 'kisi-0002', [konuk('Misafir'), konuk('misafir')], 0, { yerDegis: 'atis' }); assert.equal(q.yaz(m2).bizim, null, 'yeni maçta yeniden sorulur');
+});
+test('tek oyuncu: puan yazılmaz, nedeni söylenir', () => { const q = oda(), m = kisiler(F, V, { tek: true }); assert.equal(new MacIzleyici().al(macDurumu(m.metin())!), null); assert.equal(almaNedeni(macDurumu(m.metin())), 'tek'); q.o.yaz(q.kod, { e: 4, n: 'tek' }); assert.equal(q.bak().sebep, 'tek'); assert.equal(q.bak().kare, undefined); assert.match(SEBEP.tek, /tek oyuncu/); });
+test('"Bizim maçımız değil" geri alınabilir: eklenti susturduğu maçı yeniden yollayabileceğini öğrenir', () => { const q = oda(), m = kisiler(kisi('aa', 1), kisi('bb', 2)); q.yaz(m); const k = q.bak().soru!; q.o.eslestir([k[0].k, k[1].k], [0, 0]); assert.equal(q.yaz(m).bizim, false); assert.equal(q.o.yaz(q.kod, { e: 4, n: 'baska' }).bos, undefined); q.o.eslesmeSil(); assert.equal(q.o.yaz(q.kod, { e: 4, n: 'baska' }).bos, true); assert.equal(q.yaz(m).bizim, null); });
+test('deneme maçında da ilk sıradaki "Ferhat" sayılmaz: adından bulunur, bulunamazsa boş kalır', () => {
+  const dene = (a: SahteOyuncu, b: SahteOyuncu, ilk: 0 | 1) => { const q = oda(), m = kisiler(a, b, {}, ilk); q.o.deneme('ferhat', 'd', { is: 'ac' }); q.yaz(m); const d = q.o.deneme('ferhat', 'd', { is: 'bak' })!; return [d.yer && Object.fromEntries(d.kare!.kisi.map((x, i) => [x.ad, d.yer![i]])), !!d.bizim]; };
+  for (const ilk of [0, 1] as const) { assert.deepEqual(dene(kisi('volkan', 1), kisi('Ferhat', 2), ilk), [{ volkan: 2, Ferhat: 1 }, true]); assert.deepEqual(dene(kisi('Ali', 1), kisi('Ferhat', 2), ilk), [{ Ali: 2, Ferhat: 1 }, false]); assert.deepEqual(dene(kisi('Ali', 1), kisi('Veli', 2), ilk), [null, false]); }
+});
+test('kaydedilmiş set çevrilince skor, legler ve döküm birlikte öbür kişiye geçer; iki kez çevrilince eski hali', () => {
+  const m = { skor1: 5, skor2: 3, oyunlar: [1, 2, 1, 1, 2, 2, 1, 1] as No[], kazanan: 'Ferhat', kaybeden: 'Volkan' }, y = kayitCevir(m); assert.deepEqual(y, { skor1: 3, skor2: 5, oyunlar: [2, 1, 2, 2, 1, 1, 2, 2], kazanan: 'Volkan', kaybeden: 'Ferhat' }); assert.deepEqual(kayitCevir(y), m); const d = { l: [[1, 3, 60, 100], [2, 1, 45, 60, 41]] } as unknown as Dokum; assert.deepEqual(dokumCevir(d).l, [[2, 3, 60, 100], [1, 1, 45, 60, 41]]); assert.deepEqual(dokumCevir(dokumCevir(d)), d);
 });

@@ -22,9 +22,9 @@ export type EkIs =
 /** Set tamamlanmadan bitirilen, skoru saklanan maç. Galibi yoktur; para, akçe, ödül ve seri bunu görmez. b, z: başlangıç ve bitiş (ms) · skor: [Ferhat, Volkan] leg · kim: maçı bitiren · yazan: skoru kaydettiren */
 export type YarimMac = { b: number; z: number; skor: [number, number]; kim: Taraf; yazan: Taraf };
 export type YarimIs = { t: 'yarim' } | { t: 'yarim-kaydet'; /** canlı maçın sırası */ id: number };
-export type EkNeden = 'gecersiz' | 'yok' | 'ok' | 'ozel' | 'dolu' | 'yetki' | 'sure';
-export const EK_METNI: Record<EkNeden, string> = { gecersiz: 'İstek geçersiz.', yok: 'Kayıt bulunamadı.', ok: 'Bu puan o kadar az okla bitmez.', ozel: 'Bu turda üç ok da atıldı; değiştirilemez.', dolu: 'Kamera listesi dolu. Kullanmadığın bir cihazı çıkar.', yetki: 'Bunu yalnız karşı taraf yapabilir.', sure: '24 saat geçti, artık kaydedilemez.' };
-export type EkCevap = { simdi: number; ek: true; ok: boolean; neden?: EkNeden; /** sohbet: yeni mesajlar, sonra silinenlerin sırası */ l?: SohbetMesaji[]; sil?: number[]; maclar?: { b: number; n: number }[]; degisiklikler?: Degisiklik[]; yarim?: YarimMac[]; oto?: OtoDurum; deneme?: OtoDeneme; kam?: KamDurum; /** yeni bağlantının anahtarı: yalnız bir kez, kurana gösterilir */ kod?: string };
+export type EkNeden = 'gecersiz' | 'yok' | 'ok' | 'ozel' | 'dolu' | 'yetki' | 'sure' | 'mesgul' | 'odul';
+export const EK_METNI: Record<EkNeden, string> = { gecersiz: 'İstek geçersiz.', yok: 'Kayıt bulunamadı.', ok: 'Bu puan o kadar az okla bitmez.', ozel: 'Bu turda üç ok da atıldı; değiştirilemez.', dolu: 'Kamera listesi dolu. Kullanmadığın bir cihazı çıkar.', yetki: 'Bunu yalnız karşı taraf yapabilir.', sure: '24 saat geçti, artık değiştirilemez.', mesgul: 'Set şu an kaydediliyor. Birkaç saniye sonra yeniden dene.', odul: 'Bu setin ödülü kullanılmış ya da seri ödenmiş; oyuncular artık değiştirilemez.' };
+export type EkCevap = { simdi: number; ek: true; ok: boolean; neden?: EkNeden; /** sohbet: yeni mesajlar, sonra silinenlerin sırası */ l?: SohbetMesaji[]; sil?: number[]; maclar?: { b: number; n: number }[]; degisiklikler?: Degisiklik[]; yarim?: YarimMac[]; oto?: OtoDurum; /** "Oyuncuları değiştir": dart kaydı da çevrilen maçın başlangıcı (yalnız deneme sunucusu) */ cevir?: number; deneme?: OtoDeneme; kam?: KamDurum; /** yeni bağlantının anahtarı: yalnız bir kez, kurana gösterilir */ kod?: string };
 export const EK = { /** bir cevapta en çok */ mesaj: 400, silinen: 100, degisiklik: 60, maclar: 500 };
 export const EK_TURLERI: EkIs['t'][] = ['sohbet', 'sohbet-sil', 'sohbet-maclar', 'ok-duzelt', 'degisiklikler'];
 /** Eldeki mesajlara yenileri ekler, silinenleri çıkarır */
@@ -32,6 +32,9 @@ export function sohbetKat(eski: readonly SohbetMesaji[], yeni: readonly SohbetMe
   const m = new Map(eski.map((x) => [x.no, x])); for (const x of yeni) m.set(x.no, { ...m.get(x.no), ...x, l: x.l ?? m.get(x.no)?.l ?? null }); for (const n of sil) m.delete(n);
   return [...m.values()].sort((a, b) => a.no - b.no);
 }
+/** "Oyuncuları değiştir" kaydedilmiş sete uygulanınca: skor, leg'leri alanlar ve dökümde leg'lere başlayanlar öbür kişiye geçer */
+export const kayitCevir = <T extends { skor1: number; skor2: number; oyunlar: (1 | 2)[]; kazanan: string; kaybeden: string }>(m: T): T => ({ ...m, skor1: m.skor2, skor2: m.skor1, oyunlar: m.oyunlar.map((n) => (3 - n) as 1 | 2), kazanan: m.kaybeden, kaybeden: m.kazanan });
+export const dokumCevir = (v: Dokum): Dokum => ({ ...v, l: v.l.map(([b, ...x]) => [3 - b, ...x] as Dokum['l'][number]) });
 /** Bitmiş maçın dökümünde o. leg'i bitiren oku değiştirir; olmuyorsa neden. Kazanan, set skoru ve para değişmez */
 export function okDuzelt(v: Dokum, o: number, ok: number): Dokum | EkNeden {
   if (!Number.isInteger(o) || ![1, 2, 3].includes(ok)) return 'gecersiz'; const l = v.l?.[o]; if (!Array.isArray(l) || l.length < 3) return 'yok';

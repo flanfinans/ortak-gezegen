@@ -174,10 +174,10 @@ function Sayfa({ kod }: { kod: string }) {
   const alt = (y: Yayin) => <><Harita y={y} mesaj={v.bitti ? null : mesaj} dur={!!ilk} az={az} /></>, son = <footer className="iz-alt">Bu sayfa yalnız bu seti gösterir. Mesajların adınla maç ekranında ve maçın sohbetinde kalır; takma adın set bitince kazanma ekranında görünür.</footer>;
   const kutlu = <div className={`mc is-telefon iz-kutlama${ilk ? ' is-acik' : ''}`}><KutlamaKatmani g={ilk ?? null} az={az} onGec={() => setSahne((s) => s.slice(1))} /></div>;
   if (d && v.yayin && !kaz) {
-    const y = v.yayin, ok = y.ok && y.ok.k === d.sira && !d.bekleyen ? y.ok : null, tur = ok && { tur: ok.p, oklar: ok.l }, c = tur ? canliKalan(d.kalan[d.sira], tur) : null, kalan = (n: No) => (c && n === d.sira ? c.kalan : d.kalan[n]);
+    const y = v.yayin, ok = y.ok && y.ok.k === d.sira && !d.bekleyen ? y.ok : null, basladi = !!ok || d.oyunlar.length > 1 || d.oyunlar[0].turlar.length > 0, /* ilk ok atılmadan kimin başlayacağı kesin değil (Autodarts'tan gelir): kimse öne çıkarılmaz */ tur = ok && { tur: ok.p, oklar: ok.l }, c = tur ? canliKalan(d.kalan[d.sira], tur) : null, kalan = (n: No) => (c && n === d.sira ? c.kalan : d.kalan[n]);
     const t: Tur = { kim: kim(d.sira), oklar: ok?.l ?? [], toplam: ok?.p ?? 0, patladi: !!c?.patladi, yol: d.bekleyen ? [] : kalanYol(d.kalan[d.sira], tur) };
     const kolon = (n: No) => { const k = kim(n), i = d.ist[n], once = d.oyunlar.at(-1)?.turlar.filter((x) => x[0] === n).at(-1)?.[1], sa = d.sonAtis?.oyuncu === n ? d.sonAtis : null;
-      return <section className={`iz-kisi ${k}${d.sira === n ? ' is-sira' : ''}`} aria-label={`${adi(k)}: ${kalan(n)} kaldı`}><h2>{adi(k)}</h2><ol aria-label={`${d.skor[n]} leg`}>{Array.from({ length: MAC_HEDEF }, (_, x) => <li key={x} className={x < d.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={kalan(n)}>{kalan(n)}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : once ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? `${yakIsareti(i)}${ondalik(ortalama(i))}` : '–'}</dd></div></dl></section>; };
+      return <section className={`iz-kisi ${k}${basladi && d.sira === n ? ' is-sira' : ''}`} aria-label={`${adi(k)}: ${kalan(n)} kaldı`}><h2>{adi(k)}</h2><ol aria-label={`${d.skor[n]} leg`}>{Array.from({ length: MAC_HEDEF }, (_, x) => <li key={x} className={x < d.skor[n] ? 'is-dolu' : ''} />)}</ol><p className="iz-kalan" key={kalan(n)}>{kalan(n)}</p><dl><div><dt>Son tur</dt><dd>{sa?.patladi ? 'Patladı' : once ?? '–'}</dd></div><div><dt>Ortalama</dt><dd>{i.ok ? `${yakIsareti(i)}${ondalik(ortalama(i))}` : '–'}</dd></div></dl></section>; };
     const kamerali = !!duzen.buyuk;
     return (
       <>
@@ -186,7 +186,7 @@ function Sayfa({ kod }: { kod: string }) {
           {klavye && <Serit d={d} kim={kim} kalan={kalan} t={t} sabit={false} />}
           {skor(d)}
           <div className="iz-tahta">{kolon(1)}{kolon(2)}</div>
-          <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}>{kamerali && <p className="iz-sira">Sıra {adida(t.kim)}</p>}<p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
+          <div ref={satir} className={`iz-oklar ${t.kim}${t.patladi ? ' is-patladi' : ''}`} aria-label={`Bu tur ${t.patladi ? 'patladı' : t.toplam}`}>{kamerali && <p className="iz-sira">{basladi ? `Sıra ${adida(t.kim)}` : 'Maç başlıyor'}</p>}<p className="iz-kutular"><Kutular t={t} /></p><p><small>Bu tur</small><strong>{t.patladi ? 'Patladı' : t.toplam}</strong></p></div>
           {kamerali ? <div className="iz-dart"><div><OkTahtasi oklar={t.oklar} yerler={ok?.y} kim={t.kim} /></div></div> : <Tahta ek={tahta} kod={kod} kimlik={kimlik} oklar={t.oklar} yerler={ok?.y} kim={t.kim} />}
           <div className="iz-konus"><SesDurumu kam={kam} />{sohbeti}<div className="iz-yaz">{yaz}</div></div>
         </main></div>

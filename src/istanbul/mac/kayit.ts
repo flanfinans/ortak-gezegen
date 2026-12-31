@@ -13,7 +13,8 @@ export const dokumu = (d: MacDurumu, yeni: boolean, v = 0): Dokum => { const { y
 export type KayitHali = { d: 'yok' | 'suruyor' | 'oldu' | 'hata' | 'oteki'; m?: string };
 export async function macKaydet(a: { d: MacDurumu; ucret: number; yeni: boolean; ortak: OrtakIstemci | null; dokumsuz?: boolean }): Promise<KayitHali> {
   const k = macKaydi(a.d), o = a.ortak; if (!k) return { d: 'yok' };
-  if (o) { const c = await o.yaz({ t: 'kaydet' }); if (!c?.izin) return { d: 'oteki', m: c?.ok ? 'Öbür panel kaydediyor.' : 'Bağlantı yok, yeniden denenecek.' }; } // izin tek cihaza verilir
+  if (o) { const c = await o.yaz({ t: 'kaydet' }); if (!c?.izin) return { d: 'oteki', m: c?.ok ? 'Öbür panel kaydediyor.' : 'Bağlantı yok, yeniden denenecek.' }; // izin tek cihaza verilir
+    if (c.mac && c.mac.ba !== a.d.oyunlar[0].baslayan) { void o.yaz({ t: 'kayit-olmadi' }); return { d: 'oteki', m: 'Oyuncular değişti, skor yeniden hesaplanıyor.' }; } } // o arada "Oyuncuları değiştir"e basıldı: elimdeki eski hali yazılmaz
   try {
     const varMi = async () => { const c = await kopru.istek('dart-durum', {}); return !('degismedi' in c) && c.maclar.some((x) => an(x.baslangic) === an(k.baslangic) && x.oyuncu1 === k.oyuncu1); };
     if (!(await varMi())) {

@@ -9,7 +9,7 @@
  * Bu dosya bilerek başka hiçbir dosyaya bağlı değildir (eklenti küçük kalsın).
  */
 export type Taraf01 = 0 | 1;
-/** k: hesabın kısaltılmış kimliği ("u…") ya da misafirin adı ("a:…") */
+/** k: hesabın kısaltılmış kimliği ("u…"), hesabı yoksa sadeleştirilmiş adı ("a:…"), iki ad da aynıysa o maçtaki yeri ("s:…"). İkisi hiçbir zaman aynı olmaz */
 export type OtoKisi = { k: string; ad: string };
 /** s: p'deki ilk turu atan · k: ilk turdan önce kalanlar (baştan okunduysa ikisi de 501) · p: turların sayılan puanı, sırayla (patlayan 0)
  *  x: üç triple/double turlar [turun sırası, 't'|'d'] · w: leg'i alan · o: kaçıncı okla (0: bilinmiyor) · g: turları görülmedi, yalnız alan belli */
@@ -25,7 +25,7 @@ export const OTO_NEDENLER: readonly OtoNeden[] = ['bot', 'tek', 'cok', 'tur', 'b
 /** Eklentinin skor yerine bıraktığı tek söz: kapandi: bu bilgisayarda açık Autodarts sayfası kalmadı */
 export type OtoSoz = { e: number; n: OtoNeden | 'kapandi' };
 /** Eklentinin sürümü: karenin biçimi ya da eklentinin söyledikleri değişirse artar */
-export const EKLENTI_SURUMU = 3;
+export const EKLENTI_SURUMU = 4;
 
 type Nesne = Record<string, unknown>;
 const nesne = (v: unknown): Nesne | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Nesne) : null);
@@ -39,19 +39,24 @@ export function macDurumu(ham: unknown): Nesne | null {
   let v: Nesne | null; try { v = nesne(JSON.parse(ham)); } catch { return null; }
   const d = v && v.channel === 'autodarts.matches' && typeof v.topic === 'string' && v.topic.endsWith('.state') ? nesne(v.data) : null; return d && sade(d);
 }
+/** Sayfanın kendi açtığı "maçın hali" isteğinin cevabı: canlı kanal ancak ok atılınca haber verir, adlar ve sıra ilk oktan önce buradan görülür */
+export function macCevabi(ham: unknown): Nesne | null {
+  if (typeof ham !== 'string' || ham.length > 400_000 || !ham.includes('"players"')) return null; let d: Nesne | null; try { d = nesne(JSON.parse(ham)); } catch { return null; }
+  return d && metin(d.id) && metin(d.variant) && dizi(d.players).length ? sade(d) : null;
+}
 const sec = (v: unknown, ...ad: string[]): Nesne | null => { const n = nesne(v); return n && Object.fromEntries(ad.filter((a) => n[a] !== undefined).map((a) => [a, n[a]])); };
 /** Okun yeri; elle girilen (manual…), düzeltilen (corrected…) ve boş geçilen (fill…) okta yoktur. Giriş türüne yalnız burada bakılır, taşınmaz */
 const yeri = (y: Nesne | null): Nesne => { const k = nesne(y?.coords), a = sayi(k?.x), b = sayi(k?.y); return a === null || b === null || Math.abs(a) > 1.5 || Math.abs(b) > 1.5 || /^(manual|corrected|fill)/i.test(metin(y?.entry) ?? '') ? {} : { coords: { x: a, y: b } }; };
 /** Maç durumundan yalnız skora ait alanlar; ötekiler sayfanın dışına hiç çıkmaz */
 export function sade(d: Nesne): Nesne {
   return { ...sec(d, 'id', 'variant', 'set', 'leg', 'finished', 'round', 'player', 'turnBusted', 'gameScores', 'gameFinished', 'gameWinner'), settings: sec(d.settings, 'baseScore'), scores: dizi(d.scores).map((x) => sec(x, 'legs', 'sets')),
-    players: dizi(d.players).map((x) => { const o = sec(x, 'id', 'name', 'userId', 'cpuPPR'); return o && { ...o, user: sec(nesne(x)?.user, 'id', 'name') }; }),
+    players: dizi(d.players).map((x) => { const o = sec(x, 'id', 'name', 'userId', 'cpuPPR'), h = nesne(x), u = h && kendiUser(h); return o && { ...o, name: metin(o.name) ?? metin(nesne(h?.user)?.name) ?? '', user: u ? { id: u } : null }; }), // misafiri ekleyenin hesabı burada elenir, dışarı çıkmaz
     turns: dizi(d.turns).map((x) => { const t = sec(x, 'id', 'playerId', 'round', 'busted'); return t && { ...t, throws: dizi(nesne(x)?.throws).map((y) => ({ segment: sec(nesne(y)?.segment, 'number', 'multiplier', 'name'), ...yeri(nesne(y)) })) }; }) };
 }
 /** Sayfadaki maç neden bizim değil; bizimse ya da maç bitmişse null. Başlayanı belirleyen kısa bull atışı maç sayılmaz */
 export function almaNedeni(d: unknown): Exclude<OtoNeden, 'baska'> | null {
   const m = nesne(d), oy = dizi(m?.players).map(nesne), tur = metin(m?.variant) ?? ''; if (!m || !metin(m.id) || !oy.length || !tur || m.finished === true || /bull/i.test(tur)) return null;
-  return !/^x01$/i.test(tur) ? 'tur' : oy.some((o) => sayi(o?.cpuPPR) !== null) ? (oy.length === 2 ? 'bot' : 'cok') : oy.length === 1 ? 'tek' : oy.length > 2 ? 'cok' : null;
+  return !/^x01$/i.test(tur) ? 'tur' : oy.some((o) => botMu(o)) ? (oy.length === 2 ? 'bot' : 'cok') : oy.length === 1 ? 'tek' : oy.length > 2 ? 'cok' : null;
 }
 /** "T20", "D16", "5", "25", "BULL", "0" (ıska) */
 export function okAdi(segment: unknown): string {
@@ -66,9 +71,20 @@ const olur = (p: number) => p >= 0 && p <= 180 && ![163, 166, 169, 172, 173, 175
 /** Okların yerleri, binde bir; hiçbirinin yeri bilinmiyorsa null */
 const yerler = (l: (Nesne | null)[]): OtoTur['y'] | null => { const y = l.map((x): [number, number] | null => { const k = nesne(x?.coords), a = sayi(k?.x), b = sayi(k?.y); return a === null || b === null ? null : [Math.round(a * 1000) + 0, Math.round(b * 1000) + 0]; }); return y.some((x) => x) ? y : null; };
 const topla = (o: readonly string[]) => o.reduce((a, x) => a + okDegeri(x), 0);
+/** Bilgisayar oyuncunun gücü yazar; insanda boştur ya da 0'dır */
+const botMu = (o: Nesne | null | undefined) => (sayi(o?.cpuPPR) ?? 0) > 0;
+/** Adın karşılaştırılan hali: büyük küçük harf, Türkçe harf, boşluk ve işaret fark etmez ("Ferhat Şahıs" → "ferhatsahis"). yayin/istanbul-10.sql ile aynı */
+export const adSade = (ad: string) => ad.normalize('NFD').replace(/ı/g, 'i').replace(/[A-Z]/g, (h) => h.toLowerCase()).replace(/[^a-z0-9]/g, '');
+const adAnahtari = (ad: string) => `a:${(adSade(ad) || ad.toLowerCase()).slice(0, 32)}`, kisa = (id: string) => id.replace(/[^0-9a-zA-Z]/g, '').slice(-12).toLowerCase();
+/** Oyuncunun kendi hesabı. Misafirin hesabı yoktur: "user" alanında onu ekleyenin hesabı yazıyorsa o misafirin kimliği sayılmaz */
+function kendiUser(v: Nesne): string | null { const u = metin(nesne(v.user)?.id); return metin(v.userId) ?? (u && u !== metin(v.hostId) ? u : null); }
 const kisiYap = (v: Nesne): OtoKisi => {
-  const u = nesne(v.user), id = metin(v.userId) ?? metin(u?.id), ad = (metin(v.name) ?? metin(u?.name) ?? '').trim().slice(0, 32);
-  return { ad, k: id ? `u${id.replace(/[^0-9a-zA-Z]/g, '').slice(-12).toLowerCase()}` : `a:${ad.toLocaleLowerCase('tr-TR').slice(0, 32)}` };
+  const id = kendiUser(v), ad = (metin(v.name) ?? metin(nesne(v.user)?.name) ?? '').trim().slice(0, 32); return { ad, k: id && kisa(id) ? `u${kisa(id)}` : adAnahtari(ad) };
+};
+/** İki oyuncu, birbirinden hep ayırt edilir: aynı hesaptan eklenmişlerse adlarıyla, adları da aynıysa bu maçtaki yerleriyle */
+const ikiKisi = (oy: Nesne[], pid: readonly string[]): [OtoKisi, OtoKisi] => {
+  const l = [kisiYap(oy[0]), kisiYap(oy[1])] as [OtoKisi, OtoKisi]; if (l[0].k !== l[1].k) return l; const a = l.map((x) => adAnahtari(x.ad)), s = pid.map((x, i) => `s:${kisa(x) || i}`), k = a[0] !== a[1] ? a : s[0] !== s[1] ? s : ['s:0', 's:1'];
+  return [{ ad: l[0].ad, k: k[0] }, { ad: l[1].ad, k: k[1] }];
 };
 
 type Tur = { id: string; p: Taraf01; puan: number; ok: number; x?: 't' | 'd' };
@@ -85,11 +101,12 @@ export class MacIzleyici {
   /** Yeni durum. Bizi ilgilendiren iki kişilik X01 maçıysa kare, değilse null */
   al(d: unknown): OtoKare | null {
     const m = nesne(d), am = metin(m?.id), oy = dizi(m?.players).map(nesne); if (!m || !am || oy.length !== 2 || !oy[0] || !oy[1] || !/^x01$/i.test(metin(m.variant) ?? '')) return null;
-    const bot = oy.findIndex((o) => sayi(o!.cpuPPR) !== null); if (bot >= 0 && (!this.botlu || oy.every((o) => sayi(o!.cpuPPR) !== null))) return null; // bilgisayara karşı oynanan maç bizim değil
-    if (am.length > 80) return null; const pid = oy.map((o, i) => metin(o!.id) ?? `s${i}`) as [string, string];
-    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = [kisiYap(oy[0]), kisiYap(oy[1])]; this.bot = bot < 0 ? null : (bot as Taraf01); if (this.bot !== null) this.kisi[this.bot] = { ad: this.kisi[this.bot].ad || 'Bot', k: 'a:bot' }; this.kimlik = pid; this.l = []; this.cur = null; this.biten = null; this.kal = [this.ta, this.ta]; this.bit = false; }
+    const bot = oy.findIndex(botMu); if (bot >= 0 && (!this.botlu || oy.every(botMu))) return null; // bilgisayara karşı oynanan maç bizim değil
+    if (am.length > 80) return null; const ham = oy.map((o) => metin(o!.id)), kisi = ikiKisi(oy as Nesne[], ham.map((x) => x ?? '')), pid = ham.map((x, i) => x ?? kisi[i].k) as [string, string]; // oyuncu dizisi her leg'de atış sırasına göre yeniden dizilir: yeri değil kimliği tutulur
+    if (am !== this.am) { this.am = am; this.ta = sayi(nesne(m.settings)?.baseScore) ?? 501; this.kisi = kisi; this.bot = bot < 0 ? null : (bot as Taraf01); if (this.bot !== null) this.kisi[this.bot] = { ad: this.kisi[this.bot].ad || 'Bot', k: 'a:bot' }; this.kimlik = pid; this.l = []; this.cur = null; this.biten = null; this.kal = [this.ta, this.ta]; this.bit = false; }
     // oyuncuların dizideki yeri değişse de bizdeki yeri değişmez
-    const yer = pid.map((x) => this.kimlik.indexOf(x)) as [number, number]; if (yer[0] < 0 || yer[1] < 0 || yer[0] === yer[1]) return this.kare();
+    let yer = pid.map((x) => this.kimlik.indexOf(x)) as [number, number]; if (yer[0] < 0 || yer[1] < 0) { yer = kisi.map((x) => this.kisi!.findIndex((q) => q.k === x.k)) as [number, number]; if (yer[0] + yer[1] === 1 && yer[0] !== yer[1] && yer[0] >= 0 && yer[1] >= 0) { this.kimlik[yer[0]] = pid[0]; this.kimlik[yer[1]] = pid[1]; } }
+    if (yer[0] < 0 || yer[1] < 0 || yer[0] === yer[1]) return this.kare();
     const y01 = (i: number) => yer[i] as Taraf01, sira = sayi(m.player), gs = dizi(m.gameScores).map(sayi); if ((sira !== 0 && sira !== 1) || gs.length < 2 || gs[0] === null || gs[1] === null) return this.kare();
     const kalan: [number, number] = [0, 0]; kalan[yer[0]] = gs[0]; kalan[yer[1]] = gs[1]; const p = y01(sira), o = (1 - p) as Taraf01, set = sayi(m.set) ?? 1, ad = `${set}.${sayi(m.leg) ?? 1}`, round = sayi(m.round) ?? 0;
     // süren turun okları

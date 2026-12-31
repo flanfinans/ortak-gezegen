@@ -14,13 +14,13 @@ declare const __AUTODARTS__: string;
 const NABIZ = 'nabiz', SUS = 45_000, KOD = /^[0-9a-f]{32}$/;
 type Oturum = { /** açık Autodarts sekmeleri */ sekmeler?: number[]; /** skoru alınan sekme */ sahip?: { tab: number; am: string; an: number } | null; kare?: OtoKare | null; son?: SonDurum | null; izler?: { am: string; iz: unknown }[]; /** başkalarının maçı: bir daha yollanmaz */ degil?: string[]; /** açık maçın skoru neden alınmıyor */ neden?: OtoNeden | null };
 const oku = async (): Promise<Oturum> => (await chrome.storage.session.get(null)) as Oturum, yaz = (v: Oturum) => chrome.storage.session.set(v), kodOku = async (): Promise<string | null> => { const { kod } = (await chrome.storage.local.get('kod')) as { kod?: string }; return typeof kod === 'string' && KOD.test(kod) ? kod : null; };
-const cift = (k: OtoKare) => `${k.kisi[0].k}|${k.kisi[1].k}`;
+const cift = (k: OtoKare) => [k.kisi[0].k, k.kisi[1].k].sort().join('|');
 
 const soz = (n: OtoSoz['n']): OtoSoz => ({ e: EKLENTI_SURUMU, n }), bekle = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function yolla(kod: string, s: OtoKare | OtoSoz | null, y: boolean): Promise<SonDurum> {
   const an = Date.now(); try {
     const c = await fetch(__SUNUCU__, { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: kod, s, ...(y ? { y: true } : {}) }), signal: AbortSignal.timeout(8000) });
-    if (!c.ok) return { an, ok: false, neden: 'sunucu' }; const v = (await c.json()) as { ok?: boolean; neden?: SonDurum['neden']; bizim?: boolean | null; oteki?: boolean; deneme?: boolean }; return { an, ok: v.ok === true, ...(v.neden ? { neden: v.neden } : {}), ...(v.bizim === undefined ? {} : { bizim: v.bizim }), ...(v.oteki ? { oteki: true } : {}), ...(v.deneme === true ? { deneme: true } : {}) };
+    if (!c.ok) return { an, ok: false, neden: 'sunucu' }; const v = (await c.json()) as { ok?: boolean; neden?: SonDurum['neden']; bizim?: boolean | null; oteki?: boolean; deneme?: boolean; bos?: boolean }; return { an, ok: v.ok === true, ...(v.neden ? { neden: v.neden } : {}), ...(v.bizim === undefined ? {} : { bizim: v.bizim }), ...(v.oteki ? { oteki: true } : {}), ...(v.deneme === true ? { deneme: true } : {}), ...(v.bos === true ? { bos: true } : {}) };
   } catch { return { an, ok: false, neden: 'ag' }; }
 }
 let yolda = false, sirada: OtoKare | null = null, hata = 0, sorulan = 0, zaman: ReturnType<typeof setTimeout> | undefined;
@@ -44,7 +44,7 @@ async function nabiz() {
   const o = await oku(), acik: number[] = [], kareler = new Map<number, Verilen>(); for (const t of o.sekmeler ?? []) { const c = await sekmeyeSor(t); if (c) { acik.push(t); kareler.set(t, c); } }
   const sahip = o.sahip && kareler.has(o.sahip.tab) ? { ...o.sahip, an: Date.now() } : null; await yaz({ sekmeler: acik, sahip }); if (!acik.length) { await chrome.alarms.clear(NABIZ); if (o.sekmeler?.length) await kapandi(); return; }
   const kod = await kodOku(); if (!kod || o.son?.neden === 'anahtar' || yolda) return; const v = sahip ? kareler.get(sahip.tab) : [...kareler.values()].find((x) => x.s) ?? [...kareler.values()].find((x) => x.n), k = v?.s ?? null, yabanci = !!k && !!o.degil?.includes(cift(k)), n = k ? (k.bot !== undefined ? 'bot' : yabanci ? 'baska' : null) : v?.n ?? null;
-  const c = await yolla(kod, n && !(n === 'bot' && k && o.son?.deneme) ? soz(n) : k, true); await yaz({ son: { ...c, ...(yabanci ? { bizim: false } : {}) }, neden: n }); if (n === 'bot' && k && c.deneme && !o.son?.deneme) await gonder(k);
+  const c = await yolla(kod, n && !(n === 'bot' && k && o.son?.deneme) ? soz(n) : k, true); await yaz({ son: { ...c, ...(yabanci ? { bizim: false } : {}) }, neden: n, ...(c.bos ? { degil: [] } : {}) }); if (yabanci && k && c.bos) { await gonder(k); return; } /* oyunda "yeniden sor" denmiş */ if (n === 'bot' && k && c.deneme && !o.son?.deneme) await gonder(k);
 }
 /** Bu bilgisayarda açık Autodarts sayfası kalmadı: oyun beklemeden öğrenir */
 async function kapandi() {

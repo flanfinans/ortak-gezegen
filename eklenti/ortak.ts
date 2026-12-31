@@ -16,6 +16,6 @@ export type Verilen = { s: OtoKare | null; n?: OtoNeden | null };
 /** Oyunun panelinden gelen tek istek: Autodarts sayfasını öne getir, kapalıysa aç. arkada: hiçbir şeyi öne getirme, kapalıysa arka planda aç */
 export type DisIstek = { t: 'autodarts'; arkada?: boolean };
 export type DisCevap = { acildi: boolean; /** arka planda açabilen sürüm: hiçbir şey öne gelmedi */ arkada?: boolean; /** sayfa kapalıydı, yeni sekme açıldı */ yeni?: boolean };
-export type SonDurum = { an: number; /** skor ulaştı */ ok: boolean; neden?: 'anahtar' | 'kapali' | 'gecersiz' | 'ag' | 'sunucu'; bizim?: boolean | null; /** skor şu an öbür bilgisayardan alınıyor */ oteki?: boolean; /** oyunda "Deneme maçı" açık: botlu maçın skoru da yollanır */ deneme?: boolean };
+export type SonDurum = { an: number; /** skor ulaştı */ ok: boolean; neden?: 'anahtar' | 'kapali' | 'gecersiz' | 'ag' | 'sunucu'; bizim?: boolean | null; /** skor şu an öbür bilgisayardan alınıyor */ oteki?: boolean; /** oyunda "Deneme maçı" açık: botlu maçın skoru da yollanır */ deneme?: boolean; /** "bizim maçımız değil" cevapları oyunda silinmiş */ bos?: boolean };
 export type Hal = { bagli: boolean; son: SonDurum | null; sayfa: boolean; kare: OtoKare | null; neden: OtoNeden | null };
 export type Kayit = { surum: number; an: string; gorulen: Gorulen | null; durumlar: { an: number; d: unknown }[] };

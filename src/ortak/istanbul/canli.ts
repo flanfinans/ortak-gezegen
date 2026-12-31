@@ -58,7 +58,7 @@ export const CANLI_METNI: Record<CanliNeden, string> = {
   beklemede: 'Önce açık soruya cevap verin.', 'rakip-burada': 'Rakibin paneli açık; herkes kendi puanını girer.', bitmedi: 'Maç daha bitmedi.', kapali: 'Maç kapandı, değiştirilemez.', tamamlandi: 'Set bu arada tamamlandı.', gecersiz: 'İstek geçersiz.',
 };
 export type CanliCevap = { simdi: number; mac: CanliMacDTO | null; /** yalnız görülme değişti */ degismedi?: true; gorulme?: Record<Taraf, number>; ok?: boolean; neden?: CanliNeden; /** kaydetme izni bu cihazda */ izin?: boolean; /** açık maç vardı, ona katılındı */ vardi?: boolean;
-  /** ortak alanın sürümü; istanbul-2.sql çalışmadıysa yok. HEP 2 KALIR: panellerin sunucusu tam 2 arar */ s?: number; /** yeni özelliklerin sürümü: 4 = istanbul-4.sql çalışmış, 5 = istanbul-5.sql (Autodarts bağlantısı), 6 = istanbul-6.sql (deneme maçı, skoru alınmayan maçın nedeni), 7 = istanbul-7.sql (okların yeri, seyirciye tek tek oklar), 8 = istanbul-8.sql (canlı kamera), 9 = istanbul-9.sql ("Maçı bitir" tek kişiyle, yarıda biten maçın skoru) */ v?: number; /** Autodarts bağlantısı açık (tek ayar) */ oto?: boolean; /** günü gelen ilk ileri tarihli maç */ plan?: SiradakiPlan | null; ben?: Taraf; kapanan?: KapananDavet[]; /** karşı tarafın kaydetmeden bitirdiği maçlar: 24 saat "yine de kaydet" denebilir */ kaydetmeden?: KapananDavet[]; /** panellerin bu özelliği en son sorduğu an (0: hiç) */ panel?: Record<Taraf, number> };
+  /** ortak alanın sürümü; istanbul-2.sql çalışmadıysa yok. HEP 2 KALIR: panellerin sunucusu tam 2 arar */ s?: number; /** yeni özelliklerin sürümü: 4 = istanbul-4.sql çalışmış, 5 = istanbul-5.sql (Autodarts bağlantısı), 6 = istanbul-6.sql (deneme maçı, skoru alınmayan maçın nedeni), 7 = istanbul-7.sql (okların yeri, seyirciye tek tek oklar), 8 = istanbul-8.sql (canlı kamera), 9 = istanbul-9.sql ("Maçı bitir" tek kişiyle, yarıda biten maçın skoru), 10 = istanbul-10.sql (oyuncu eşlemesi, "Oyuncuları değiştir") */ v?: number; /** Autodarts bağlantısı açık (tek ayar) */ oto?: boolean; /** günü gelen ilk ileri tarihli maç */ plan?: SiradakiPlan | null; ben?: Taraf; kapanan?: KapananDavet[]; /** karşı tarafın kaydetmeden bitirdiği maçlar: 24 saat "yine de kaydet" denebilir */ kaydetmeden?: KapananDavet[]; /** panellerin bu özelliği en son sorduğu an (0: hiç) */ panel?: Record<Taraf, number> };
 
 export type SiradakiPlan = { id: number; saat: number; final: boolean };
 export const CANLI = { /** rakip bu kadar süre görülmezse tek ekrana geçilebilir */ yok: 30_000, okuyucu: 10_000, izin: 45_000, soru: 90_000, /** "Maçı bitir"i geri alma süresi */ geriAl: 10_000, bayat: 6 * 3_600_000, anilir: 120_000, /** kapanan davet listede bu kadar durur */ gun: 86_400_000, kapananAzami: 5, /** panel görülmesi en sık bu arayla yazılır */ panel: 60_000, olayAzami: 900, anahtar: 16, /** görülme anı en sık bu arayla yazılır */ gorulme: 2_000 };
@@ -160,12 +160,19 @@ export class CanliOda {
   /** Bağlantı ayarı değişti: açık panellere hemen gitsin */
   tazele() { const m = this.son(); if (m) m.surum++; }
   /** Autodarts bağlantısının bildiği maç */
-  otoMac() { const m = this.acikKayit(); return m ? { id: m.id, b: m.b, biten: canliHesap(m.ba, m.e)!.skor[1] + canliHesap(m.ba, m.e)!.skor[2] } : null; }
+  otoMac() { const m = this.acikKayit(); return m ? { id: m.id, b: m.b, ba: m.ba, biten: canliHesap(m.ba, m.e)!.skor[1] + canliHesap(m.ba, m.e)!.skor[2] } : null; }
+  /** "Oyuncuları değiştir" bu maçta şimdi olur mu: yalnız son maç, kayıt o anda yazılmıyorken, bittikten sonra bir gün. odul: kaydedilen setin ödülü kullanılmış */
+  cevrilir(id: number, odul = false): 'mesgul' | 'sure' | 'odul' | null { this.son(); const m = this.l.at(-1); return !m || m.id !== id ? null : m.durum === 'kaydediliyor' ? 'mesgul' : m.kapanis && this.a.saat() - m.kapanis.an >= CANLI.gun ? 'sure' : odul && m.durum === 'kaydedildi' ? 'odul' : null; }
+  /** Yazılmış bütün puanlar öbür kişiye geçer. Atışların sırası aynı kalır, yalnız ilk leg'e başlayan çevrilir; skor hep ondan hesaplanır.
+   *  Dönen: dart kaydı da çevrilecekse maçın başlangıcı. yayin/istanbul-10.sql → ortak_istanbul_oto_degistir ile aynı */
+  cevir(id: number): number | null {
+    const m = this.l.at(-1); if (!m || m.id !== id) return null; m.ba = digerNo(m.ba); m.ok = null; m.duz = null; m.surum++; const y = this.yarim.get(m.b); if (y) y.skor = [y.skor[1], y.skor[0]]; return m.durum === 'kaydedildi' ? m.b : null;
+  }
   protected acikKayit() { const m = this.son(); return m && acikMi(m) ? m : null; }
   private gorundu(ben: Taraf, an: number) { if (an - this.panel[ben] >= CANLI.panel) this.panel[ben] = an; }
   private cevap(ben: Taraf, ek: Partial<CanliCevap> = {}): CanliCevap {
     const m = this.son(), an = this.a.saat(), gunluk = this.l.filter((x) => x.kapanis && an - x.kapanis.an < CANLI.gun), dto = (l: Kayit[]) => l.slice(-CANLI.kapananAzami).reverse().map((x): KapananDavet => ({ id: x.id, b: x.b, acan: x.acan, skor: canliHesap(x.ba, x.e)!.skor.slice(1) as [number, number], kapanis: { ...x.kapanis! } }));
-    return { simdi: an, mac: m ? this.disa(m) : null, s: 2, v: this.a.oto ? 9 : 4, ...(this.a.oto ? { oto: this.a.oto(), kaydetmeden: dto(gunluk.filter((x) => x.kapanis!.kayit === null && x.kapanis!.kim !== ben)) } : {}), plan: this.a.plan?.() ?? null, ben, kapanan: dto(gunluk), panel: { ...this.panel }, ...ek };
+    return { simdi: an, mac: m ? this.disa(m) : null, s: 2, v: this.a.oto ? 10 : 4, ...(this.a.oto ? { oto: this.a.oto(), kaydetmeden: dto(gunluk.filter((x) => x.kapanis!.kayit === null && x.kapanis!.kim !== ben)) } : {}), plan: this.a.plan?.() ?? null, ben, kapanan: dto(gunluk), panel: { ...this.panel }, ...ek };
   }
 
   /** gor: bu cihaz maç ekranında (yalnız izleyen cihaz söylemez) */

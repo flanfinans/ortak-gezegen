@@ -381,3 +381,10 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 
 ## Maç kaydı
 - Her kamera maç boyunca birkaç sayı toplar; özet maç sonunda ve "Kameralar" bölümünde iki oyuncuya görünür. Veritabanına yazılmaz, sunucu yeniden açılınca silinir (son özet oyuncunun tarayıcısında kalır).
+
+## Autodarts'ta kim kim (30.12.2026, gerçek denemede puanlar karışınca)
+- Oyuncu önce Autodarts hesabıyla, yoksa adıyla bulunur (büyük küçük harf, Türkçe harf, boşluk fark etmez). Sıra, ilk atan ya da listedeki yer hiçbir zaman ipucu sayılmaz: Autodarts oyuncu listesini her leg'de atış sırasına göre yeniden dizer.
+- Belirsizse tahmin yok: bir kez "Bu kim?" sorulur, düğmelerin hiçbiri öne çıkarılmaz. Oklar bekler, cevap gelince işlenir. Tek oyunculu ve botlu maçta puan yazılmaz, nedeni söylenir.
+- Eşleme maç boyunca ekranda durur. "Oyuncuları değiştir"e iki oyuncu da basabilir; yazılmış puanlar da taşınır. Setin ödülü kullanıldıysa ya da serisi ödendiyse artık değişmez.
+- İlk ok atılmadan ve Autodarts'taki maç görülmeden "Sıra Ferhat'ta" denmez.
+- Eklenti, sayfanın kendi attığı "maçın hali" isteğinin cevabına da bakar (adlar ve sıra ilk oktan önce bilinsin diye). Kendisi istek atmaz.

@@ -2,7 +2,7 @@
 import { kopru } from '../../kopru';
 import type { OtoKisi } from '../../ortak/istanbul/autodarts';
 import { adi } from '../arayuz/mantik';
-import { OTO } from '../../ortak/istanbul/oto';
+import { OTO, adNo, type SoruYeri } from '../../ortak/istanbul/oto';
 import { SEBEP, type AdNeden, type AutodartsOkuma } from './autodarts';
 import { ekIste } from './ekIste';
 
@@ -39,14 +39,19 @@ export function acmaHali(yas: number | null): 'ac' | 'aciliyor' | null {
 const acilamadi = () => autodartsAcilir() && acma?.oldu === false;
 export const AcDugmesi = () => <button type="button" className="is-ana ad-ac" onClick={autodartsAc}>Autodarts’ı aç</button>;
 const NEDEN: Record<Exclude<AdNeden, ''>, string> = { baglanti: 'Bağlantı koptu. Puanı tuşla girin, dönünce eksikler tamamlanır.', sayfa: 'Autodarts sayfası kapalı. Bilgisayarda açın ya da puanı tuşla girin.', eklenti: 'Eklentisi bağlı bilgisayar yok. Puanı tuşla girin.', taban: 'Autodarts’ta 501 oynanmıyor. Puanı tuşla girin.' };
-/** Hangi hesabın kim olduğu adından anlaşılıyorsa o sıra önce gelir */
-export const kimSirasi = (k: [OtoKisi, OtoKisi]): [1 | 2, 1 | 2] => { const x = k.map((q) => q.ad.toLocaleLowerCase('tr')); return x[0].includes('volkan') || x[1].includes('ferhat') ? [2, 1] : [1, 2]; };
 export const kimAdi = (n: 1 | 2) => adi(n === 1 ? 'ferhat' : 'volkan');
+/** Adından belli olmayan oyuncu sorulur, öbürü kendiliğinden karşısına geçer. İkisi de belirsizse ilki sorulur */
+export const sorulan = (k: [OtoKisi, OtoKisi], yer?: SoruYeri): 0 | 1 => yer?.i ?? (adNo(k[0].ad) !== null && adNo(k[1].ad) === null ? 1 : 0);
+/** "Bu kim?" sorusu. Hiçbir cevap öne çıkarılmaz: tahmin yerine geçmesin */
+export function KimSorusu({ kisi, yer, onSec, yalniz }: { kisi: [OtoKisi, OtoKisi]; yer?: SoruYeri; /** n: kisi sırasıyla oyuncular; [0, 0]: bizim maçımız değil */ onSec: (n: [1 | 2, 1 | 2] | [0, 0]) => void; /** kaydedilmeyen denemede sorulmaz */ yalniz?: boolean }) {
+  const i = sorulan(kisi, yer), sec = (n: 1 | 2) => { const o = (3 - n) as 1 | 2; onSec(i ? [o, n] : [n, o]); }, ad = kisi[i].ad || 'adsız oyuncu', oteki = kisi[1 - i].ad || 'adsız oyuncu';
+  return <div className="mc-serit is-soru is-kim" role="status"><span>{yer ? <><b>Bu kim?</b> {yer.ne === 'ilk' ? 'Autodarts’ta ilk leg’e başlayan' : 'Autodarts’ta şu an atan'}</> : <><b>Bu kim?</b> Autodarts’taki “{ad}” <small>(öbürü “{oteki}”)</small></>}</span><button type="button" onClick={() => sec(1)}>Ferhat</button><button type="button" onClick={() => sec(2)}>Volkan</button>{!yalniz && <button type="button" className="is-sade" onClick={() => onSec([0, 0])}>Bizim maçımız değil</button>}</div>;
+}
 
 export function adSerit(o: AutodartsOkuma) {
   const s = o.soru, tusla = <button type="button" onClick={() => o.tusla()}>Tuşla gir</button>, serit = (sinif: string, yazi: string, dugme?: React.ReactNode) => <div className={`mc-serit${sinif}`} role="status"><span>{yazi}</span>{dugme}</div>;
   if (o.elle) return serit('', 'Puanlar tuşla giriliyor.', <button type="button" onClick={() => o.don()}>Autodarts’a dön</button>);
-  if (s?.t === 'kim') { const y = kimSirasi(s.kisi), z: [1 | 2, 1 | 2] = [y[1], y[0]], ad = (n: [1 | 2, 1 | 2]) => `${s.kisi[0].ad} ${kimAdi(n[0])}, ${s.kisi[1].ad} ${kimAdi(n[1])}`; return serit(' is-soru', 'Autodarts’taki hesaplar kimin? Bir kez sorulur.', <><button type="button" className="is-ana" onClick={() => void o.kimler(y)}>{ad(y)}</button><button type="button" onClick={() => void o.kimler(z)}>{ad(z)}</button><button type="button" onClick={() => void o.kimler([0, 0])}>Bu bizim maçımız değil</button></>); }
+  if (s?.t === 'kim') return <KimSorusu kisi={s.kisi} yer={s.yer} onSec={(n) => void o.kimler(n)} />;
   if (s?.t === 'once') return serit(' is-soru', `Autodarts’ta bu maçın ${s.n} leg’i bitmiş. Bu sete sayılsın mı?`, <><button type="button" className="is-ana" onClick={() => void o.once(true)}>Evet, say</button><button type="button" onClick={() => void o.once(false)}>Hayır</button></>);
   if (s?.t === 'kazanan') return serit(' is-soru', `Autodarts’ta ${s.leg + 1}. leg’i ${kimAdi(s.kim)} almış, burada öbürü görünüyor.`, <><button type="button" className="is-ana" onClick={() => o.cevap(true)}>Autodarts doğru</button><button type="button" onClick={() => o.cevap(false)}>Böyle kalsın</button></>);
   if (s?.t === 'son-leg') return serit(' is-soru', `Autodarts’ta ${s.leg + 1}. leg’i ${kimAdi(s.kim)} almış, set bitiyor. Doğru mu?`, <><button type="button" className="is-ana" onClick={() => o.cevap(true)}>Evet, seti bitir</button><button type="button" onClick={() => o.cevap(false)}>Hayır, tuşla gir</button></>);
@@ -54,7 +59,7 @@ export function adSerit(o: AutodartsOkuma) {
   if (s?.t === 'puan') return serit(' is-uyari', 'Autodarts’taki puan buradakiyle uyuşmuyor.', tusla);
   const ac = o.hal === 'calisiyor' || o.neden === 'baglanti' || o.neden === 'eklenti' ? null : acmaHali(o.sayfaYasi); if (ac === 'aciliyor') return serit('', 'Autodarts açılıyor.');
   if (ac === 'ac') return serit(' is-uyari is-ad-ac', o.hal === 'baska' || o.hal === 'bekliyor' ? 'Autodarts bu bilgisayarda açılmadı.' : 'Autodarts sayfası kapalı. Açın ya da puanı tuşla girin.', <AcDugmesi />);
-  if (o.durum?.sebep && o.hal !== 'baska') return serit(' is-uyari', SEBEP[o.durum.sebep]);
+  if (o.durum?.sebep && o.hal !== 'baska') return serit(' is-uyari', SEBEP[o.durum.sebep], o.durum.sebep === 'baska' ? <button type="button" onClick={() => void o.yeniden()}>Bizim maçımız, yeniden sor</button> : undefined);
   if (o.hal === 'koptu' && o.neden === 'eklenti' && acilamadi()) return serit(' is-uyari is-ad-ac', 'Autodarts açılmadı. Eklentisi bağlı bilgisayar da yok, puan tuşla girilir.', <AcDugmesi />);
   if (o.hal === 'koptu') return serit(' is-uyari', NEDEN[o.neden || 'baglanti'], o.neden === 'eklenti' && autodartsAcilir() ? <button type="button" onClick={autodartsAc}>Autodarts’ı aç</button> : undefined);
   if (o.hal === 'bekliyor') return serit('', 'Autodarts’ta maçı açın, skor kendiliğinden gelir.', autodartsAcilir() ? <button type="button" onClick={autodartsAc}>Autodarts’ı aç</button> : undefined);

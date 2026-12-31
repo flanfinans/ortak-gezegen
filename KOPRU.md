@@ -150,6 +150,8 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
 - **Beşinci yayın (`yayin/istanbul-5.sql`, Autodarts bağlantısı).** Panelin sunucusunda yeni işlem gerekmez. Cevapta `v: 5` ve `oto` (bağlantı açık mı) vardır. `canli-yaz` ile giden yeni işler (`mac: 1, n: 0`):
   `oto-bak`, `oto-ac`, `oto-bagla`, `oto-kaldir`, `oto-kim`, `oto-kim-sil`, `oto-say` (`src/ortak/istanbul/oto.ts`). Sunucu `o` alanını ve cevaptaki `oto` ile `kod` alanlarını olduğu gibi aktarır, kayda yazmaz.
   Eklentinin skoru tek bir adrese gider (`/izle/skor`, Ferhat'ın izleyici sayfasının sunucusu); öbür panelde böyle bir yol gerekmez.
+- **Onuncu yayın (`yayin/istanbul-10.sql`).** Panelin sunucusunda yeni işlem gerekmez. Cevapta `v: 10`; `oto` içinde `yer` (Autodarts'taki iki oyuncunun kim olduğu), `soru`, `soruYer`, `bag.ba` (sete başlayan) olduğu gibi aktarılır.
+  `canli-yaz` ile giden yeni iş: `oto-degistir` (`k`: iki oyuncu, `n`: istenen eşleme). O maçta yazılmış puanlar ve kaydedildiyse dart kaydı öbür kişiye geçer; kural veritabanındadır.
 - **`autodarts-ac`** (yetenek: `autodarts-ac`, `kopru-ev.ts` kendisi yanıtlar): Autodarts sayfasını öne getirir ya da yeni sekmede açar. Adres sabittir, oyundan gelmez. `autodarts-getir` yeteneği varsa önce bu bilgisayardaki eklentiye sorar (`chrome.runtime.sendMessage`), eklenti açık sekmeyi öne getirir; tarayıcı sekmeyi engellerse `acildi: false` döner. `yalniz: 'eklenti'`: sekme açılmaz · `kart: false`: panelin kendi düğmesi çıkmaz · `arkada: true`: eklenti (1.3.1) sayfayı arka planda açar, hiçbir şey öne gelmez; cevapta `arkada: true` döner.
 - **`/izle/skor` cevabı**: `deneme: true` alanı da eklentiye geçer (istanbul-6.sql).
 
