@@ -23,6 +23,7 @@ import {
 } from '../ortak/dart';
 import { eskiSonuclar, taraf, type EskiKayit } from '../ortak/istanbul/kurallar';
 import { dartSerileri, type DefterSeri } from '../istanbul/arayuz/seriler';
+import { izDinle, okumali } from '../istanbul/iz';
 import { kopru, yerelBellek } from '../kopru';
 
 const YEREL = 'fp-ortak-dart-mac';
@@ -75,7 +76,7 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
   const [dokumId, setDokumId] = useState<string | null>(null);
   const [onay, setOnay] = useState<Onay>(null);
   const [sonuc, setSonuc] = useState<DartSeri | null>(null);
-  const surum = useRef('');
+  const surum = useRef(''), okundu = useRef(-Infinity);
   // İstanbul defterine elle girilen eski sonuçlar: süren seri eski skordan başlar (İstanbul yoksa ya da okunamazsa boş kalır)
   const [eski, setEski] = useState<Parameters<typeof eskiSonuclar>[0]>([]), eskiSurum = useRef('');
 
@@ -85,15 +86,15 @@ export function DartSkor({ onKapat, onKaydedildi }: { onKapat: () => void; onKay
     try {
       const d = await kopru.istek('dart-durum', surum.current ? { surum: surum.current } : {});
       setHata('');
-      surum.current = d.surum;
+      surum.current = d.surum; okundu.current = Date.now();
       if (!('degismedi' in d)) setDurum(d);
     } catch (e) { setHata((e as Error).message || 'Dart tablosu alınamadı.'); }
   }, []);
-  // Açıkken 3 sn'de bir (Ferhat'ın girdiği maçlar ve ödemeler de görünsün); sekme gizliyken istek yok
+  // Açıkken 3 sn'de bir bakılır (Ferhat'ın girdiği maçlar ve ödemeler de görünsün); kayıt değişmediyse tablo yeniden istenmez, sekme gizliyken istek yok
   useEffect(() => {
     void yenile();
-    const id = setInterval(() => { if (document.visibilityState === 'visible') void yenile(); }, 3000);
-    return () => clearInterval(id);
+    const birak = izDinle(() => void yenile()), id = setInterval(() => { if (document.visibilityState === 'visible') void okumali(okundu.current, Date.now, 2500).then((o) => { if (o) void yenile(); }); }, 3000);
+    return () => { birak(); clearInterval(id); };
   }, [yenile]);
   // Yarım kalmış maç varsa doğrudan maç ekranı
   useEffect(() => { if (yerelMac()?.baslangic) setEkran('yeni'); }, []);

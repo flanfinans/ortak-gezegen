@@ -5,6 +5,12 @@
 
 > **İkinci görev bitti (24.12.2026).** Görev metni: `../istanbul-oyunu-ornek/GOREV-2.md`. Yayında değil. Aşağıdaki "Sabah raporu" ilk sürüme aittir.
 
+## On birinci yayın: daha az veri (hazır, yayınlanmadı; 01.01.2027)
+- Supabase'in aylık indirme ve kayıt kotası aşıldı. Sebep: panel sunucusu maç geçmişini, dökümleri, telsizi ve gezegeni değişmese de iki saniyede bir baştan okuyordu.
+- [x] Değişiklik imzası ve anlık kanal (`yayin/istanbul-11.sql`, `ev-sahibi/anlik.py`), panelde bellekteki kopyalar (`ortak_alan.py`, `izle_sunucu.py`, `kamera.py`), modülde `src/istanbul/iz.ts`.
+- [x] Denemeler: `npm run dene:anlik` (izinler, baştan sona set, üç seyirci, tam kesinti, yalnız kanal kesintisi, susan kanal), `panel:api`, `dene:sql`, `dene:sizma`, tarayıcı denemeleri. Ölçüm: `inceleme/egress-olc.mjs`, sonuçlar `YAYIN.md`.
+- [ ] Yayın: `Istanbul-Yayinla-22.command`. Gerçek Realtime ve gerçek Volkan paneli yerelde denenemedi.
+
 ## Onuncu yayın: Autodarts'ta kim kim (yayınlandı: 31.12.2026 11:23, 1.0.26; gerçek maçta denenmedi)
 - Gerçek denemede puanlar öbür kişiye yazıldı, sıra ve adlar görünmedi. Kodda bulunan nedenler: "Deneme maçı" ekranı eşleme yoksa listedeki ilk oyuncuyu ekranı açan kişi sayıyordu (Autodarts listeyi atış sırasına göre dizer); ilk hal görülmüyordu (site onu ayrı istekle alıyor, eklenti yalnız canlı kanalı dinliyordu); soru, ilk oyuncuyu Ferhat diye öneriyordu ve cevap kalıcıydı. O akşam hangisinin yaşandığı kayıtla doğrulanmadı.
 - [x] Eşleme ve sıra (`src/ortak/istanbul/autodarts.ts`, `oto.ts`), "Bu kim?", "Oyuncuları değiştir" (`src/istanbul/mac/Esleme.tsx`), `yayin/istanbul-10.sql`, eklenti 1.4.1.

@@ -388,3 +388,11 @@ Görevde açık bırakılan yerlerde verilen kararlar. Oranların hepsi `src/ort
 - Eşleme maç boyunca ekranda durur. "Oyuncuları değiştir"e iki oyuncu da basabilir; yazılmış puanlar da taşınır. Setin ödülü kullanıldıysa ya da serisi ödendiyse artık değişmez.
 - İlk ok atılmadan ve Autodarts'taki maç görülmeden "Sıra Ferhat'ta" denmez.
 - Eklenti, sayfanın kendi attığı "maçın hali" isteğinin cevabına da bakar (adlar ve sıra ilk oktan önce bilinsin diye). Kendisi istek atmaz.
+
+## Az veri (01.01.2027, Supabase kotası aşılınca)
+- Sebep canlı maç değildi: panel sunucusu maç geçmişini, dökümleri, telsizi ve gezegeni açık her ekran için iki saniyede bir baştan okuyordu. Maçta inen verinin yüzde 93'ü buydu (yerel ölçüm).
+- Anlık yol olarak Supabase Realtime seçildi, uygulamanın kendi sunucusu değil: Volkan'ın paneli veritabanına doğrudan yazar, Ferhat'ın sunucusundan geçmez. Mesajı trigger yollar, iki sunucu dinler, tarayıcı dinlemez.
+- Haber yalnız farktır. Görüntü, seyirci adı, mesaj metni, davet kodu ve anahtar kanala hiç girmez.
+- Kanala körü körüne güvenilmez: ses gelmeden açık sayılmaz, maçta 4 saniyede bir karşılaştırılır, kaçırırsa 5 dakika yok sayılır.
+- Kanal yokken sorma aralığı açılır ama maçta 2,5 saniyeyi geçmez: oyun yavaşlar, durmaz.
+- Denenip bırakılan: seyirciyi doğrudan Supabase'e bağlamak (davetin gizliliği ve "Supabase'e yalnız sunucu bağlanır" kuralı bozulurdu).

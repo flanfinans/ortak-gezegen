@@ -1,3 +1,28 @@
+# On birinci yayın: daha az veri (HAZIR, yayınlanmadı; 01.01.2027)
+
+1. Süren set yokken `Istanbul-Yayinla-22.command` çalıştırılır. Veritabanı yazısını (`yayin/istanbul-11.sql`) panoya koyar.
+2. Supabase → SQL Editor → yapıştır → Run. Süren set varsa kendisi durur. Satırda `tamam` ve `Anlık kanal: kuruldu` yazar. "kurulamadı" yazarsa oyun yine çalışır ama sorarak okur; ekran Claude'a gösterilir.
+3. Terminalde "yayınla" yazılır: yedek → sınamalar → panel → modül. Render'a yeni değer girilmez, Supabase'de ayar açılmaz, eklenti değişmez.
+4. Volkan'a `yayin/volkan-yazisi-11.md` gider. **Onun paneli güncellenmeden hedef tutmaz** (ölçüm aşağıda).
+5. Ertesi gün Supabase → Usage'a bakılır: günlük egress ve log düşmüş olmalı. Gerçek Realtime yalnız burada görülür, yerelde taklidiyle sınandı.
+
+Veritabanı yalnız ekler: işlevler, haber tetikleyicileri ve kanalı iki oyuncuya açan tek kural. Tablo, satır ve eski izinler değişmez. Yalnız SQL çalışıp panel yayınlanmazsa eski panel aynen çalışır.
+`istanbul.sql` … `-10.sql` bir daha çalıştırılırsa ardından `istanbul-11.sql` de çalıştırılır.
+
+| Yerel ölçüm, saatlik (iki panel, 3 seyirci, 2 kamera) | Önce | Sonra | Yalnız Ferhat'ın paneli güncel |
+|---|---|---|---|
+| Canlı maç | 165 MB · 40.800 istek | 13 MB · 8.300 istek | 46 MB · 16.900 istek |
+| Oyun açık, maç yok | 253 MB · 32.000 istek | 4 MB · 1.100 istek | 91 MB · 14.900 istek |
+| Yalnız gezegen açık | 166 MB · 25.200 istek | 0,3 MB · 330 istek | 83 MB · 13.000 istek |
+
+Volkan yalnız yazıdaki birinci işi yaparsa canlı maç saatte yaklaşık 12.600 istek ve 18 MB olur (tablodan hesap, ayrıca ölçülmedi): hedef yine tutar ama log payı azalır, ayda 39 maç saatinde yaklaşık 0,41 GB.
+Yeni kota dönemi 6 Ocak'ta başlar; ondan önce yayınlanırsa bütün dönem düşük geçer.
+
+İstek başına 700 bayt başlık tahmindir. Volkan'ın paneli bu panelin koduyla temsil edildi (kendi kodu görülmedi).
+
+**Geri dönüş (hiçbir kayıt silinmez), bu sırayla:** modül: GitHub'daki `Geri al` işi (1.0.26). Panel: Render'da önceki yayın. Veritabanı: `yayin/istanbul-11-geri-al.sql`. Yalnız SQL'i geri almak da yeter: panel bunu kendisi anlar ve sorarak okur.
+
+---
 # Onuncu yayın: Autodarts'taki oyuncu doğru kişiye yazılır (30–31.12.2026, eklenti 1.4.1)
 
 **YAPILDI: 31.12.2026 11:23, sürüm 1.0.26.** Kurulumun sonundaki "Oyuncuları değiştir" satırı "Ortak alana erişim yok" dedi: dart tablosu yalnız oyuncu oturumuyla değişir, SQL Editor oturumsuzdur. İki oyuncunun oturumuyla yeniden denendi, ikisinde de çalıştı; dosya artık oturumla dener. Gerçek Autodarts maçında henüz denenmedi.

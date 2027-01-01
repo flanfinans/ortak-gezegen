@@ -39,6 +39,7 @@
     "dene:autodarts:kisa": "KISA=1 node inceleme/autodarts-cek.mjs .yerel-arac/autodarts-kisa",
     "dene:sql": "node inceleme/sql-dene.mjs",
     "dene:sql:kamera": "node inceleme/sql-kamera-dene.mjs",
+    "dene:anlik": "node inceleme/anlik-dene.mjs",
     "kamera:canli": "node inceleme/kamera-canli.mjs",
     "dene:kamera": "node inceleme/kamera-cek.mjs .yerel-arac/kamera",
     "panel:esitle": "node --no-warnings scripts/panel-esitle.mjs ../bulut-panel-istanbul",

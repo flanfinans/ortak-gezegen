@@ -3,7 +3,7 @@
  *   node scripts/panel-esitle.mjs <panel klasörü>            → yazar
  *   node scripts/panel-esitle.mjs <panel klasörü> --denetle  → yalnız karşılaştırır (farklıysa hata)
  * Yazılanlar: ek/ortak-gezegen/{kopru-ev.js, ekran-oku.js, tahta.js, tahta-yayin.js, kamera-aday.js, kopruTipleri.js} (ve static/ eşleri),
- * istanbul_kurallar.py, istanbul_veri/{oranlar.json, semtler.json, komsular.json}, izle/{izle.js, izle.css}, kamera/{kamera.js, kamera.css, saat.js, algi.js, kişi algılama} (dist/ klasöründen: önce npm run derle).
+ * istanbul_kurallar.py, anlik.py (anlık kanal), istanbul_veri/{oranlar.json, semtler.json, komsular.json}, izle/{izle.js, izle.css}, kamera/{kamera.js, kamera.css, saat.js, algi.js, kişi algılama} (dist/ klasöründen: önce npm run derle).
  * İzleyici sayfası panelin adresinde çalıştığı için kodu dışarıdan indirilmez, panele bu kopyayla girer. Başka hiçbir dosyaya dokunmaz.
  */
 import { execFileSync } from 'node:child_process';
@@ -50,6 +50,7 @@ if (existsSync(MODEL)) for (const [ad, yol] of [['kisi.task', MODEL], ['vision_w
   const veri = gzipSync(await readFile(yol), { level: 9 }); for (const kok of ['ek', 'static']) { const y = `${panel}/${kok}/kamera/${ad}.gz`; if (existsSync(y) && (await readFile(y)).equals(veri)) continue; farkli++; console.log(`${denetle ? 'FARKLI' : 'yazıldı'}: ${y}`); if (!denetle) await writeFile(y, veri); }
 } else console.log('Kişi algılama modeli yok (.yerel-arac/kisi/): kamera takipsiz, geniş görüntüyle çalışır.');
 await yaz(`${panel}/istanbul_kurallar.py`, await readFile('ev-sahibi/istanbul_kurallar.py', 'utf8'));
+await yaz(`${panel}/anlik.py`, await readFile('ev-sahibi/anlik.py', 'utf8'));
 for (const ad of ['oranlar.json', 'semtler.json', 'komsular.json']) await yaz(`${panel}/istanbul_veri/${ad}`, await readFile(`src/ortak/istanbul/${ad}`, 'utf8'));
 if (denetle && farkli) process.exit(1);
 console.log(farkli ? `${farkli} dosya ${denetle ? 'farklı' : 'yenilendi'}.` : 'Panel kopyaları güncel.');

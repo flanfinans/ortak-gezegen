@@ -127,6 +127,29 @@ kayıtlarından her cihazda yeniden hesaplanır. Panel sunucusunun yapacakları:
    `al-geri` (`hedef` = alımın kimliği, 10 dakika) · `big-fish` (`hedef` = maç, `semt`) · `eski-sonuc` (`veri`: `n` seri numarası, `f` ve `v` skor, `d` set değeri, `o` ödendi, `s?` süren seri) ·
    `eski-sonuc-sil` ve `eski-odendi` (`hedef` = kayıt). `semt`, `otel`, `duello*` artık yeni kayıt olarak kabul edilmez; eski kayıtlar okunur.
 
+### Az veri (on birinci yayın, `yayin/istanbul-11.sql`)
+
+Supabase'in ücretsiz planında aylık 5 GB indirme ve 1 GB kayıt vardır. Aynı şeyi yeniden yeniden okuyan bir panel bunu birkaç maç gecesinde bitirir. Kural: **değişmeyen hiçbir şey ikinci kez indirilmez.**
+
+1. **Değişiklik imzası.** `ortak_istanbul_imza(p_hamle)` → `{ iz: "a.b.c.d" }`: dart kaydı · hamleler (olay ve hava dahil) · gezegen · telsiz. Aynı `iz` her `canli-bak` cevabında da gelir. Sunucu tabloları yalnız kendi parçası
+   değişince okur, arada bellekten verir. Kendi yazdığı her şeyden sonra ve `istanbul-hamle` denetiminden önce imzayı yeniden sorar. `p_hamle` elindeki son hamlenin numarasıdır: dönen `eski` değişmediyse yalnız `id=gt.<numara>` okunur.
+2. **Anlık kanal.** Supabase Realtime, özel kanal `istanbul`, yayın olayı `d`. Yalnız sunucu bağlanır (kullanıcının oturumuyla); tarayıcı bağlanmaz, seyirci verisini yine `/izle` yolundan alır. Dinlemeye yalnız iki oyuncunun hesabı izinlidir, yazmaya kimse.
+   Hazır istemci: `ev-sahibi/anlik.py` (Python, yalnız standart kütüphane). Haberler küçüktür (orta 90 bayt) ve ikiye ayrılır: "şu değişti, sorarsan yenisini al" ve "fark":
+
+   | Haber | Anlamı |
+   |---|---|
+   | `{n:"canli"}` · `{n:"canli", i, o, s, d, a, x, k}` | canlı maç: baştan oku · `i` numaralı maçın `o` sürümünden `s` sürümüne farkı |
+   | `{n:"gor", i, g}` | yalnız "ekran başında" bilgisi |
+   | `{n:"oto"}` · `{n:"oto", o, s, an, d, a, x, k}` | Autodarts: baştan oku · karenin farkı |
+   | `{n:"davet"}` · `{n:"davet", b, o, s, d, a, x}` | seyirci daveti: baştan oku · seyircinin gördüğü skorun farkı |
+   | `{n:"tahta", b, t}` · `izle` · `kam` · `plan` · `dart` · `hamle` · `gezegen` · `telsiz` · `ses` | yeni tahta karesinin numarası (görüntü gitmez) · yalnız "değişti" · `ses`: deneme |
+
+   Fark: `d` değişen alanlar, `a` sonuna eklenen diziler `{alan: [eski uzunluk, [eklenenler]]}`, `x` kalkan alanlar, `k` maçın kamerayı ilgilendiren hali. `o` elindeki sürüm değilse işlenmez, bir kez baştan okunur.
+3. **Güven.** Kanala katılınca `ortak_istanbul_ses()` çağrılır; haber gelmezse kanal kapalı sayılır ve sorarak okunur. Kanal açıkken de maçta en geç 4 saniyede bir `canli_bak` sorulur: "ekran başında" bilgisi bununla yazılır, kaçan haber bununla yakalanır.
+4. Modül `iz`'i kendisi de kullanır: `dart-durum` ve `istanbul-durum` yalnız ilk iki parça değişince istenir (emniyet için 2 dakikada bir). `iz` gelmiyorsa eskisi gibi sorar.
+
+Deneme: `npm run dene:anlik` (izinler, kopma, susan kanal, baştan sona set). Ölçüm: `node inceleme/egress-olc.mjs`.
+
 ### Ortak canlı maç (yetenek: `canli`)
 
 Bir maç, iki panel. Kurallar `src/ortak/istanbul/canli.ts`'te ve aynısı `yayin/istanbul.sql`'de; panel sunucusu kural bilmez, yalnız
@@ -138,7 +161,7 @@ aktarır. Oturumu açık kullanıcının anahtarıyla çağırır (kimlik `ortak
 | `canli-bak` | `{ surum?, gor? }` | `ortak_istanbul_canli_bak(p_surum, p_gor)` | `CanliCevap` ya da `degismedi: true` |
 | `canli-yaz` | `{ mac, n, k, o }` | `ortak_istanbul_canli_yaz(p_mac, p_n, p_k, p_o)` | `CanliCevap` |
 
-- Modül maçta 0,9 saniyede bir, maç açık değilken 5 saniyede bir `canli-bak` sorar. Sunucu cevabı önbelleğe almamalı, isteği bekletmemeli (en çok 7 saniye).
+- Modül maçta 0,9 saniyede bir, maç açık değilken 5 saniyede bir `canli-bak` sorar. Sunucu isteği bekletmemeli (en çok 7 saniye). Cevap ancak anlık kanal dinleniyorsa bellekten verilir (aşağıda "Az veri").
 - `ok: false` hata değildir, `neden` ile döner; HTTP 200 verilmeli. Yalnız gerçek hatada (ağ, oturum) 4xx/5xx: modül aynı isteği aynı anahtarla yeniden dener.
 - İkinci yayınla cevaba eklenenler (sunucu olduğu gibi aktarır): `davet` (öbür panel gezegendeyken de görünen çağrı), `duz` (son düzeltme; öbür ekranda haber ve "Geri al"),
   maçın içinde `m` (maç başı: Büyük Maç, düellolar, özel leg), `panel` (kimin paneli açık). Yeni işler: `sira`, `son-diger`, `duzelt-geri`, `bas-oy`, `teklif`, `teklif-sil`, `itiraz`, `ozel`. Eski panel bilmediği alanı yok sayar.

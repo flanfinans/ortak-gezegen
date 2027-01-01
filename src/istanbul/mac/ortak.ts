@@ -32,7 +32,7 @@ export class OrtakIstemci {
   /** bu cihaz maç ekranında ve puan girebilir; yalnız izleyen ekran için false */ gor = false; /** maç ekranı açık (sık yokla) */ ekranda = false; arkada = false;
   /** yeni iş geldi: beklemeden gönder */ uyandir: () => void = () => {};
   private kuyruk: Sira[] = []; private no = 0; private kay = 0; private hata = 0; private zincir: Promise<unknown> = Promise.resolve(); private imza = '';
-  constructor(private a: { istek: OrtakIstek; cihaz: string; ben: () => Taraf; saat: () => number; degisti: () => void }) {}
+  constructor(private a: { istek: OrtakIstek; cihaz: string; ben: () => Taraf; saat: () => number; degisti: () => void; /** kayıtların değişiklik imzası (istanbul-11.sql) */ iz?: (iz: string) => void }) {}
   /** sunucunun saati (ms) */
   simdi() { return this.a.saat() + this.kay; }
   /** sunucudaki sıra + henüz gitmemiş olanlar */
@@ -45,7 +45,7 @@ export class OrtakIstemci {
     const m = this.mac, t = this.simdi(), i = [m?.id, m?.surum, this.kapanan.map((x) => `${x.id}${x.kapanis.kayit ?? ''}`).join(), this.kaydetmeden.map((x) => x.id).join(), this.panel && [this.panel.ferhat > 0, this.panel.volkan > 0].join(), this.kuyruk.map((s) => s.k).join(), this.plan && [this.plan.id, this.plan.saat, this.plan.final].join(), this.v, this.oto, this.bagli, this.uyari, this.hazir, m && burada(m, 'ferhat', t), m && burada(m, 'volkan', t), m && okuyor(m, t)].join('|'); if (i === this.imza) return; this.imza = i; this.a.degisti();
   }
   private al(c: CanliCevap, t0: number) {
-    const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0; if (c.panel) this.panel = c.panel; if (c.s) { this.s = c.s; this.v = c.v ?? 0; this.oto = c.oto === true; if (c.plan !== undefined) this.plan = c.plan; this.ben = c.ben ?? this.ben; this.kapanan = c.kapanan ?? []; this.kaydetmeden = c.kaydetmeden ?? []; }
+    if (c.iz) this.a.iz?.(c.iz); const t1 = this.a.saat(); this.kay = c.simdi - (t0 + t1) / 2; this.hazir = true; this.bagli = true; this.hata = 0; if (c.panel) this.panel = c.panel; if (c.s) { this.s = c.s; this.v = c.v ?? 0; this.oto = c.oto === true; if (c.plan !== undefined) this.plan = c.plan; this.ben = c.ben ?? this.ben; this.kapanan = c.kapanan ?? []; this.kaydetmeden = c.kaydetmeden ?? []; }
     if (c.degismedi) { if (this.mac && c.gorulme) this.mac = { ...this.mac, gorulme: c.gorulme }; return; }
     if (this.kuyruk.length && c.mac?.id !== this.kuyruk[0].mac) this.bosalt(); this.mac = c.mac;
   }

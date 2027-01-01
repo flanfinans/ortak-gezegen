@@ -26,6 +26,11 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
+create schema realtime; grant usage on schema realtime to anon, authenticated;
+create table realtime.messages (sira bigint generated always as identity, id uuid default gen_random_uuid(), topic text not null, extension text not null, payload jsonb, event text, private boolean default false, inserted_at timestamptz default clock_timestamp());
+alter table realtime.messages enable row level security; grant select, insert on realtime.messages to anon, authenticated;
+create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language plpgsql as $$ begin insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast'); end $$;
 create table public.ortak_taraflar (kullanici_id uuid primary key, ad text not null);
 insert into public.ortak_taraflar values ('${HESAP.ferhat}', 'Ferhat'), ('${HESAP.volkan}', 'Volkan');
 create function public.ortak_ben() returns text language sql stable security definer set search_path = '' as $$ select ad from public.ortak_taraflar where kullanici_id = auth.uid() $$;
@@ -68,7 +73,7 @@ export async function ortakAlan(tls = null) {
   const { PGlite } = await import(pathToFileURL(yerel.resolve('@electric-sql/pglite')).href);
   const db = new PGlite(); await db.exec(ESKI_TABLOLAR);
   const anahtar = randomBytes(12).toString('hex'), hesaplar = Object.fromEntries(Object.keys(HESAP).map((k) => [k, randomBytes(9).toString('hex')])), jeton = new Map();
-  const d = { db, anahtar, hesaplar, sayac: {}, oturumsuz: new Set(), kesik: false, gecikme: 0, baglanti: 0, adres: '' };
+  const d = { db, anahtar, hesaplar, sayac: {}, bayt: {}, oturumsuz: new Set(), kesik: false, gecikme: 0, baglanti: 0, adres: '' };
   const kod = (e, uid) => ({ P0001: 400, 42501: uid ? 403 : 401, '42P01': 404, 23505: 409, 23503: 409 })[e.code] ?? 400;
   const calistir = (uid, is, salt) => db.transaction(async (t) => { if (salt) await t.exec('set transaction read only'); await t.query(`select set_config('sinama.uid', $1, true)`, [uid ?? '']); await t.exec(`set local role ${uid ? 'authenticated' : 'anon'}`); return is(t); });
   const ad = (x) => { if (!/^[a-z_][a-z0-9_]*$/.test(x)) throw Object.assign(new Error('ad'), { code: 'PGRST100' }); return `"${x}"`; };
@@ -83,7 +88,7 @@ export async function ortakAlan(tls = null) {
       return f.r === 'void' ? [204, undefined] : [200, f.s ? r.rows.map((x) => x.j) : r.rows[0].j];
     }
     const tablo = ad(yol); if (!(await db.query(`select to_regclass('public.' || $1) t`, [tablo])).rows[0].t) return [404, { code: 'PGRST205', message: 'Could not find the table' }];
-    const p = [], kosul = [...q].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict'].includes(k)).map(([k, v]) => { if (!v.startsWith('eq.')) throw Object.assign(new Error('süzgeç'), { code: 'PGRST100' }); p.push(v.slice(3)); return `${ad(k)}::text = $${p.length}`; }), ner = kosul.length ? ` where ${kosul.join(' and ')}` : '';
+    const p = [], kosul = [...q].filter(([k]) => !['select', 'order', 'limit', 'offset', 'on_conflict'].includes(k)).map(([k, v]) => { const g = v.match(/^gt\.(\d+)$/); if (g) { p.push(g[1]); return `${ad(k)} > $${p.length}::bigint`; } if (!v.startsWith('eq.')) throw Object.assign(new Error('süzgeç'), { code: 'PGRST100' }); p.push(v.slice(3)); return `${ad(k)}::text = $${p.length}`; }), ner = kosul.length ? ` where ${kosul.join(' and ')}` : '';
     const sut = (q.get('select') ?? '*') === '*' ? '*' : q.get('select').split(',').map(ad).join(','), temsil = /return=representation/.test(tercih ?? '');
     if (yontem === 'GET') { const sira = q.get('order') ? ' order by ' + q.get('order').split(',').map((x) => { const [c, y] = x.split('.'); return `${ad(c)} ${y === 'desc' ? 'desc' : 'asc'}`; }).join(',') : ''; const r = await calistir(uid, (t) => t.query(`select to_jsonb(x) j from (select ${sut} from public.${tablo}${ner}${sira} limit ${Math.min(1000, Number(q.get('limit') ?? 1000))} offset ${Number(q.get('offset') ?? 0)}) x`, p)); return [200, r.rows.map((x) => x.j)]; }
     if (yontem === 'POST') { const g = Object.entries(govde), cak = q.get('on_conflict'), r = await calistir(uid, (t) => t.query(`insert into public.${tablo} as h (${g.map(([k]) => ad(k))}) select ${g.map(([k]) => `x.${ad(k)}`)} from jsonb_populate_record(null::public.${tablo}, $1) x${cak ? ` on conflict (${ad(cak)}) do update set ${g.map(([k]) => `${ad(k)} = excluded.${ad(k)}`)}` : ''}${temsil ? ' returning to_jsonb(h) j' : ''}`, [JSON.stringify(govde)])); return [201, temsil ? r.rows.map((x) => x.j) : undefined]; }
@@ -93,7 +98,7 @@ export async function ortakAlan(tls = null) {
   };
   const s = (tls ? https : http).createServer(tls ?? {}, async (i, y) => {
     const u = new URL(i.url, 'http://x'), parca = []; for await (const c of i) parca.push(c); if (d.kesik) { i.socket.destroy(); return; } if (d.gecikme) await bekle(d.gecikme);
-    const cevap = (k, v) => { y.writeHead(k, { 'Content-Type': 'application/json' }); y.end(v === undefined ? '' : JSON.stringify(v)); }, ham = Buffer.concat(parca).toString(), govde = ham ? JSON.parse(ham) : null;
+    const cevap = (k, v) => { const g = v === undefined ? '' : JSON.stringify(v), q = `${i.method} ${u.pathname.replace('/rest/v1/', '')}`; d.bayt[q] = (d.bayt[q] ?? 0) + Buffer.byteLength(g); y.writeHead(k, { 'Content-Type': 'application/json' }); y.end(g); void yayinla(); }, ham = Buffer.concat(parca).toString(), govde = ham ? JSON.parse(ham) : null;
     if (i.headers.apikey !== anahtar) return cevap(401, { message: 'No API key' });
     if (u.pathname === '/auth/v1/token') {
       const ben = Object.keys(HESAP).find((k) => (u.searchParams.get('grant_type') === 'password' ? govde.email === k && govde.password === hesaplar[k] : jeton.get(govde.refresh_token) === k)); if (!ben) return cevap(400, { error: 'invalid_grant' });
@@ -103,8 +108,27 @@ export async function ortakAlan(tls = null) {
     const ozet = `${i.method} ${u.pathname.replace('/rest/v1/', '')}`; d.sayac[ozet] = (d.sayac[ozet] ?? 0) + 1; if (!ben) d.oturumsuz.add(ozet);
     try { cevap(...(await isle(i.method, u, govde, ben && HESAP[ben], i.headers.prefer))); } catch (e) { cevap(kod(e, ben), { code: e.code, message: e.message }); }
   });
+  // Realtime'ın panelin kullandığı kadarı (docs: realtime/protocol, realtime/authorization): özel kanal, katılma izni gerçek RLS kuralından gelir, yazma yok
+  // wsAcik=false: bağlantı hiç kurulamaz · wsSagir=true: kanal açık görünür ama haber gelmez
+  const hatlar = new Set(); let sonHaber = 0, yolda = Promise.resolve(); Object.assign(d, { ws: { ileti: 0, bayt: 0, katilma: 0, ret: 0 }, wsAcik: true, wsSagir: false, wsKapat: () => { for (const h of hatlar) h.soket.destroy(); }, wsSayi: () => hatlar.size });
+  const cerceve = (v, tur = 1) => { const b = Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)), n = b.length; return Buffer.concat([n < 126 ? Buffer.from([0x80 | tur, n]) : n < 65536 ? Buffer.from([0x80 | tur, 126, n >> 8, n & 255]) : (() => { const x = Buffer.alloc(10); x[0] = 0x80 | tur; x[1] = 127; x.writeBigUInt64BE(BigInt(n), 2); return x; })(), b]); };
+  const yolla = (h, v) => { const c = cerceve(v); d.ws.bayt += c.length; h.soket.write(c); };
+  const yayinla = () => (yolda = yolda.then(async () => { const l = (await db.query('select sira, topic, event, payload, private from realtime.messages where sira > $1 order by sira', [sonHaber])).rows; if (!l.length) return; sonHaber = Number(l.at(-1).sira); if (d.wsSagir || d.kesik) return; if (d.gecikme) await bekle(d.gecikme);
+    for (const m of l) for (const h of hatlar) if (m.private && h.konu.has(m.topic)) { d.ws.ileti++; yolla(h, { ref: null, topic: `realtime:${m.topic}`, event: 'broadcast', payload: { event: m.event, type: 'broadcast', payload: m.payload, meta: { id: randomBytes(16).toString('hex') } } }); } }).catch(() => null)); d.yayinla = yayinla;
+  const girebilir = (uid, konu) => db.transaction(async (t) => { await t.query(`insert into realtime.messages (topic, extension, private) values ($1, 'broadcast', true)`, [konu]); await t.query(`select set_config('sinama.uid', $1, true), set_config('realtime.topic', $2, true)`, [uid ?? '', konu]); await t.exec(`set local role ${uid ? 'authenticated' : 'anon'}`); const n = (await t.query('select count(*)::int n from realtime.messages where topic = $1', [konu])).rows[0].n; await t.rollback(); return n > 0; }).catch(() => false);
+  s.on('upgrade', (i, soket) => {
+    const u = new URL(i.url, 'http://x'); soket.on('error', () => null); if (!d.wsAcik || d.kesik || u.pathname !== '/realtime/v1/websocket' || u.searchParams.get('apikey') !== anahtar) { soket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n'); return; }
+    soket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(i.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
+    const h = { soket, konu: new Set() }; hatlar.add(h); soket.on('close', () => hatlar.delete(h)); soket.on('end', () => soket.end()); let b = Buffer.alloc(0);
+    soket.on('data', async (x) => { b = Buffer.concat([b, x]);
+      for (;;) { if (b.length < 6) return; let n = b[1] & 127, o = 2; if (!(b[1] & 128)) return soket.destroy(); if (n === 126) { n = b.readUInt16BE(2); o = 4; } else if (n === 127) { n = Number(b.readBigUInt64BE(2)); o = 10; } if (b.length < o + 4 + n) return; const m = b.subarray(o, o + 4), g = Buffer.from(b.subarray(o + 4, o + 4 + n)).map((c, k) => c ^ m[k & 3]), tur = b[0] & 15; b = b.subarray(o + 4 + n);
+        if (tur === 8) { soket.end(); return; } if (tur === 9) { soket.write(cerceve(g.toString(), 10)); continue; } if (tur !== 1) continue; const v = JSON.parse(g.toString()), cevapla = (status, response = {}) => yolla(h, { topic: v.topic, event: 'phx_reply', ref: v.ref, payload: { status, response } });
+        if (v.event === 'heartbeat') cevapla('ok'); else if (v.event === 'access_token') { if (!jeton.get(v.payload.access_token)) { yolla(h, { topic: v.topic, event: 'phx_close', ref: null, payload: {} }); h.konu.clear(); } }
+        else if (v.event === 'phx_join') { const ben = jeton.get(v.payload.access_token), konu = v.topic.replace('realtime:', ''), ol = v.payload.config?.private === true && await girebilir(ben && HESAP[ben], konu); if (ol) { h.konu.add(konu); d.ws.katilma++; } else d.ws.ret++; cevapla(ol ? 'ok' : 'error', ol ? { postgres_changes: [] } : { reason: 'Unauthorized: You do not have permissions to read from this Channel topic' }); }
+        else if (v.event === 'broadcast') cevapla('error'); } });
+  });
   s.on('connection', () => { d.baglanti++; }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); d.adres = `${tls ? 'https' : 'http'}://127.0.0.1:${s.address().port}`;
-  d.kapat = async () => { s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3, 4, 5]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
+  d.kapat = async () => { d.wsKapat(); s.closeAllConnections(); s.close(); await db.close(); }; d.kur = async (iki = true) => { await db.exec(readFileSync('yayin/istanbul.sql', 'utf8')); if (iki) for (const n of [2, 3, 4, 5]) await db.exec(readFileSync(`yayin/istanbul-${n}.sql`, 'utf8')); }; d.geriAl = () => db.exec(readFileSync('yayin/istanbul-geri-al.sql', 'utf8'));
   /** Bir oyuncu adına biten maç yazar (dart programının yaptığı gibi) */
   d.say = async (sql, p) => (await db.query(sql, p)).rows; return d;
 }
